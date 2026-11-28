@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALIEN VISION | NEXO Performance</title><link rel="icon" href="./alien-vision.svg">
+<style>
+:root{color-scheme:dark;--bg:#0b1520;--card:#122433;--ink:#e7f2f7;--muted:#a9bfcc;--line:#294353;--cyan:#56d9ff;--green:#73e0ad;--amber:#ffca76}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:24px}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}header img{width:44px}h1{font-size:clamp(23px,4vw,36px);line-height:1.15;margin:0;color:var(--cyan)}h2{font-size:18px;margin:0 0 14px}small,.muted{color:var(--muted)}a{color:var(--cyan)}header a{margin-left:auto}section{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:18px;margin-bottom:16px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}.metric{border:1px solid var(--line);background:var(--card);padding:16px;border-radius:12px}.metric strong{display:block;font-size:26px;font-variant-numeric:tabular-nums;color:var(--cyan)}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}td:not(:first-child){font-variant-numeric:tabular-nums}.ok{color:var(--green)}.warn{color:var(--amber)}button,select{font:inherit;border:1px solid var(--line);background:#193b4a;color:var(--ink);padding:10px 14px;border-radius:8px}button{cursor:pointer}button:disabled,select:disabled{opacity:.5;cursor:default}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.controls select{max-width:100%}#notice{min-height:1.5em;margin:8px 0 16px}.status{border-left:3px solid var(--cyan);padding-left:12px;white-space:pre-wrap}p{margin:8px 0}footer{color:var(--muted);font-size:12px}
+</style></head>
+<body><main>
+<header><img src="./alien-vision.svg" alt=""><div><small>THE EYES OF NEXO · v0.1.4 EXPERIMENTAL</small><h1>Performance Manager</h1></div><a href="./">Voltar ao NVR</a></header>
+<p id="notice" role="status" aria-live="polite">A consultar o motor NVR…</p>
+<div class="metrics" id="metrics"></div>
+<section><h2>Câmaras e estabilidade</h2><div class="scroll"><table><thead><tr><th>Câmara</th><th>FPS</th><th>FPS perdidos</th><th>Ligação</th><th>Interrupções/h</th><th>CPU FFmpeg</th><th>Deteção</th></tr></thead><tbody id="cams"></tbody></table></div><p class="muted">Os FPS apresentados são do processamento, não da gravação em alta definição. Os contadores podem reiniciar quando o serviço reinicia.</p></section>
+<section><h2>Arquivo NAS — manual</h2><p>Seleciona uma partilha SMB/NFS já montada como multimédia no Home Assistant. Apenas são apresentadas montagens de rede identificadas dentro do contentor. Não são recolhidas credenciais.</p><div class="controls"><select id="nas" aria-label="Partilha NAS"></select><button id="simulate" disabled>Simular lote</button><button id="copy" disabled>Copiar lote</button></div><p id="archive" class="status" role="status" aria-live="polite">A verificar montagens…</p><p class="muted">Máximo de 32 gravações ou 128 MiB por lote, com limitação de escrita e verificação SHA-256. Só ficheiros estabilizados há mais de dois minutos. Os originais não são removidos; ficheiros já existentes com o mesmo tamanho são ignorados, não revalidados. O NAS tem de suportar publicação sem substituição por hard link. Não copia a base de dados nem elimina arquivos antigos.</p></section>
+<section><h2>Interface NEXO</h2><p>Telemetria JSON de saúde, sem conteúdo de câmaras, tokens ou URLs de streams. Apenas via Ingress autenticado de administrador. O NEXO pode utilizar este contrato através do acesso autorizado ao Home Assistant; não executa ações automaticamente.</p><a href="./api/alien-vision/health">Consultar JSON de diagnóstico</a></section>
+<footer>Dados instantâneos do motor Frigate 0.18.3 · atualização a cada 10 segundos enquanto a página está visível · sem alteração de configurações.</footer>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id);
+let pending=false,loading=false,timer=null,latest=null;
+const number=v=>v===null||v===undefined||v===""||!Number.isFinite(Number(v))?null:Number(v);
+const fmt=(v,suffix="",digits=1)=>number(v)===null?"—":Number(v).toLocaleString("pt-PT",{maximumFractionDigits:digits})+suffix;
+const mib=v=>number(v)===null?"—":fmt(Number(v)/1048576," MiB");
+function el(tag,txt,cls){const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;if(cls)node.className=cls;return node;}
+function metric(label,value){const d=el("div",undefined,"metric");d.append(el("small",label),el("strong",value));return d;}
+function render(d){
+ latest=d;
+ const det=Object.values(d.detectors||{}).map(x=>number(x.inference_speed)).filter(x=>x!==null&&x>0);
+ const system=d.system||{},storage=d.storage||{};
+ $("metrics").replaceChildren(metric("Câmaras",fmt(d.camera_count,"",0)),metric("Coral / inferência",det.length?det.map(x=>fmt(x," ms",2)).join(" / "):"—"),metric("CPU global",fmt(system.cpu_percent,"%")),metric("RAM global",fmt(system.memory_percent,"%")),metric("SSD livre",number(storage.free)===null?"—":fmt(Number(storage.free)/1024," GiB")),metric("Base de dados",mib(d.database_bytes)));
+ const body=$("cams");body.replaceChildren();
+ for(const [name,c] of Object.entries(d.cameras||{})){const tr=el("tr");const q={excellent:"Excelente",good:"Boa",fair:"Razoável",poor:"Fraca",unusable:"Indisponível"}[c.connection_quality]||c.connection_quality||"—";
+ tr.append(el("td",name),el("td",fmt(c.process_fps)),el("td",fmt(c.skipped_fps)),el("td",q,c.connection_quality==="excellent"?"ok":"warn"),el("td",fmt(c.stalls_last_hour,"",0)),el("td",fmt(c.ffmpeg_cpu,"%")),el("td",c.detection_enabled===true?"Ativa":c.detection_enabled===false?"Desativada":"—"));body.append(tr);}
+ const nas=$("nas"), previous=nas.value;nas.replaceChildren(el("option","Selecionar partilha…"));nas.firstChild.value="";
+ for(const share of d.nas_mounts||[]){const o=el("option",share.name+" ("+share.filesystem+")");o.value=share.name;nas.append(o);}
+ if(Array.from(nas.options).some(o=>o.value===previous))nas.value=previous;
+ const j=d.archive||{};const state={idle:"Disponível",running:"A processar",complete:"Concluído",error:"Interrompido"}[j.state]||"—";
+ $("archive").textContent=(!(d.nas_mounts||[]).length?"Nenhuma montagem NAS reconhecida. Configura primeiro o armazenamento de rede no HA.\n":"")+state+(j.dry_run?" · simulação":"")+"\nPlaneados: "+(j.planned||0)+" · Copiados: "+(j.copied||0)+" · Ignorados: "+(j.skipped||0)+" · Conflitos: "+(j.conflicts||0)+" · Volume do lote: "+mib(j.bytes||0)+(j.error?"\n"+j.error:"");
+ const ts=number(d.sample_timestamp);
+ $("notice").textContent=ts===null?"Motor ainda sem amostra de estatísticas.":("Última amostra: "+new Date(ts*1000).toLocaleString("pt-PT")+(Date.now()-ts*1000>90000?" · amostra antiga":""));
+ $("notice").className=ts!==null&&Date.now()-ts*1000<90000?"ok":"warn";
+ controls();
+}
+function controls(){const busy=pending||!latest||latest.archive?.state==="running"||!$("nas").value;$("simulate").disabled=busy;$("copy").disabled=busy;$("nas").disabled=pending||latest?.archive?.state==="running";}
+async function refresh(){if(loading||document.hidden)return;loading=true;try{const r=await fetch("./api/alien-vision/health",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(d.schema!=="nexo.alien_vision.health.v1")throw Error();render(d);}catch(e){latest=null;controls();$("notice").textContent="Não foi possível consultar a API. Verifica a autenticação e a disponibilidade do NVR.";$("notice").className="warn";}finally{loading=false;}}
+async function start(dry){if(pending||!$("nas").value)return;if(!dry&&!confirm("Copiar um lote de gravações para a partilha selecionada, sem apagar os originais?"))return;pending=true;controls();try{const r=await fetch("./api/alien-vision/archive",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},credentials:"same-origin",body:JSON.stringify({mount:$("nas").value,dry_run:dry}),signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();$("archive").textContent="Pedido aceite. A consultar progresso…";}catch(e){$("archive").textContent="Pedido não confirmado. Consulta o estado antes de repetir.";}finally{pending=false;await refresh();controls();}}
+$("nas").addEventListener("change",controls);$("simulate").addEventListener("click",()=>start(true));$("copy").addEventListener("click",()=>start(false));
+document.addEventListener("visibilitychange",()=>{clearInterval(timer);if(!document.hidden){refresh();timer=setInterval(refresh,10000);}});
+refresh();timer=setInterval(refresh,10000);
+</script></body></html>
