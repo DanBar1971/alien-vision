@@ -30,5 +30,702 @@
       "label": "Tempo de expiração",
       "description": "Segundos após os quais uma matrícula deixa de ser seguida quando já não é visível (apenas câmaras dedicadas à leitura de matrículas)."
     }
+  },
+  "label": "Configuração da câmara",
+  "name": {
+    "label": "Nome da câmara"
+  },
+  "friendly_name": {
+    "label": "Nome de apresentação"
+  },
+  "enabled": {
+    "label": "Ativo"
+  },
+  "audio": {
+    "label": "Deteção de áudio",
+    "enabled": {
+      "label": "Ativar deteção de áudio"
+    },
+    "max_not_heard": {
+      "label": "Tempo limite de fim"
+    },
+    "min_volume": {
+      "label": "Volume mínimo"
+    },
+    "listen": {
+      "label": "Tipos de som a detetar"
+    },
+    "filters": {
+      "label": "Filtros de áudio",
+      "threshold": {
+        "label": "Confiança mínima de áudio"
+      }
+    },
+    "enabled_in_config": {
+      "label": "Estado original do áudio"
+    },
+    "num_threads": {
+      "label": "Threads de deteção"
+    }
+  },
+  "audio_transcription": {
+    "label": "Transcrição de áudio",
+    "enabled": {
+      "label": "Ativar transcrição"
+    },
+    "enabled_in_config": {
+      "label": "Estado original da transcrição"
+    },
+    "live_enabled": {
+      "label": "Transcrição em direto"
+    }
+  },
+  "birdseye": {
+    "label": "Vista geral",
+    "enabled": {
+      "label": "Ativar vista geral"
+    },
+    "mode": {
+      "label": "Modo de seguimento"
+    },
+    "order": {
+      "label": "Posição"
+    }
+  },
+  "detect": {
+    "label": "Deteção de objetos",
+    "enabled": {
+      "label": "Ativar deteção de objetos"
+    },
+    "height": {
+      "label": "Altura de deteção"
+    },
+    "width": {
+      "label": "Largura de deteção"
+    },
+    "fps": {
+      "label": "FPS de deteção"
+    },
+    "min_initialized": {
+      "label": "Mínimo de fotogramas de inicialização"
+    },
+    "max_disappeared": {
+      "label": "Máximo de fotogramas sem deteção"
+    },
+    "stationary": {
+      "label": "Definições de objetos imóveis",
+      "interval": {
+        "label": "Intervalo de objetos imóveis"
+      },
+      "threshold": {
+        "label": "Limiar de imobilidade"
+      },
+      "max_frames": {
+        "label": "Máximo de fotogramas",
+        "default": {
+          "label": "Máximo predefinido de fotogramas"
+        },
+        "objects": {
+          "label": "Máximo de fotogramas do objeto"
+        }
+      },
+      "classifier": {
+        "label": "Ativar classificador visual"
+      }
+    },
+    "annotation_offset": {
+      "label": "Deslocamento das anotações"
+    }
+  },
+  "ffmpeg": {
+    "label": "Streams (FFmpeg)",
+    "path": {
+      "label": "Caminho do FFmpeg"
+    },
+    "global_args": {
+      "label": "Argumentos globais do FFmpeg"
+    },
+    "hwaccel_args": {
+      "label": "Argumentos de aceleração por hardware"
+    },
+    "input_args": {
+      "label": "Argumentos de entrada"
+    },
+    "output_args": {
+      "label": "Argumentos de saída",
+      "detect": {
+        "label": "Argumentos de saída de deteção"
+      },
+      "record": {
+        "label": "Argumentos de saída de gravação"
+      }
+    },
+    "retry_interval": {
+      "label": "Intervalo entre tentativas FFmpeg"
+    },
+    "apple_compatibility": {
+      "label": "Compatibilidade Apple"
+    },
+    "gpu": {
+      "label": "Índice da GPU"
+    },
+    "inputs": {
+      "label": "Entradas de vídeo",
+      "path": {
+        "label": "Caminho de entrada"
+      },
+      "roles": {
+        "label": "Funções da entrada"
+      },
+      "global_args": {
+        "label": "Argumentos globais do FFmpeg"
+      },
+      "hwaccel_args": {
+        "label": "Argumentos de aceleração por hardware"
+      },
+      "input_args": {
+        "label": "Argumentos de entrada"
+      }
+    }
+  },
+  "live": {
+    "label": "Vídeo em direto",
+    "streams": {
+      "label": "Nomes dos streams em direto"
+    },
+    "height": {
+      "label": "Altura do vídeo em direto"
+    },
+    "quality": {
+      "label": "Qualidade do vídeo em direto"
+    }
+  },
+  "motion": {
+    "label": "Deteção de movimento",
+    "enabled": {
+      "label": "Ativar deteção de movimento"
+    },
+    "threshold": {
+      "label": "Limiar de movimento"
+    },
+    "lightning_threshold": {
+      "label": "Limiar de alteração de iluminação"
+    },
+    "skip_motion_threshold": {
+      "label": "Limiar para ignorar movimento"
+    },
+    "improve_contrast": {
+      "label": "Melhorar contraste"
+    },
+    "contour_area": {
+      "label": "Área do contorno"
+    },
+    "delta_alpha": {
+      "label": "Delta alfa"
+    },
+    "frame_alpha": {
+      "label": "Alfa do fotograma"
+    },
+    "frame_height": {
+      "label": "Altura do fotograma"
+    },
+    "mask": {
+      "label": "Coordenadas da máscara"
+    },
+    "mqtt_off_delay": {
+      "label": "Atraso de desativação MQTT"
+    },
+    "enabled_in_config": {
+      "label": "Estado original do movimento"
+    },
+    "raw_mask": {
+      "label": "Máscara em formato original"
+    }
+  },
+  "objects": {
+    "label": "Objetos",
+    "track": {
+      "label": "Objetos a seguir"
+    },
+    "filters": {
+      "label": "Filtros de objetos",
+      "min_area": {
+        "label": "Área mínima do objeto"
+      },
+      "max_area": {
+        "label": "Área máxima do objeto"
+      },
+      "min_ratio": {
+        "label": "Proporção mínima"
+      },
+      "max_ratio": {
+        "label": "Proporção máxima"
+      },
+      "threshold": {
+        "label": "Limiar de confiança"
+      },
+      "min_score": {
+        "label": "Confiança mínima"
+      },
+      "mask": {
+        "label": "Máscara de filtro"
+      },
+      "raw_mask": {
+        "label": "Máscara em formato original"
+      }
+    },
+    "mask": {
+      "label": "Máscara de objetos"
+    },
+    "raw_mask": {
+      "label": "Máscara em formato original"
+    },
+    "genai": {
+      "label": "Definições de objetos para IA generativa",
+      "enabled": {
+        "label": "Ativar IA generativa"
+      },
+      "use_snapshot": {
+        "label": "Utilizar capturas"
+      },
+      "prompt": {
+        "label": "Instruções de descrição"
+      },
+      "object_prompts": {
+        "label": "Instruções para objetos"
+      },
+      "objects": {
+        "label": "Objetos para IA generativa"
+      },
+      "required_zones": {
+        "label": "Zonas obrigatórias"
+      },
+      "debug_save_thumbnails": {
+        "label": "Guardar miniaturas"
+      },
+      "send_triggers": {
+        "label": "Acionadores de IA generativa",
+        "tracked_object_end": {
+          "label": "Enviar no fim"
+        },
+        "after_significant_updates": {
+          "label": "Acionamento antecipado da IA generativa"
+        }
+      },
+      "enabled_in_config": {
+        "label": "Estado original da IA generativa"
+      }
+    }
+  },
+  "record": {
+    "label": "Gravação",
+    "enabled": {
+      "label": "Ativar gravação"
+    },
+    "expire_interval": {
+      "label": "Intervalo de limpeza de gravações"
+    },
+    "continuous": {
+      "label": "Retenção contínua",
+      "days": {
+        "label": "Dias de retenção"
+      }
+    },
+    "motion": {
+      "label": "Retenção por movimento",
+      "days": {
+        "label": "Dias de retenção"
+      }
+    },
+    "detections": {
+      "label": "Retenção de deteções",
+      "pre_capture": {
+        "label": "Segundos antes da captura"
+      },
+      "post_capture": {
+        "label": "Segundos após a captura"
+      },
+      "retain": {
+        "label": "Retenção de eventos",
+        "days": {
+          "label": "Dias de retenção"
+        },
+        "mode": {
+          "label": "Modo de retenção"
+        }
+      }
+    },
+    "alerts": {
+      "label": "Retenção de alertas",
+      "pre_capture": {
+        "label": "Segundos antes da captura"
+      },
+      "post_capture": {
+        "label": "Segundos após a captura"
+      },
+      "retain": {
+        "label": "Retenção de eventos",
+        "days": {
+          "label": "Dias de retenção"
+        },
+        "mode": {
+          "label": "Modo de retenção"
+        }
+      }
+    },
+    "export": {
+      "label": "Definições de exportação",
+      "hwaccel_args": {
+        "label": "Argumentos de aceleração da exportação"
+      },
+      "max_concurrent": {
+        "label": "Máximo de exportações simultâneas"
+      },
+      "chapters": {
+        "label": "Metadados de capítulos das exportações"
+      }
+    },
+    "preview": {
+      "label": "Definições de pré-visualização",
+      "quality": {
+        "label": "Qualidade da pré-visualização"
+      }
+    },
+    "enabled_in_config": {
+      "label": "Estado original da gravação"
+    }
+  },
+  "review": {
+    "label": "Análise",
+    "alerts": {
+      "label": "Definições de alertas",
+      "enabled": {
+        "label": "Ativar alertas"
+      },
+      "labels": {
+        "label": "Etiquetas de alertas"
+      },
+      "required_zones": {
+        "label": "Zonas obrigatórias"
+      },
+      "enabled_in_config": {
+        "label": "Estado original dos alertas"
+      },
+      "cutoff_time": {
+        "label": "Tempo limite de alertas"
+      }
+    },
+    "detections": {
+      "label": "Definições de deteções",
+      "enabled": {
+        "label": "Ativar deteções"
+      },
+      "labels": {
+        "label": "Etiquetas de deteção"
+      },
+      "required_zones": {
+        "label": "Zonas obrigatórias"
+      },
+      "cutoff_time": {
+        "label": "Tempo limite de deteções"
+      },
+      "enabled_in_config": {
+        "label": "Estado original das deteções"
+      }
+    },
+    "genai": {
+      "label": "Definições de IA generativa",
+      "enabled": {
+        "label": "Ativar descrições por IA"
+      },
+      "alerts": {
+        "label": "Ativar IA para alertas"
+      },
+      "detections": {
+        "label": "Ativar IA para deteções"
+      },
+      "image_source": {
+        "label": "Origem da imagem de análise"
+      },
+      "additional_concerns": {
+        "label": "Outras preocupações"
+      },
+      "debug_save_thumbnails": {
+        "label": "Guardar miniaturas"
+      },
+      "enabled_in_config": {
+        "label": "Estado original da IA generativa"
+      },
+      "preferred_language": {
+        "label": "Idioma preferido"
+      },
+      "activity_context_prompt": {
+        "label": "Instruções de contexto da atividade"
+      }
+    }
+  },
+  "semantic_search": {
+    "label": "Pesquisa semântica",
+    "triggers": {
+      "label": "Acionadores",
+      "friendly_name": {
+        "label": "Nome de apresentação"
+      },
+      "enabled": {
+        "label": "Ativar este acionador"
+      },
+      "type": {
+        "label": "Tipo de acionador"
+      },
+      "data": {
+        "label": "Conteúdo do acionador"
+      },
+      "threshold": {
+        "label": "Limiar do acionador"
+      },
+      "actions": {
+        "label": "Ações do acionador"
+      }
+    }
+  },
+  "snapshots": {
+    "label": "Capturas",
+    "enabled": {
+      "label": "Ativar capturas"
+    },
+    "timestamp": {
+      "label": "Sobreposição de data e hora"
+    },
+    "bounding_box": {
+      "label": "Caixa delimitadora sobreposta"
+    },
+    "crop": {
+      "label": "Recortar captura"
+    },
+    "required_zones": {
+      "label": "Zonas obrigatórias"
+    },
+    "height": {
+      "label": "Altura da captura"
+    },
+    "retain": {
+      "label": "Retenção de capturas",
+      "default": {
+        "label": "Retenção predefinida"
+      },
+      "objects": {
+        "label": "Retenção de objetos"
+      }
+    },
+    "quality": {
+      "label": "Qualidade da captura"
+    }
+  },
+  "timestamp_style": {
+    "label": "Estilo de data e hora",
+    "position": {
+      "label": "Posição da data e hora"
+    },
+    "format": {
+      "label": "Formato de data e hora"
+    },
+    "color": {
+      "label": "Cor da data e hora",
+      "red": {
+        "label": "Vermelho"
+      },
+      "green": {
+        "label": "Verde"
+      },
+      "blue": {
+        "label": "Azul"
+      }
+    },
+    "thickness": {
+      "label": "Espessura da data e hora"
+    },
+    "effect": {
+      "label": "Efeito da data e hora"
+    }
+  },
+  "best_image_timeout": {
+    "label": "Tempo limite da melhor imagem"
+  },
+  "mqtt": {
+    "label": "MQTT",
+    "enabled": {
+      "label": "Enviar imagem"
+    },
+    "timestamp": {
+      "label": "Adicionar data e hora"
+    },
+    "bounding_box": {
+      "label": "Adicionar caixa delimitadora"
+    },
+    "crop": {
+      "label": "Recortar imagem"
+    },
+    "height": {
+      "label": "Altura da imagem"
+    },
+    "required_zones": {
+      "label": "Zonas obrigatórias"
+    },
+    "quality": {
+      "label": "Qualidade JPEG"
+    }
+  },
+  "notifications": {
+    "label": "Notificações",
+    "enabled": {
+      "label": "Ativar notificações"
+    },
+    "email": {
+      "label": "Email de notificações"
+    },
+    "cooldown": {
+      "label": "Intervalo entre execuções"
+    },
+    "enabled_in_config": {
+      "label": "Estado original das notificações"
+    }
+  },
+  "onvif": {
+    "label": "ONVIF",
+    "host": {
+      "label": "Servidor ONVIF"
+    },
+    "port": {
+      "label": "Porta ONVIF"
+    },
+    "user": {
+      "label": "Utilizador ONVIF"
+    },
+    "password": {
+      "label": "Palavra-passe ONVIF"
+    },
+    "tls_insecure": {
+      "label": "Desativar verificação TLS"
+    },
+    "profile": {
+      "label": "Perfil ONVIF"
+    },
+    "autotracking": {
+      "label": "Seguimento automático",
+      "enabled": {
+        "label": "Ativar seguimento automático"
+      },
+      "calibrate_on_startup": {
+        "label": "Calibrar no arranque"
+      },
+      "zooming": {
+        "label": "Modo de zoom"
+      },
+      "zoom_factor": {
+        "label": "Fator de zoom"
+      },
+      "track": {
+        "label": "Objetos seguidos"
+      },
+      "required_zones": {
+        "label": "Zonas obrigatórias"
+      },
+      "return_preset": {
+        "label": "Posição predefinida de retorno"
+      },
+      "timeout": {
+        "label": "Tempo limite de retorno"
+      },
+      "movement_weights": {
+        "label": "Pesos do movimento"
+      },
+      "enabled_in_config": {
+        "label": "Estado original do seguimento automático"
+      }
+    },
+    "ignore_time_mismatch": {
+      "label": "Ignorar diferença de hora"
+    }
+  },
+  "type": {
+    "label": "Tipo de câmara"
+  },
+  "ui": {
+    "label": "Interface da câmara",
+    "order": {
+      "label": "Ordem na interface"
+    },
+    "dashboard": {
+      "label": "Mostrar no painel em direto"
+    },
+    "review": {
+      "label": "Mostrar na análise"
+    }
+  },
+  "webui_url": {
+    "label": "URL da câmara"
+  },
+  "profiles": {
+    "label": "Perfis"
+  },
+  "zones": {
+    "label": "Zonas",
+    "friendly_name": {
+      "label": "Nome da zona"
+    },
+    "enabled": {
+      "label": "Ativo"
+    },
+    "enabled_in_config": {
+      "label": "Manter o estado original da zona"
+    },
+    "filters": {
+      "label": "Filtros de zona",
+      "min_area": {
+        "label": "Área mínima do objeto"
+      },
+      "max_area": {
+        "label": "Área máxima do objeto"
+      },
+      "min_ratio": {
+        "label": "Proporção mínima"
+      },
+      "max_ratio": {
+        "label": "Proporção máxima"
+      },
+      "threshold": {
+        "label": "Limiar de confiança"
+      },
+      "min_score": {
+        "label": "Confiança mínima"
+      },
+      "mask": {
+        "label": "Máscara de filtro"
+      },
+      "raw_mask": {
+        "label": "Máscara em formato original"
+      }
+    },
+    "coordinates": {
+      "label": "Coordenadas"
+    },
+    "distances": {
+      "label": "Distâncias reais"
+    },
+    "inertia": {
+      "label": "Fotogramas de inércia"
+    },
+    "loitering_time": {
+      "label": "Tempo de permanência (s)"
+    },
+    "speed_threshold": {
+      "label": "Velocidade mínima"
+    },
+    "objects": {
+      "label": "Objetos do acionador"
+    }
+  },
+  "enabled_in_config": {
+    "label": "Estado original da câmara"
   }
 }
