@@ -1,51 +1,106 @@
-/* Add an external module entry inside the pinned desktop sidebar. */
+/* Keep the original NVR shell and sidebar alive while local NEXO modules are open. */
 (() => {
   "use strict";
-  const script = document.currentScript;
-  const root = new URL("../", script.src);
-  const target = new URL("alien-vision-performance.html", root).href;
+  const root = new URL("../", document.currentScript.src);
   const logo = new URL("alien-vision.svg", root).href;
+  const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html"};
   const NS = "http://www.w3.org/2000/svg";
+  let active = null, panel = null, frame = null, pending = false;
+  const style = document.createElement("style");
+  style.textContent = '[data-av-nexo-agent-menu]{font-size:0!important}[data-av-nexo-agent-menu]>*{display:none!important}[data-av-nexo-agent-menu]::after{content:"NEXO IA";font-size:14px;line-height:20px}';
+  document.head.append(style);
+  function closePanel() {
+    active = null;
+    if (panel) panel.remove();
+    panel = frame = null;
+    for (const a of document.querySelectorAll(".av-performance-entry,.av-agent-entry")) a.removeAttribute("aria-current");
+  }
+  function showPanel(kind) {
+    if (!targets[kind]) return;
+    if (active === kind && panel?.isConnected) return;
+    closePanel();
+    const aside = document.querySelector("aside.scrollbar-container");
+    if (!aside) { location.href = new URL(targets[kind], root).href; return; }
+    active = kind;
+    panel = document.createElement("div");
+    panel.id = "av-nexo-panel";
+    panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:#0b1520;overflow:hidden";
+    frame = document.createElement("iframe");
+    frame.title = kind === "performance" ? "Desempenho" : "NEXO IA";
+    frame.src = new URL(targets[kind] + "?embedded=1", root).href;
+    frame.style.cssText = "width:100%;height:100%;border:0;display:block";
+    panel.append(frame);
+    aside.parentElement.append(panel);
+    layout();
+  }
+  function layout() {
+    const aside = document.querySelector("aside.scrollbar-container");
+    if (!aside || !panel) return;
+    panel.style.left = Math.max(0, aside.getBoundingClientRect().right) + "px";
+  }
+  function createEntry(kind, label, iconPath) {
+    const a = document.createElement("a");
+    a.className = kind === "performance" ? "av-performance-entry" : "av-agent-entry";
+    a.href = new URL(targets[kind], root).href;
+    a.title = label;
+    a.setAttribute("aria-label", label);
+    a.style.cssText = "display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0 auto 16px;border-radius:8px;color:#52e5ff;background:#123342";
+    const svg = document.createElementNS(NS, "svg");
+    for (const [k,v] of Object.entries({viewBox:"0 0 24 24",width:"23",height:"23",fill:"none",stroke:"currentColor","stroke-width":"1.8","stroke-linecap":"round","stroke-linejoin":"round"})) svg.setAttribute(k,v);
+    const path = document.createElementNS(NS,"path");
+    path.setAttribute("d",iconPath);svg.append(path);a.append(svg);
+    return a;
+  }
   function reconcile() {
     const aside = document.querySelector("aside.scrollbar-container");
-    if (!aside) return;
-    const sections = Array.from(aside.children).filter(x => x.tagName === "DIV");
-    const nav = sections[0];
-    if (!nav) return;
-    const home = nav.querySelector(":scope > a");
-    if (home && !home.querySelector(".av-brand-image")) {
-      const old = home.querySelector("svg");
-      if (old) old.style.display = "none";
-      const img = document.createElement("img");
-      img.src = logo;
-      img.alt = "ALIEN VISION";
-      img.className = "av-brand-image";
-      img.style.cssText = "width:32px;height:32px;display:block;margin:0 0 24px";
-      home.append(img);
-    }
-    if (!nav.querySelector(".av-performance-entry")) {
-      const entry = document.createElement("a");
-      entry.className = "av-performance-entry";
-      entry.href = target;
-      entry.title = "NEXO Performance";
-      entry.setAttribute("aria-label", "NEXO Performance");
-      entry.style.cssText = "display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0 auto 16px;border-radius:8px;color:#52e5ff;background:#123342";
-      const svg = document.createElementNS(NS, "svg");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("width", "23");svg.setAttribute("height", "23");
-      svg.setAttribute("fill", "none");svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "1.8");svg.setAttribute("stroke-linecap", "round");
-      const path = document.createElementNS(NS, "path");
-      path.setAttribute("d","M3 16a9 9 0 1 1 18 0M12 12l4-4M7 17h10M6 12h1m10 0h1M12 6v1");
-      svg.append(path);entry.append(svg);nav.append(entry);
+    if (aside) {
+      const nav = Array.from(aside.children).find(x => x.tagName === "DIV");
+      if (nav) {
+        const home = nav.querySelector(":scope > a");
+        if (home && !home.querySelector(".av-brand-image")) {
+          const old = home.querySelector("svg");
+          if (old) old.style.display = "none";
+          const img = document.createElement("img");
+          img.src = logo;img.alt = "ALIEN VISION";img.className = "av-brand-image";
+          img.style.cssText = "width:32px;height:32px;display:block;margin:0 0 24px";home.append(img);
+        }
+        if (!nav.querySelector(".av-performance-entry")) nav.append(createEntry("performance","Desempenho","M3 16a9 9 0 1 1 18 0M12 12l4-4M7 17h10M6 12h1m10 0h1M12 6v1"));
+        if (!nav.querySelector(".av-agent-entry")) nav.append(createEntry("agents","NEXO IA","M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M6 6h12v12H6zM10 10h4v4h-4z"));
+      }
+      if (active && !panel?.isConnected) { const kind=active;closePanel();showPanel(kind); }
+      layout();
+      const entry=nav?.querySelector(active==="performance"?".av-performance-entry":".av-agent-entry");
+      if(active && entry && !entry.hasAttribute("aria-current")) entry.setAttribute("aria-current","page");
+    } else if (active) closePanel();
+    // Only the single native settings menu button is replaced, not any
+    // external-service API or unrelated image submission buttons.
+    for (const b of document.querySelectorAll('[data-sidebar="menu-button"]')) {
+      if (b.textContent.trim() === "Frigate+") {
+        if (!b.hasAttribute("data-av-nexo-agent-menu")) {
+          b.setAttribute("data-av-nexo-agent-menu","");
+          b.setAttribute("aria-label","NEXO IA");
+        }
+      } else if (b.hasAttribute("data-av-nexo-agent-menu")) {
+        b.removeAttribute("data-av-nexo-agent-menu");b.removeAttribute("aria-label");
+      }
     }
   }
-  let pending = false;
-  function schedule() {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(() => { pending = false; reconcile(); });
-  }
-  new MutationObserver(schedule).observe(document.documentElement, {childList:true,subtree:true});
+  document.addEventListener("click", e => {
+    if (!(e.target instanceof Element)) return;
+    const a=e.target.closest(".av-performance-entry,.av-agent-entry,[data-av-nexo-agent-menu]");
+    if (a) {
+      if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey) return;
+      e.preventDefault();e.stopImmediatePropagation();
+      showPanel(a.classList.contains("av-performance-entry")?"performance":"agents");schedule();return;
+    }
+    if (active && e.target.closest("aside.scrollbar-container")) closePanel();
+  },true);
+  window.addEventListener("message",e=>{
+    if(frame && e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==="av-close-panel") closePanel();
+  });
+  window.addEventListener("resize",layout);
+  window.addEventListener("popstate",closePanel);
+  function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;reconcile();});}
+  new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true});
   schedule();
 })();
