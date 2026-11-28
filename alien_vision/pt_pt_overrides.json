@@ -3305,6 +3305,85 @@
       ],
       "value": "Ordem das câmaras",
       "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "advancedSettingsCount"
+      ],
+      "value": "Definições avançadas ({{count}})",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "sections",
+        "face_recognition"
+      ],
+      "value": "Reconhecimento facial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "modelSize",
+        "small"
+      ],
+      "value": "Pequeno",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "modelSize",
+        "large"
+      ],
+      "value": "Grande",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configMessages",
+        "faceRecognition",
+        "globalDisabled"
+      ],
+      "value": "Ative o reconhecimento facial global para utilizar esta função na câmara.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configMessages",
+        "faceRecognition",
+        "personNotTracked"
+      ],
+      "value": "O reconhecimento facial requer a deteção do objeto person nesta câmara.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configMessages",
+        "faceRecognition",
+        "modelSizeLarge"
+      ],
+      "value": "O modelo grande requer GPU ou NPU para um desempenho razoável. Utilize o pequeno em sistemas apenas com CPU.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "clone",
+        "categories",
+        "items",
+        "face_recognition"
+      ],
+      "value": "Reconhecimento facial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "frigateplus"
+      ],
+      "value": "NEXO IA",
+      "add_missing": false
     }
   ],
   "views/faceLibrary.json": [
@@ -3647,6 +3726,634 @@
         "documentTitle"
       ],
       "value": "Gravações — ALIEN VISION"
+    }
+  ],
+  "config/global.json": [
+    {
+      "keys": [
+        "face_recognition",
+        "label"
+      ],
+      "value": "Reconhecimento facial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "description"
+      ],
+      "value": "Definições de deteção e reconhecimento de rostos para todas as câmaras. Podem ser alteradas por câmara.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar reconhecimento facial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "enabled",
+        "description"
+      ],
+      "value": "Ativa ou desativa o reconhecimento facial. Pode ser alterado por câmara.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "model_size",
+        "label"
+      ],
+      "value": "Tamanho do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "model_size",
+        "description"
+      ],
+      "value": "Modelo de representação facial (pequeno ou grande). O maior pode exigir GPU.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "unknown_score",
+        "label"
+      ],
+      "value": "Limiar de rosto desconhecido",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "unknown_score",
+        "description"
+      ],
+      "value": "Limiar para considerar um rosto como possível correspondência. Valores superiores são mais exigentes.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "detection_threshold",
+        "label"
+      ],
+      "value": "Limiar de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "detection_threshold",
+        "description"
+      ],
+      "value": "Confiança mínima para aceitar a deteção de um rosto.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "recognition_threshold",
+        "label"
+      ],
+      "value": "Limiar de reconhecimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "recognition_threshold",
+        "description"
+      ],
+      "value": "Limiar de correspondência entre representações faciais.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "min_area",
+        "label"
+      ],
+      "value": "Área facial mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "min_area",
+        "description"
+      ],
+      "value": "Área mínima, em píxeis, do rosto detetado para tentar o reconhecimento.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "min_faces",
+        "label"
+      ],
+      "value": "Reconhecimentos mínimos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "min_faces",
+        "description"
+      ],
+      "value": "Número mínimo de reconhecimentos antes de associar uma subetiqueta à pessoa.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "save_attempts",
+        "label"
+      ],
+      "value": "Tentativas guardadas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "save_attempts",
+        "description"
+      ],
+      "value": "Número de tentativas a conservar na lista de reconhecimentos recentes.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "blur_confidence_filter",
+        "label"
+      ],
+      "value": "Filtro de desfocagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "blur_confidence_filter",
+        "description"
+      ],
+      "value": "Ajusta a confiança conforme a nitidez da imagem para reduzir falsos positivos.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "device",
+        "label"
+      ],
+      "value": "Dispositivo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "device",
+        "description"
+      ],
+      "value": "Permite selecionar um dispositivo específico. Consulte https://onnxruntime.ai/docs/execution-providers/ para mais informações.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "label"
+      ],
+      "value": "Leitura de matrículas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "description"
+      ],
+      "value": "Definições de reconhecimento de matrículas, limiares, formatos e matrículas conhecidas.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar leitura de matrículas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "enabled",
+        "description"
+      ],
+      "value": "Ativa ou desativa a leitura de matrículas. Pode ser alterada por câmara.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "model_size",
+        "label"
+      ],
+      "value": "Tamanho do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "model_size",
+        "description"
+      ],
+      "value": "Modelo de deteção e leitura de texto. O modelo pequeno é recomendado na maioria dos casos.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "detection_threshold",
+        "label"
+      ],
+      "value": "Limiar de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "detection_threshold",
+        "description"
+      ],
+      "value": "Confiança mínima para iniciar a leitura de caracteres de uma possível matrícula.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "min_area",
+        "label"
+      ],
+      "value": "Área mínima da matrícula",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "min_area",
+        "description"
+      ],
+      "value": "Área mínima, em píxeis, para tentar reconhecer a matrícula.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "recognition_threshold",
+        "label"
+      ],
+      "value": "Limiar de reconhecimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "recognition_threshold",
+        "description"
+      ],
+      "value": "Confiança mínima para associar a matrícula reconhecida como subetiqueta.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "min_plate_length",
+        "label"
+      ],
+      "value": "Comprimento mínimo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "min_plate_length",
+        "description"
+      ],
+      "value": "Número mínimo de caracteres para considerar a matrícula válida.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "format",
+        "label"
+      ],
+      "value": "Formato da matrícula (regex)",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "format",
+        "description"
+      ],
+      "value": "Expressão regular opcional para validar o formato das matrículas.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "match_distance",
+        "label"
+      ],
+      "value": "Distância de correspondência",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "match_distance",
+        "description"
+      ],
+      "value": "Número de caracteres diferentes permitido ao comparar matrículas detetadas com matrículas conhecidas.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "known_plates",
+        "label"
+      ],
+      "value": "Matrículas conhecidas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "known_plates",
+        "description"
+      ],
+      "value": "Lista de matrículas ou expressões regulares para acompanhamento ou alertas específicos.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "enhancement",
+        "label"
+      ],
+      "value": "Melhoria da imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "enhancement",
+        "description"
+      ],
+      "value": "Nível de melhoria (0–10) antes da leitura. Valores superiores a 5 podem ser úteis apenas à noite e devem ser usados com cautela.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "debug_save_plates",
+        "label"
+      ],
+      "value": "Guardar imagens de diagnóstico",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "debug_save_plates",
+        "description"
+      ],
+      "value": "Guarda recortes de matrículas para diagnosticar o desempenho da leitura.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "device",
+        "label"
+      ],
+      "value": "Dispositivo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "device",
+        "description"
+      ],
+      "value": "Permite selecionar um dispositivo específico. Consulte https://onnxruntime.ai/docs/execution-providers/ para mais informações.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "replace_rules",
+        "label"
+      ],
+      "value": "Regras de substituição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "replace_rules",
+        "description"
+      ],
+      "value": "Regras de expressões regulares para normalizar matrículas antes da comparação.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "replace_rules",
+        "pattern",
+        "label"
+      ],
+      "value": "Expressão regular",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "replace_rules",
+        "replacement",
+        "label"
+      ],
+      "value": "Texto de substituição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "expire_time",
+        "label"
+      ],
+      "value": "Tempo de expiração",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "expire_time",
+        "description"
+      ],
+      "value": "Segundos após os quais uma matrícula deixa de ser seguida quando já não é visível (apenas câmaras dedicadas à leitura de matrículas).",
+      "add_missing": true
+    }
+  ],
+  "config/cameras.json": [
+    {
+      "keys": [
+        "face_recognition",
+        "label"
+      ],
+      "value": "Reconhecimento facial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar reconhecimento facial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "min_area",
+        "label"
+      ],
+      "value": "Área facial mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "min_area",
+        "description"
+      ],
+      "value": "Área mínima, em píxeis, do rosto detetado para tentar o reconhecimento.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "label"
+      ],
+      "value": "Leitura de matrículas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "description"
+      ],
+      "value": "Definições de reconhecimento de matrículas, limiares, formatos e matrículas conhecidas.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar leitura de matrículas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "min_area",
+        "label"
+      ],
+      "value": "Área mínima da matrícula",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "min_area",
+        "description"
+      ],
+      "value": "Área mínima, em píxeis, para tentar reconhecer a matrícula.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "enhancement",
+        "label"
+      ],
+      "value": "Melhoria da imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "enhancement",
+        "description"
+      ],
+      "value": "Nível de melhoria (0–10) antes da leitura. Valores superiores a 5 podem ser úteis apenas à noite e devem ser usados com cautela.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "expire_time",
+        "label"
+      ],
+      "value": "Tempo de expiração",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "lpr",
+        "expire_time",
+        "description"
+      ],
+      "value": "Segundos após os quais uma matrícula deixa de ser seguida quando já não é visível (apenas câmaras dedicadas à leitura de matrículas).",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "description"
+      ],
+      "value": "Definições de deteção e reconhecimento facial desta câmara.",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "face_recognition",
+        "enabled",
+        "description"
+      ],
+      "value": "Ativa ou desativa o reconhecimento facial nesta câmara.",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "lpr",
+        "enabled",
+        "description"
+      ],
+      "value": "Ativa ou desativa a leitura de matrículas nesta câmara.",
+      "add_missing": false
     }
   ]
 }
