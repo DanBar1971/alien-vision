@@ -8,14 +8,14 @@
   "details": {
     "person": "Pessoa",
     "face": "Detalhes do rosto",
-    "faceDesc": "Detalhes do objeto encontrado que gerou esta cara",
-    "timestamp": "Carimbo de hora",
+    "faceDesc": "Detalhes do objeto que originou este rosto",
+    "timestamp": "Data e hora",
     "confidence": "Confiança",
-    "scoreInfo": "A pontuação da subetiqueta é a pontuação ponderada de todas as confianças de rostos reconhecidos, portanto, ela pode ser diferente da pontuação exibida na captura de imagem.",
-    "subLabelScore": "Pontuação da Subetiqueta",
+    "scoreInfo": "A pontuação da subetiqueta é a média ponderada da confiança dos rostos reconhecidos e pode diferir da pontuação da captura.",
+    "subLabelScore": "Confiança da subetiqueta",
     "unknown": "Desconhecido"
   },
-  "documentTitle": "Biblioteca de rostos - Frigate",
+  "documentTitle": "Biblioteca de rostos — ALIEN VISION",
   "uploadFaceImage": {
     "title": "Carregar imagem do rosto",
     "desc": "Carregue uma imagem para procurar rostos e incluir em {{pageToggle}}"
@@ -23,65 +23,65 @@
   "createFaceLibrary": {
     "title": "Criar coleção",
     "desc": "Criar uma nova coleção",
-    "new": "Criar novo rosto",
-    "nextSteps": "Para construir uma base sólida:<li>Use a aba Treinar para selecionar e treinar em imagens para cada pessoa detectada.</li><li>Concentre-se em imagens diretas para obter melhores resultados; evite imagens de treino que capturem rostos em ângulo.</li></ul>"
+    "new": "Adicionar pessoa",
+    "nextSteps": "Para obter uma boa base de treino:<li>Use o separador Treinar para selecionar imagens de cada pessoa detetada.</li><li>Privilegie imagens frontais e evite rostos de perfil.</li></ul>"
   },
   "train": {
     "aria": "Selecionar treino",
-    "title": "Reconhecimentos Recentes",
-    "empty": "Não há tentativas recentes de reconhecimento facial"
+    "title": "Reconhecimentos recentes",
+    "empty": "Sem tentativas recentes de reconhecimento facial"
   },
   "selectItem": "Selecionar {{item}}",
   "selectFace": "Selecionar rosto",
   "deleteFaceLibrary": {
-    "title": "Excluir nome",
-    "desc": "Tem certeza de que deseja excluir a coleção {{name}}? Isso excluirá permanentemente todos os rostos associados."
+    "title": "Eliminar coleção",
+    "desc": "Eliminar a coleção {{name}}? Todos os rostos associados serão eliminados permanentemente."
   },
   "button": {
     "addFace": "Adicionar rosto",
     "uploadImage": "Carregar imagem",
-    "deleteFaceAttempts": "Excluir rostos",
-    "reprocessFace": "Reprocessar Rosto",
-    "renameFace": "Renomear rosto",
-    "deleteFace": "Excluir rosto"
+    "deleteFaceAttempts": "Eliminar rostos",
+    "reprocessFace": "Reprocessar rosto",
+    "renameFace": "Alterar nome",
+    "deleteFace": "Eliminar rosto"
   },
   "imageEntry": {
     "validation": {
-      "selectImage": "Selecione um arquivo de imagem."
+      "selectImage": "Selecione um ficheiro de imagem."
     },
-    "dropActive": "Solte a imagem aqui…",
+    "dropActive": "Largue a imagem aqui…",
     "maxSize": "Tamanho máximo: {{size}}MB",
-    "dropInstructions": "Arraste e solte uma imagem aqui ou clique para selecionar"
+    "dropInstructions": "Arraste uma imagem para aqui ou clique para selecionar"
   },
   "trainFace": "Treinar rosto",
   "toast": {
     "success": {
       "updatedFaceScore": "Pontuação facial atualizada com sucesso para {{name}} ({{score}}).",
       "trainedFace": "Rosto treinado com sucesso.",
-      "deletedFace_one": "{{count}} rosto excluído com sucesso.",
-      "deletedFace_many": "{{count}} rostos excluídos com sucesso.",
-      "deletedFace_other": "{{count}} rostos excluídos com sucesso.",
-      "deletedName_one": "{{count}} rosto foi excluído com sucesso.",
-      "deletedName_many": "{{count}} rostos foram excluídos com sucesso.",
-      "deletedName_other": "{{count}} rostos foram excluídos com sucesso.",
+      "deletedFace_one": "{{count}} rosto eliminado com sucesso.",
+      "deletedFace_many": "{{count}} rostos eliminados com sucesso.",
+      "deletedFace_other": "{{count}} rostos eliminados com sucesso.",
+      "deletedName_one": "{{count}} rosto foi eliminado com sucesso.",
+      "deletedName_many": "{{count}} rostos foram eliminados com sucesso.",
+      "deletedName_other": "{{count}} rostos foram eliminados com sucesso.",
       "uploadedImage": "Imagem carregada com sucesso.",
       "addFaceLibrary": "{{name}} foi adicionado com sucesso à biblioteca de rostos!",
       "renamedFace": "Rosto renomeado com sucesso para {{name}}"
     },
     "error": {
       "uploadingImageFailed": "Falha ao carregar a imagem: {{errorMessage}}",
-      "deleteFaceFailed": "Falha ao excluir: {{errorMessage}}",
-      "deleteNameFailed": "Falha ao excluir nome: {{errorMessage}}",
+      "deleteFaceFailed": "Falha ao eliminar: {{errorMessage}}",
+      "deleteNameFailed": "Falha ao eliminar nome: {{errorMessage}}",
       "addFaceLibraryFailed": "Falhou ao definir nome do rosto: {{errorMessage}}",
       "trainFailed": "Falhou ao treinar: {{errorMessage}}",
       "updateFaceScoreFailed": "Falhou ao atualizar pontuação do rosto: {{errorMessage}}",
       "renameFaceFailed": "Falha ao renomear o rosto: {{errorMessage}}"
     }
   },
-  "readTheDocs": "Leia a documentação",
+  "readTheDocs": "Consultar documentação",
   "trainFaceAs": "Treinar rosto como:",
   "steps": {
-    "faceName": "Digite o Nome do Rosto",
+    "faceName": "Introduza o nome da pessoa",
     "uploadFace": "Carregar imagem do rosto",
     "nextSteps": "Próximos passos",
     "description": {
@@ -89,16 +89,16 @@
     }
   },
   "renameFace": {
-    "desc": "Entre com um novo nome para {{name}}",
-    "title": "Renomear rosto"
+    "desc": "Introduza um novo nome para {{name}}",
+    "title": "Alterar nome"
   },
   "collections": "Coleções",
   "deleteFaceAttempts": {
-    "title": "Excluir rostos",
-    "desc_one": "Tem a certeza que pretende apagar {{count}} cara? Esta ação não pode ser revertida.",
-    "desc_many": "Tem a certeza que pretende apagar {{count}} caras? Esta ação não pode ser revertida.",
-    "desc_other": "Tem a certeza que pretende apagar {{count}} caras? Esta ação não pode ser revertida."
+    "title": "Eliminar rostos",
+    "desc_one": "Eliminar {{count}} rosto? Esta ação não pode ser anulada.",
+    "desc_many": "Eliminar {{count}} rostos? Esta ação não pode ser anulada.",
+    "desc_other": "Eliminar {{count}} rostos? Esta ação não pode ser anulada."
   },
-  "nofaces": "Não tem caras disponíveis",
+  "nofaces": "Sem rostos disponíveis",
   "pixels": "{{area}}px"
 }
