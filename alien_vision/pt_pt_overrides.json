@@ -4204,6 +4204,3513 @@
       ],
       "value": "Segundos após os quais uma matrícula deixa de ser seguida quando já não é visível (apenas câmaras dedicadas à leitura de matrículas).",
       "add_missing": true
+    },
+    {
+      "keys": [
+        "version",
+        "label"
+      ],
+      "value": "Versão atual da configuração",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "safe_mode",
+        "label"
+      ],
+      "value": "Modo de segurança",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "environment_vars",
+        "label"
+      ],
+      "value": "Variáveis de ambiente",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "logger",
+        "label"
+      ],
+      "value": "Registos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "logger",
+        "default",
+        "label"
+      ],
+      "value": "Nível de registo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "logger",
+        "logs",
+        "label"
+      ],
+      "value": "Nível de registo por processo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "label"
+      ],
+      "value": "Autenticação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar autenticação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "reset_admin_password",
+        "label"
+      ],
+      "value": "Repor palavra-passe de administrador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "cookie_name",
+        "label"
+      ],
+      "value": "Nome do cookie JWT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "cookie_secure",
+        "label"
+      ],
+      "value": "Indicador de cookie seguro",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "session_length",
+        "label"
+      ],
+      "value": "Duração da sessão",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "refresh_time",
+        "label"
+      ],
+      "value": "Intervalo de renovação da sessão",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "failed_login_rate_limit",
+        "label"
+      ],
+      "value": "Limites de tentativas de acesso",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "trusted_proxies",
+        "label"
+      ],
+      "value": "Proxies de confiança",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "hash_iterations",
+        "label"
+      ],
+      "value": "Iterações de hash",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "roles",
+        "label"
+      ],
+      "value": "Mapeamentos de funções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "auth",
+        "admin_first_time_login",
+        "label"
+      ],
+      "value": "Indicador de administrador inicial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "database",
+        "label"
+      ],
+      "value": "Base de dados",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "database",
+        "path",
+        "label"
+      ],
+      "value": "Caminho da base de dados",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "go2rtc",
+        "label"
+      ],
+      "value": "go2rtc",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "label"
+      ],
+      "value": "MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "host",
+        "label"
+      ],
+      "value": "Servidor MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "port",
+        "label"
+      ],
+      "value": "Porta MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "topic_prefix",
+        "label"
+      ],
+      "value": "Prefixo dos tópicos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "client_id",
+        "label"
+      ],
+      "value": "ID do cliente",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "stats_interval",
+        "label"
+      ],
+      "value": "Intervalo de estatísticas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "user",
+        "label"
+      ],
+      "value": "Utilizador MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "password",
+        "label"
+      ],
+      "value": "Palavra-passe MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "tls_ca_certs",
+        "label"
+      ],
+      "value": "Certificados CA TLS",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "tls_client_cert",
+        "label"
+      ],
+      "value": "Certificado do cliente",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "tls_client_key",
+        "label"
+      ],
+      "value": "Chave do cliente",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "tls_insecure",
+        "label"
+      ],
+      "value": "TLS sem verificação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "qos",
+        "label"
+      ],
+      "value": "QoS MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "label"
+      ],
+      "value": "Notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "email",
+        "label"
+      ],
+      "value": "Email de notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "cooldown",
+        "label"
+      ],
+      "value": "Intervalo entre execuções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original das notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "networking",
+        "label"
+      ],
+      "value": "Rede",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "networking",
+        "ipv6",
+        "label"
+      ],
+      "value": "Configuração IPv6",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "networking",
+        "ipv6",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar IPv6",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "networking",
+        "listen",
+        "label"
+      ],
+      "value": "Configuração das portas de escuta",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "networking",
+        "listen",
+        "internal",
+        "label"
+      ],
+      "value": "Porta interna",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "networking",
+        "listen",
+        "external",
+        "label"
+      ],
+      "value": "Porta externa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "label"
+      ],
+      "value": "Proxy",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "header_map",
+        "label"
+      ],
+      "value": "Mapeamento de cabeçalhos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "header_map",
+        "user",
+        "label"
+      ],
+      "value": "Cabeçalho do utilizador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "header_map",
+        "role",
+        "label"
+      ],
+      "value": "Cabeçalho de função",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "header_map",
+        "role_map",
+        "label"
+      ],
+      "value": "Mapeamento de funções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "logout_url",
+        "label"
+      ],
+      "value": "URL de fim de sessão",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "auth_secret",
+        "label"
+      ],
+      "value": "Segredo do proxy",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "default_role",
+        "label"
+      ],
+      "value": "Função predefinida",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "proxy",
+        "separator",
+        "label"
+      ],
+      "value": "Caráter separador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "telemetry",
+        "label"
+      ],
+      "value": "Telemetria",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "telemetry",
+        "network_interfaces",
+        "label"
+      ],
+      "value": "Interfaces de rede",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "telemetry",
+        "stats",
+        "label"
+      ],
+      "value": "Estatísticas do sistema",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "telemetry",
+        "stats",
+        "amd_gpu_stats",
+        "label"
+      ],
+      "value": "Estatísticas da GPU AMD",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "telemetry",
+        "stats",
+        "intel_gpu_stats",
+        "label"
+      ],
+      "value": "Estatísticas da GPU Intel",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "telemetry",
+        "stats",
+        "network_bandwidth",
+        "label"
+      ],
+      "value": "Largura de banda da rede",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "telemetry",
+        "stats",
+        "intel_gpu_device",
+        "label"
+      ],
+      "value": "Dispositivo GPU Intel",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "telemetry",
+        "version_check",
+        "label"
+      ],
+      "value": "Verificação da versão",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "tls",
+        "label"
+      ],
+      "value": "TLS",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "tls",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar TLS",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ui",
+        "label"
+      ],
+      "value": "Interface",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ui",
+        "timezone",
+        "label"
+      ],
+      "value": "Fuso horário",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ui",
+        "time_format",
+        "label"
+      ],
+      "value": "Formato da hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ui",
+        "unit_system",
+        "label"
+      ],
+      "value": "Sistema de unidades",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "label"
+      ],
+      "value": "Hardware do detetor",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "type",
+        "label"
+      ],
+      "value": "Tipo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "label"
+      ],
+      "value": "Configuração do modelo do detetor",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "path",
+        "label"
+      ],
+      "value": "Caminho do modelo de deteção personalizado",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "labelmap_path",
+        "label"
+      ],
+      "value": "Mapa de etiquetas do detetor personalizado",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "width",
+        "label"
+      ],
+      "value": "Largura de entrada do modelo de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "height",
+        "label"
+      ],
+      "value": "Altura de entrada do modelo de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "labelmap",
+        "label"
+      ],
+      "value": "Personalização do mapa de etiquetas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "attributes_map",
+        "label"
+      ],
+      "value": "Mapeamento de objetos e atributos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "input_tensor",
+        "label"
+      ],
+      "value": "Dimensões do tensor de entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "input_pixel_format",
+        "label"
+      ],
+      "value": "Formato de cor de entrada do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "input_dtype",
+        "label"
+      ],
+      "value": "Tipo de dados de entrada do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model",
+        "model_type",
+        "label"
+      ],
+      "value": "Tipo de modelo de deteção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "model_path",
+        "label"
+      ],
+      "value": "Caminho do modelo do detetor",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "axengine",
+        "label"
+      ],
+      "value": "NPU AXEngine",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "cpu",
+        "label"
+      ],
+      "value": "CPU",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "cpu",
+        "num_threads",
+        "label"
+      ],
+      "value": "Número de threads de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "deepstack",
+        "label"
+      ],
+      "value": "DeepStack",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "deepstack",
+        "api_url",
+        "label"
+      ],
+      "value": "URL da API DeepStack",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "deepstack",
+        "api_timeout",
+        "label"
+      ],
+      "value": "Tempo limite da API DeepStack (s)",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "deepstack",
+        "api_key",
+        "label"
+      ],
+      "value": "Chave API DeepStack (se necessária)",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "edgetpu",
+        "label"
+      ],
+      "value": "Edge TPU",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "edgetpu",
+        "device",
+        "label"
+      ],
+      "value": "Tipo de dispositivo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "hailo8l",
+        "label"
+      ],
+      "value": "Hailo-8/Hailo-8L",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "hailo8l",
+        "device",
+        "label"
+      ],
+      "value": "Tipo de dispositivo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "memryx",
+        "label"
+      ],
+      "value": "MemryX",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "memryx",
+        "device",
+        "label"
+      ],
+      "value": "Caminho do dispositivo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "onnx",
+        "label"
+      ],
+      "value": "ONNX",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "onnx",
+        "device",
+        "label"
+      ],
+      "value": "Tipo de dispositivo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "openvino",
+        "label"
+      ],
+      "value": "OpenVINO",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "openvino",
+        "device",
+        "label"
+      ],
+      "value": "Tipo de dispositivo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "rknn",
+        "label"
+      ],
+      "value": "RKNN",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "rknn",
+        "num_cores",
+        "label"
+      ],
+      "value": "Número de núcleos NPU a utilizar",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "synaptics",
+        "label"
+      ],
+      "value": "Synaptics",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "teflon_tfl",
+        "label"
+      ],
+      "value": "Teflon",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "tensorrt",
+        "label"
+      ],
+      "value": "TensorRT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "tensorrt",
+        "device",
+        "label"
+      ],
+      "value": "Índice do dispositivo GPU",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "zmq",
+        "label"
+      ],
+      "value": "ZMQ IPC",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "zmq",
+        "endpoint",
+        "label"
+      ],
+      "value": "Endpoint ZMQ IPC",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "zmq",
+        "request_timeout_ms",
+        "label"
+      ],
+      "value": "Tempo limite do pedido ZMQ (ms)",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectors",
+        "zmq",
+        "linger_ms",
+        "label"
+      ],
+      "value": "Tempo de encerramento do socket ZMQ (ms)",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "label"
+      ],
+      "value": "Modelo de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "path",
+        "label"
+      ],
+      "value": "Caminho do modelo de deteção personalizado",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "labelmap_path",
+        "label"
+      ],
+      "value": "Mapa de etiquetas do detetor personalizado",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "width",
+        "label"
+      ],
+      "value": "Largura de entrada do modelo de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "height",
+        "label"
+      ],
+      "value": "Altura de entrada do modelo de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "labelmap",
+        "label"
+      ],
+      "value": "Personalização do mapa de etiquetas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "attributes_map",
+        "label"
+      ],
+      "value": "Mapeamento de objetos e atributos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "input_tensor",
+        "label"
+      ],
+      "value": "Dimensões do tensor de entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "input_pixel_format",
+        "label"
+      ],
+      "value": "Formato de cor de entrada do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "input_dtype",
+        "label"
+      ],
+      "value": "Tipo de dados de entrada do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "model",
+        "model_type",
+        "label"
+      ],
+      "value": "Tipo de modelo de deteção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "genai",
+        "label"
+      ],
+      "value": "Definições de IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "genai",
+        "api_key",
+        "label"
+      ],
+      "value": "Chave API",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "genai",
+        "base_url",
+        "label"
+      ],
+      "value": "URL base",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "genai",
+        "model",
+        "label"
+      ],
+      "value": "Modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "genai",
+        "provider",
+        "label"
+      ],
+      "value": "Fornecedor",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "genai",
+        "roles",
+        "label"
+      ],
+      "value": "Funções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "genai",
+        "provider_options",
+        "label"
+      ],
+      "value": "Opções do fornecedor",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "genai",
+        "runtime_options",
+        "label"
+      ],
+      "value": "Opções de execução",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "label"
+      ],
+      "value": "Deteção de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar deteção de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "max_not_heard",
+        "label"
+      ],
+      "value": "Tempo limite de fim",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "min_volume",
+        "label"
+      ],
+      "value": "Volume mínimo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "listen",
+        "label"
+      ],
+      "value": "Tipos de som a detetar",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "filters",
+        "label"
+      ],
+      "value": "Filtros de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "filters",
+        "threshold",
+        "label"
+      ],
+      "value": "Confiança mínima de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original do áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "num_threads",
+        "label"
+      ],
+      "value": "Threads de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "label"
+      ],
+      "value": "Vista geral",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar vista geral",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "mode",
+        "label"
+      ],
+      "value": "Modo de seguimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "restream",
+        "label"
+      ],
+      "value": "Retransmissão RTSP",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "width",
+        "label"
+      ],
+      "value": "Largura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "height",
+        "label"
+      ],
+      "value": "Altura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade da codificação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "inactivity_threshold",
+        "label"
+      ],
+      "value": "Limiar de inatividade",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "layout",
+        "label"
+      ],
+      "value": "Disposição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "layout",
+        "scaling_factor",
+        "label"
+      ],
+      "value": "Fator de escala",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "layout",
+        "max_cameras",
+        "label"
+      ],
+      "value": "Máximo de câmaras",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "idle_heartbeat_fps",
+        "label"
+      ],
+      "value": "FPS de manutenção em repouso",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "order",
+        "label"
+      ],
+      "value": "Posição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "label"
+      ],
+      "value": "Deteção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar deteção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "height",
+        "label"
+      ],
+      "value": "Altura de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "width",
+        "label"
+      ],
+      "value": "Largura de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "fps",
+        "label"
+      ],
+      "value": "FPS de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "min_initialized",
+        "label"
+      ],
+      "value": "Mínimo de fotogramas de inicialização",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "max_disappeared",
+        "label"
+      ],
+      "value": "Máximo de fotogramas sem deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "label"
+      ],
+      "value": "Definições de objetos imóveis",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "interval",
+        "label"
+      ],
+      "value": "Intervalo de objetos imóveis",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de imobilidade",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "max_frames",
+        "label"
+      ],
+      "value": "Máximo de fotogramas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "max_frames",
+        "default",
+        "label"
+      ],
+      "value": "Máximo predefinido de fotogramas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "max_frames",
+        "objects",
+        "label"
+      ],
+      "value": "Máximo de fotogramas do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "classifier",
+        "label"
+      ],
+      "value": "Ativar classificador visual",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "annotation_offset",
+        "label"
+      ],
+      "value": "Deslocamento das anotações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "label"
+      ],
+      "value": "FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "path",
+        "label"
+      ],
+      "value": "Caminho do FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "global_args",
+        "label"
+      ],
+      "value": "Argumentos globais do FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "hwaccel_args",
+        "label"
+      ],
+      "value": "Argumentos de aceleração por hardware",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "input_args",
+        "label"
+      ],
+      "value": "Argumentos de entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "output_args",
+        "label"
+      ],
+      "value": "Argumentos de saída",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "output_args",
+        "detect",
+        "label"
+      ],
+      "value": "Argumentos de saída de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "output_args",
+        "record",
+        "label"
+      ],
+      "value": "Argumentos de saída de gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "retry_interval",
+        "label"
+      ],
+      "value": "Intervalo entre tentativas FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "apple_compatibility",
+        "label"
+      ],
+      "value": "Compatibilidade Apple",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "gpu",
+        "label"
+      ],
+      "value": "Índice da GPU",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "label"
+      ],
+      "value": "Entradas de vídeo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "path",
+        "label"
+      ],
+      "value": "Caminho de entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "roles",
+        "label"
+      ],
+      "value": "Funções da entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "global_args",
+        "label"
+      ],
+      "value": "Argumentos globais do FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "hwaccel_args",
+        "label"
+      ],
+      "value": "Argumentos de aceleração por hardware",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "input_args",
+        "label"
+      ],
+      "value": "Argumentos de entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "live",
+        "label"
+      ],
+      "value": "Vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "live",
+        "streams",
+        "label"
+      ],
+      "value": "Nomes dos streams em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "live",
+        "height",
+        "label"
+      ],
+      "value": "Altura do vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "live",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade do vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "label"
+      ],
+      "value": "Deteção de movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar deteção de movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "lightning_threshold",
+        "label"
+      ],
+      "value": "Limiar de alteração de iluminação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "skip_motion_threshold",
+        "label"
+      ],
+      "value": "Limiar para ignorar movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "improve_contrast",
+        "label"
+      ],
+      "value": "Melhorar contraste",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "contour_area",
+        "label"
+      ],
+      "value": "Área do contorno",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "delta_alpha",
+        "label"
+      ],
+      "value": "Delta alfa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "frame_alpha",
+        "label"
+      ],
+      "value": "Alfa do fotograma",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "frame_height",
+        "label"
+      ],
+      "value": "Altura do fotograma",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "mask",
+        "label"
+      ],
+      "value": "Coordenadas da máscara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "mqtt_off_delay",
+        "label"
+      ],
+      "value": "Atraso de desativação MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original do movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "raw_mask",
+        "label"
+      ],
+      "value": "Máscara em formato original",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "label"
+      ],
+      "value": "Objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "track",
+        "label"
+      ],
+      "value": "Objetos a seguir",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "label"
+      ],
+      "value": "Filtros de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "min_area",
+        "label"
+      ],
+      "value": "Área mínima do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "max_area",
+        "label"
+      ],
+      "value": "Área máxima do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "min_ratio",
+        "label"
+      ],
+      "value": "Proporção mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "max_ratio",
+        "label"
+      ],
+      "value": "Proporção máxima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de confiança",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "min_score",
+        "label"
+      ],
+      "value": "Confiança mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "mask",
+        "label"
+      ],
+      "value": "Máscara de filtro",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "raw_mask",
+        "label"
+      ],
+      "value": "Máscara em formato original",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "mask",
+        "label"
+      ],
+      "value": "Máscara de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "raw_mask",
+        "label"
+      ],
+      "value": "Máscara em formato original",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "label"
+      ],
+      "value": "Definições de objetos para IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "use_snapshot",
+        "label"
+      ],
+      "value": "Utilizar capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "prompt",
+        "label"
+      ],
+      "value": "Instruções de descrição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "object_prompts",
+        "label"
+      ],
+      "value": "Instruções para objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "objects",
+        "label"
+      ],
+      "value": "Objetos para IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "debug_save_thumbnails",
+        "label"
+      ],
+      "value": "Guardar miniaturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "send_triggers",
+        "label"
+      ],
+      "value": "Acionadores de IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "send_triggers",
+        "tracked_object_end",
+        "label"
+      ],
+      "value": "Enviar no fim",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "send_triggers",
+        "after_significant_updates",
+        "label"
+      ],
+      "value": "Acionamento antecipado da IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original da IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "label"
+      ],
+      "value": "Filtros de atributos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "min_area",
+        "label"
+      ],
+      "value": "Área mínima do atributo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "max_area",
+        "label"
+      ],
+      "value": "Área máxima do atributo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "min_ratio",
+        "label"
+      ],
+      "value": "Proporção mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "max_ratio",
+        "label"
+      ],
+      "value": "Proporção máxima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de confiança",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "min_score",
+        "label"
+      ],
+      "value": "Confiança mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "mask",
+        "label"
+      ],
+      "value": "Máscara de filtro",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters_attribute",
+        "raw_mask",
+        "label"
+      ],
+      "value": "Máscara em formato original",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "label"
+      ],
+      "value": "Gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "expire_interval",
+        "label"
+      ],
+      "value": "Intervalo de limpeza de gravações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "continuous",
+        "label"
+      ],
+      "value": "Retenção contínua",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "continuous",
+        "days",
+        "label"
+      ],
+      "value": "Dias de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "motion",
+        "label"
+      ],
+      "value": "Retenção por movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "motion",
+        "days",
+        "label"
+      ],
+      "value": "Dias de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "label"
+      ],
+      "value": "Retenção de deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "pre_capture",
+        "label"
+      ],
+      "value": "Segundos antes da captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "post_capture",
+        "label"
+      ],
+      "value": "Segundos após a captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "retain",
+        "label"
+      ],
+      "value": "Retenção de eventos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "retain",
+        "days",
+        "label"
+      ],
+      "value": "Dias de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "retain",
+        "mode",
+        "label"
+      ],
+      "value": "Modo de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "label"
+      ],
+      "value": "Retenção de alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "pre_capture",
+        "label"
+      ],
+      "value": "Segundos antes da captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "post_capture",
+        "label"
+      ],
+      "value": "Segundos após a captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "retain",
+        "label"
+      ],
+      "value": "Retenção de eventos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "retain",
+        "days",
+        "label"
+      ],
+      "value": "Dias de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "retain",
+        "mode",
+        "label"
+      ],
+      "value": "Modo de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "export",
+        "label"
+      ],
+      "value": "Definições de exportação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "export",
+        "hwaccel_args",
+        "label"
+      ],
+      "value": "Argumentos de aceleração da exportação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "export",
+        "max_concurrent",
+        "label"
+      ],
+      "value": "Máximo de exportações simultâneas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "export",
+        "chapters",
+        "label"
+      ],
+      "value": "Metadados de capítulos das exportações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "preview",
+        "label"
+      ],
+      "value": "Definições de pré-visualização",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "preview",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade da pré-visualização",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original da gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "label"
+      ],
+      "value": "Análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "label"
+      ],
+      "value": "Definições de alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "labels",
+        "label"
+      ],
+      "value": "Etiquetas de alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original dos alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "cutoff_time",
+        "label"
+      ],
+      "value": "Tempo limite de alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "label"
+      ],
+      "value": "Definições de deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "labels",
+        "label"
+      ],
+      "value": "Etiquetas de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "cutoff_time",
+        "label"
+      ],
+      "value": "Tempo limite de deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original das deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "label"
+      ],
+      "value": "Definições de IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar descrições por IA",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "alerts",
+        "label"
+      ],
+      "value": "Ativar IA para alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "detections",
+        "label"
+      ],
+      "value": "Ativar IA para deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "image_source",
+        "label"
+      ],
+      "value": "Origem da imagem de análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "additional_concerns",
+        "label"
+      ],
+      "value": "Outras preocupações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "debug_save_thumbnails",
+        "label"
+      ],
+      "value": "Guardar miniaturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original da IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "preferred_language",
+        "label"
+      ],
+      "value": "Idioma preferido",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "activity_context_prompt",
+        "label"
+      ],
+      "value": "Instruções de contexto da atividade",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "label"
+      ],
+      "value": "Capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "timestamp",
+        "label"
+      ],
+      "value": "Sobreposição de data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "bounding_box",
+        "label"
+      ],
+      "value": "Caixa delimitadora sobreposta",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "crop",
+        "label"
+      ],
+      "value": "Recortar captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "height",
+        "label"
+      ],
+      "value": "Altura da captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "retain",
+        "label"
+      ],
+      "value": "Retenção de capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "retain",
+        "default",
+        "label"
+      ],
+      "value": "Retenção predefinida",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "retain",
+        "objects",
+        "label"
+      ],
+      "value": "Retenção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade da captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "label"
+      ],
+      "value": "Estilo de data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "position",
+        "label"
+      ],
+      "value": "Posição da data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "format",
+        "label"
+      ],
+      "value": "Formato de data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "color",
+        "label"
+      ],
+      "value": "Cor da data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "color",
+        "red",
+        "label"
+      ],
+      "value": "Vermelho",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "color",
+        "green",
+        "label"
+      ],
+      "value": "Verde",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "color",
+        "blue",
+        "label"
+      ],
+      "value": "Azul",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "thickness",
+        "label"
+      ],
+      "value": "Espessura da data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "effect",
+        "label"
+      ],
+      "value": "Efeito da data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "label"
+      ],
+      "value": "Transcrição de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar transcrição de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "language",
+        "label"
+      ],
+      "value": "Idioma de transcrição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "device",
+        "label"
+      ],
+      "value": "Dispositivo de transcrição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "model_size",
+        "label"
+      ],
+      "value": "Tamanho do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "live_enabled",
+        "label"
+      ],
+      "value": "Transcrição em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "label"
+      ],
+      "value": "Classificação de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "bird",
+        "label"
+      ],
+      "value": "Definições de classificação de aves",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "bird",
+        "enabled",
+        "label"
+      ],
+      "value": "Classificação de aves",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "bird",
+        "threshold",
+        "label"
+      ],
+      "value": "Pontuação mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "label"
+      ],
+      "value": "Modelos de classificação personalizados",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "name",
+        "label"
+      ],
+      "value": "Nome do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de pontuação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "save_attempts",
+        "label"
+      ],
+      "value": "Tentativas guardadas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "object_config",
+        "objects",
+        "label"
+      ],
+      "value": "Classificar objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "object_config",
+        "classification_type",
+        "label"
+      ],
+      "value": "Tipo de classificação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "state_config",
+        "cameras",
+        "label"
+      ],
+      "value": "Câmaras de classificação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "state_config",
+        "cameras",
+        "crop",
+        "label"
+      ],
+      "value": "Recorte para classificação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "state_config",
+        "motion",
+        "label"
+      ],
+      "value": "Executar ao detetar movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "classification",
+        "custom",
+        "state_config",
+        "interval",
+        "label"
+      ],
+      "value": "Intervalo de classificação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "label"
+      ],
+      "value": "Pesquisa semântica",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar pesquisa semântica",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "reindex",
+        "label"
+      ],
+      "value": "Reindexar no arranque",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "model",
+        "label"
+      ],
+      "value": "Modelo de pesquisa ou fornecedor de IA",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "model_size",
+        "label"
+      ],
+      "value": "Tamanho do modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "device",
+        "label"
+      ],
+      "value": "Dispositivo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "label"
+      ],
+      "value": "Acionadores",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "friendly_name",
+        "label"
+      ],
+      "value": "Nome de apresentação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar este acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "type",
+        "label"
+      ],
+      "value": "Tipo de acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "data",
+        "label"
+      ],
+      "value": "Conteúdo do acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar do acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "actions",
+        "label"
+      ],
+      "value": "Ações do acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_groups",
+        "label"
+      ],
+      "value": "Grupos de câmaras",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_groups",
+        "cameras",
+        "label"
+      ],
+      "value": "Lista de câmaras",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_groups",
+        "icon",
+        "label"
+      ],
+      "value": "Ícone do grupo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_groups",
+        "order",
+        "label"
+      ],
+      "value": "Ordem de apresentação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "profiles",
+        "label"
+      ],
+      "value": "Perfis",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "profiles",
+        "friendly_name",
+        "label"
+      ],
+      "value": "Nome de apresentação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "active_profile",
+        "label"
+      ],
+      "value": "Perfil ativo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_mqtt",
+        "label"
+      ],
+      "value": "MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_mqtt",
+        "enabled",
+        "label"
+      ],
+      "value": "Enviar imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_mqtt",
+        "timestamp",
+        "label"
+      ],
+      "value": "Adicionar data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_mqtt",
+        "bounding_box",
+        "label"
+      ],
+      "value": "Adicionar caixa delimitadora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_mqtt",
+        "crop",
+        "label"
+      ],
+      "value": "Recortar imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_mqtt",
+        "height",
+        "label"
+      ],
+      "value": "Altura da imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_mqtt",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_mqtt",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade JPEG",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_ui",
+        "label"
+      ],
+      "value": "Interface da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_ui",
+        "order",
+        "label"
+      ],
+      "value": "Ordem na interface",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_ui",
+        "dashboard",
+        "label"
+      ],
+      "value": "Mostrar no painel em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "camera_ui",
+        "review",
+        "label"
+      ],
+      "value": "Mostrar na análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "label"
+      ],
+      "value": "ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "host",
+        "label"
+      ],
+      "value": "Servidor ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "port",
+        "label"
+      ],
+      "value": "Porta ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "user",
+        "label"
+      ],
+      "value": "Utilizador ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "password",
+        "label"
+      ],
+      "value": "Palavra-passe ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "tls_insecure",
+        "label"
+      ],
+      "value": "Desativar verificação TLS",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "profile",
+        "label"
+      ],
+      "value": "Perfil ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "label"
+      ],
+      "value": "Seguimento automático",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar seguimento automático",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "calibrate_on_startup",
+        "label"
+      ],
+      "value": "Calibrar no arranque",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "zooming",
+        "label"
+      ],
+      "value": "Modo de zoom",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "zoom_factor",
+        "label"
+      ],
+      "value": "Fator de zoom",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "track",
+        "label"
+      ],
+      "value": "Objetos seguidos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "return_preset",
+        "label"
+      ],
+      "value": "Posição predefinida de retorno",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "timeout",
+        "label"
+      ],
+      "value": "Tempo limite de retorno",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "movement_weights",
+        "label"
+      ],
+      "value": "Pesos do movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original do seguimento automático",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "ignore_time_mismatch",
+        "label"
+      ],
+      "value": "Ignorar diferença de hora",
+      "add_missing": true
     }
   ],
   "config/cameras.json": [
@@ -4345,6 +7852,2180 @@
         "description"
       ],
       "value": "Ativa ou desativa a leitura de matrículas nesta câmara.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "label"
+      ],
+      "value": "Configuração da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "name",
+        "label"
+      ],
+      "value": "Nome da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "friendly_name",
+        "label"
+      ],
+      "value": "Nome de apresentação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "enabled",
+        "label"
+      ],
+      "value": "Ativo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "label"
+      ],
+      "value": "Deteção de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar deteção de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "max_not_heard",
+        "label"
+      ],
+      "value": "Tempo limite de fim",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "min_volume",
+        "label"
+      ],
+      "value": "Volume mínimo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "listen",
+        "label"
+      ],
+      "value": "Tipos de som a detetar",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "filters",
+        "label"
+      ],
+      "value": "Filtros de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "filters",
+        "threshold",
+        "label"
+      ],
+      "value": "Confiança mínima de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original do áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio",
+        "num_threads",
+        "label"
+      ],
+      "value": "Threads de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "label"
+      ],
+      "value": "Transcrição de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar transcrição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original da transcrição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "audio_transcription",
+        "live_enabled",
+        "label"
+      ],
+      "value": "Transcrição em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "label"
+      ],
+      "value": "Vista geral",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar vista geral",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "mode",
+        "label"
+      ],
+      "value": "Modo de seguimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "order",
+        "label"
+      ],
+      "value": "Posição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "label"
+      ],
+      "value": "Deteção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar deteção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "height",
+        "label"
+      ],
+      "value": "Altura de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "width",
+        "label"
+      ],
+      "value": "Largura de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "fps",
+        "label"
+      ],
+      "value": "FPS de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "min_initialized",
+        "label"
+      ],
+      "value": "Mínimo de fotogramas de inicialização",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "max_disappeared",
+        "label"
+      ],
+      "value": "Máximo de fotogramas sem deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "label"
+      ],
+      "value": "Definições de objetos imóveis",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "interval",
+        "label"
+      ],
+      "value": "Intervalo de objetos imóveis",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de imobilidade",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "max_frames",
+        "label"
+      ],
+      "value": "Máximo de fotogramas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "max_frames",
+        "default",
+        "label"
+      ],
+      "value": "Máximo predefinido de fotogramas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "max_frames",
+        "objects",
+        "label"
+      ],
+      "value": "Máximo de fotogramas do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "stationary",
+        "classifier",
+        "label"
+      ],
+      "value": "Ativar classificador visual",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detect",
+        "annotation_offset",
+        "label"
+      ],
+      "value": "Deslocamento das anotações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "label"
+      ],
+      "value": "Streams (FFmpeg)",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "path",
+        "label"
+      ],
+      "value": "Caminho do FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "global_args",
+        "label"
+      ],
+      "value": "Argumentos globais do FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "hwaccel_args",
+        "label"
+      ],
+      "value": "Argumentos de aceleração por hardware",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "input_args",
+        "label"
+      ],
+      "value": "Argumentos de entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "output_args",
+        "label"
+      ],
+      "value": "Argumentos de saída",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "output_args",
+        "detect",
+        "label"
+      ],
+      "value": "Argumentos de saída de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "output_args",
+        "record",
+        "label"
+      ],
+      "value": "Argumentos de saída de gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "retry_interval",
+        "label"
+      ],
+      "value": "Intervalo entre tentativas FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "apple_compatibility",
+        "label"
+      ],
+      "value": "Compatibilidade Apple",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "gpu",
+        "label"
+      ],
+      "value": "Índice da GPU",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "label"
+      ],
+      "value": "Entradas de vídeo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "path",
+        "label"
+      ],
+      "value": "Caminho de entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "roles",
+        "label"
+      ],
+      "value": "Funções da entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "global_args",
+        "label"
+      ],
+      "value": "Argumentos globais do FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "hwaccel_args",
+        "label"
+      ],
+      "value": "Argumentos de aceleração por hardware",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ffmpeg",
+        "inputs",
+        "input_args",
+        "label"
+      ],
+      "value": "Argumentos de entrada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "live",
+        "label"
+      ],
+      "value": "Vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "live",
+        "streams",
+        "label"
+      ],
+      "value": "Nomes dos streams em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "live",
+        "height",
+        "label"
+      ],
+      "value": "Altura do vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "live",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade do vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "label"
+      ],
+      "value": "Deteção de movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar deteção de movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "lightning_threshold",
+        "label"
+      ],
+      "value": "Limiar de alteração de iluminação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "skip_motion_threshold",
+        "label"
+      ],
+      "value": "Limiar para ignorar movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "improve_contrast",
+        "label"
+      ],
+      "value": "Melhorar contraste",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "contour_area",
+        "label"
+      ],
+      "value": "Área do contorno",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "delta_alpha",
+        "label"
+      ],
+      "value": "Delta alfa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "frame_alpha",
+        "label"
+      ],
+      "value": "Alfa do fotograma",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "frame_height",
+        "label"
+      ],
+      "value": "Altura do fotograma",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "mask",
+        "label"
+      ],
+      "value": "Coordenadas da máscara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "mqtt_off_delay",
+        "label"
+      ],
+      "value": "Atraso de desativação MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original do movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "motion",
+        "raw_mask",
+        "label"
+      ],
+      "value": "Máscara em formato original",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "label"
+      ],
+      "value": "Objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "track",
+        "label"
+      ],
+      "value": "Objetos a seguir",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "label"
+      ],
+      "value": "Filtros de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "min_area",
+        "label"
+      ],
+      "value": "Área mínima do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "max_area",
+        "label"
+      ],
+      "value": "Área máxima do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "min_ratio",
+        "label"
+      ],
+      "value": "Proporção mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "max_ratio",
+        "label"
+      ],
+      "value": "Proporção máxima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de confiança",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "min_score",
+        "label"
+      ],
+      "value": "Confiança mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "mask",
+        "label"
+      ],
+      "value": "Máscara de filtro",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "filters",
+        "raw_mask",
+        "label"
+      ],
+      "value": "Máscara em formato original",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "mask",
+        "label"
+      ],
+      "value": "Máscara de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "raw_mask",
+        "label"
+      ],
+      "value": "Máscara em formato original",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "label"
+      ],
+      "value": "Definições de objetos para IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "use_snapshot",
+        "label"
+      ],
+      "value": "Utilizar capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "prompt",
+        "label"
+      ],
+      "value": "Instruções de descrição",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "object_prompts",
+        "label"
+      ],
+      "value": "Instruções para objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "objects",
+        "label"
+      ],
+      "value": "Objetos para IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "debug_save_thumbnails",
+        "label"
+      ],
+      "value": "Guardar miniaturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "send_triggers",
+        "label"
+      ],
+      "value": "Acionadores de IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "send_triggers",
+        "tracked_object_end",
+        "label"
+      ],
+      "value": "Enviar no fim",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "send_triggers",
+        "after_significant_updates",
+        "label"
+      ],
+      "value": "Acionamento antecipado da IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "objects",
+        "genai",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original da IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "label"
+      ],
+      "value": "Gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "expire_interval",
+        "label"
+      ],
+      "value": "Intervalo de limpeza de gravações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "continuous",
+        "label"
+      ],
+      "value": "Retenção contínua",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "continuous",
+        "days",
+        "label"
+      ],
+      "value": "Dias de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "motion",
+        "label"
+      ],
+      "value": "Retenção por movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "motion",
+        "days",
+        "label"
+      ],
+      "value": "Dias de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "label"
+      ],
+      "value": "Retenção de deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "pre_capture",
+        "label"
+      ],
+      "value": "Segundos antes da captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "post_capture",
+        "label"
+      ],
+      "value": "Segundos após a captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "retain",
+        "label"
+      ],
+      "value": "Retenção de eventos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "retain",
+        "days",
+        "label"
+      ],
+      "value": "Dias de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "detections",
+        "retain",
+        "mode",
+        "label"
+      ],
+      "value": "Modo de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "label"
+      ],
+      "value": "Retenção de alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "pre_capture",
+        "label"
+      ],
+      "value": "Segundos antes da captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "post_capture",
+        "label"
+      ],
+      "value": "Segundos após a captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "retain",
+        "label"
+      ],
+      "value": "Retenção de eventos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "retain",
+        "days",
+        "label"
+      ],
+      "value": "Dias de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "alerts",
+        "retain",
+        "mode",
+        "label"
+      ],
+      "value": "Modo de retenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "export",
+        "label"
+      ],
+      "value": "Definições de exportação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "export",
+        "hwaccel_args",
+        "label"
+      ],
+      "value": "Argumentos de aceleração da exportação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "export",
+        "max_concurrent",
+        "label"
+      ],
+      "value": "Máximo de exportações simultâneas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "export",
+        "chapters",
+        "label"
+      ],
+      "value": "Metadados de capítulos das exportações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "preview",
+        "label"
+      ],
+      "value": "Definições de pré-visualização",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "preview",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade da pré-visualização",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "record",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original da gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "label"
+      ],
+      "value": "Análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "label"
+      ],
+      "value": "Definições de alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "labels",
+        "label"
+      ],
+      "value": "Etiquetas de alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original dos alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "alerts",
+        "cutoff_time",
+        "label"
+      ],
+      "value": "Tempo limite de alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "label"
+      ],
+      "value": "Definições de deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "labels",
+        "label"
+      ],
+      "value": "Etiquetas de deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "cutoff_time",
+        "label"
+      ],
+      "value": "Tempo limite de deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "detections",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original das deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "label"
+      ],
+      "value": "Definições de IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar descrições por IA",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "alerts",
+        "label"
+      ],
+      "value": "Ativar IA para alertas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "detections",
+        "label"
+      ],
+      "value": "Ativar IA para deteções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "image_source",
+        "label"
+      ],
+      "value": "Origem da imagem de análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "additional_concerns",
+        "label"
+      ],
+      "value": "Outras preocupações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "debug_save_thumbnails",
+        "label"
+      ],
+      "value": "Guardar miniaturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original da IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "preferred_language",
+        "label"
+      ],
+      "value": "Idioma preferido",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "review",
+        "genai",
+        "activity_context_prompt",
+        "label"
+      ],
+      "value": "Instruções de contexto da atividade",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "label"
+      ],
+      "value": "Pesquisa semântica",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "label"
+      ],
+      "value": "Acionadores",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "friendly_name",
+        "label"
+      ],
+      "value": "Nome de apresentação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar este acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "type",
+        "label"
+      ],
+      "value": "Tipo de acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "data",
+        "label"
+      ],
+      "value": "Conteúdo do acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar do acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "semantic_search",
+        "triggers",
+        "actions",
+        "label"
+      ],
+      "value": "Ações do acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "label"
+      ],
+      "value": "Capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "timestamp",
+        "label"
+      ],
+      "value": "Sobreposição de data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "bounding_box",
+        "label"
+      ],
+      "value": "Caixa delimitadora sobreposta",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "crop",
+        "label"
+      ],
+      "value": "Recortar captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "height",
+        "label"
+      ],
+      "value": "Altura da captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "retain",
+        "label"
+      ],
+      "value": "Retenção de capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "retain",
+        "default",
+        "label"
+      ],
+      "value": "Retenção predefinida",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "retain",
+        "objects",
+        "label"
+      ],
+      "value": "Retenção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "snapshots",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade da captura",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "label"
+      ],
+      "value": "Estilo de data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "position",
+        "label"
+      ],
+      "value": "Posição da data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "format",
+        "label"
+      ],
+      "value": "Formato de data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "color",
+        "label"
+      ],
+      "value": "Cor da data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "color",
+        "red",
+        "label"
+      ],
+      "value": "Vermelho",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "color",
+        "green",
+        "label"
+      ],
+      "value": "Verde",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "color",
+        "blue",
+        "label"
+      ],
+      "value": "Azul",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "thickness",
+        "label"
+      ],
+      "value": "Espessura da data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "timestamp_style",
+        "effect",
+        "label"
+      ],
+      "value": "Efeito da data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "best_image_timeout",
+        "label"
+      ],
+      "value": "Tempo limite da melhor imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "label"
+      ],
+      "value": "MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "enabled",
+        "label"
+      ],
+      "value": "Enviar imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "timestamp",
+        "label"
+      ],
+      "value": "Adicionar data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "bounding_box",
+        "label"
+      ],
+      "value": "Adicionar caixa delimitadora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "crop",
+        "label"
+      ],
+      "value": "Recortar imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "height",
+        "label"
+      ],
+      "value": "Altura da imagem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "mqtt",
+        "quality",
+        "label"
+      ],
+      "value": "Qualidade JPEG",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "label"
+      ],
+      "value": "Notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "email",
+        "label"
+      ],
+      "value": "Email de notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "cooldown",
+        "label"
+      ],
+      "value": "Intervalo entre execuções",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "notifications",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original das notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "label"
+      ],
+      "value": "ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "host",
+        "label"
+      ],
+      "value": "Servidor ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "port",
+        "label"
+      ],
+      "value": "Porta ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "user",
+        "label"
+      ],
+      "value": "Utilizador ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "password",
+        "label"
+      ],
+      "value": "Palavra-passe ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "tls_insecure",
+        "label"
+      ],
+      "value": "Desativar verificação TLS",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "profile",
+        "label"
+      ],
+      "value": "Perfil ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "label"
+      ],
+      "value": "Seguimento automático",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativar seguimento automático",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "calibrate_on_startup",
+        "label"
+      ],
+      "value": "Calibrar no arranque",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "zooming",
+        "label"
+      ],
+      "value": "Modo de zoom",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "zoom_factor",
+        "label"
+      ],
+      "value": "Fator de zoom",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "track",
+        "label"
+      ],
+      "value": "Objetos seguidos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "required_zones",
+        "label"
+      ],
+      "value": "Zonas obrigatórias",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "return_preset",
+        "label"
+      ],
+      "value": "Posição predefinida de retorno",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "timeout",
+        "label"
+      ],
+      "value": "Tempo limite de retorno",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "movement_weights",
+        "label"
+      ],
+      "value": "Pesos do movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "autotracking",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original do seguimento automático",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "onvif",
+        "ignore_time_mismatch",
+        "label"
+      ],
+      "value": "Ignorar diferença de hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "type",
+        "label"
+      ],
+      "value": "Tipo de câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ui",
+        "label"
+      ],
+      "value": "Interface da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ui",
+        "order",
+        "label"
+      ],
+      "value": "Ordem na interface",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ui",
+        "dashboard",
+        "label"
+      ],
+      "value": "Mostrar no painel em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "ui",
+        "review",
+        "label"
+      ],
+      "value": "Mostrar na análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "webui_url",
+        "label"
+      ],
+      "value": "URL da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "profiles",
+        "label"
+      ],
+      "value": "Perfis",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "label"
+      ],
+      "value": "Zonas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "friendly_name",
+        "label"
+      ],
+      "value": "Nome da zona",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "enabled",
+        "label"
+      ],
+      "value": "Ativo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Manter o estado original da zona",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "label"
+      ],
+      "value": "Filtros de zona",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "min_area",
+        "label"
+      ],
+      "value": "Área mínima do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "max_area",
+        "label"
+      ],
+      "value": "Área máxima do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "min_ratio",
+        "label"
+      ],
+      "value": "Proporção mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "max_ratio",
+        "label"
+      ],
+      "value": "Proporção máxima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "threshold",
+        "label"
+      ],
+      "value": "Limiar de confiança",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "min_score",
+        "label"
+      ],
+      "value": "Confiança mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "mask",
+        "label"
+      ],
+      "value": "Máscara de filtro",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "filters",
+        "raw_mask",
+        "label"
+      ],
+      "value": "Máscara em formato original",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "coordinates",
+        "label"
+      ],
+      "value": "Coordenadas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "distances",
+        "label"
+      ],
+      "value": "Distâncias reais",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "inertia",
+        "label"
+      ],
+      "value": "Fotogramas de inércia",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "loitering_time",
+        "label"
+      ],
+      "value": "Tempo de permanência (s)",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "speed_threshold",
+        "label"
+      ],
+      "value": "Velocidade mínima",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "zones",
+        "objects",
+        "label"
+      ],
+      "value": "Objetos do acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "enabled_in_config",
+        "label"
+      ],
+      "value": "Estado original da câmara",
       "add_missing": true
     }
   ]
