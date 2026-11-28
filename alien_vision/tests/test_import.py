@@ -42,6 +42,18 @@ class TestImport(unittest.TestCase):
         self.assertEqual(y.load(text), expected)
         self.assertEqual(count, 1)
 
+    def test_compatibility(self):
+        y = YAML(typ="safe")
+        isolated, _ = isolate_yaml(EXAMPLE, compatibility=False)
+        compatible, count = isolate_yaml(isolated, compatibility=True)
+        expected = y.load(isolated)
+        expected["mqtt"]["topic_prefix"] = "frigate"
+        expected["mqtt"]["client_id"] = "frigate"
+        self.assertEqual(y.load(compatible), expected)
+        self.assertEqual(count, 1)
+        restored, _ = isolate_yaml(compatible, compatibility=False)
+        self.assertEqual(y.load(restored), y.load(isolated))
+
     def test_invalid(self):
         for s in ("", "[]", "cameras: {}", "cameras: []",
                   "cameras: {test: {}}\nmqtt: false",
