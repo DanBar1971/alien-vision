@@ -1,3 +1,10 @@
+# 0.1.1 — Automatic NVR entry
+- Open the native NVR automatically when the running API reports configured cameras.
+- Keep first-run import and explicit manual reimport (?import=1).
+- Retry while the API starts; do not redirect while a file is selected or being imported.
+- No database or retention changes.
+- ARM64 0.1.0 installation, YAML import, six camera processes and Coral discovery confirmed on test hardware; 0.1.1 runtime test pending.
+
 # 0.1.0 — The Eyes of NEXO (experimental)
 - Home Assistant app descriptor and reproducible upstream-image-based Dockerfile.
 - Native Frigate interface and admin-only local YAML import page.
