@@ -28,3 +28,25 @@ def alien_vision_import(body: Any = Body(media_type="text/plain")):
         except Exception:
             # Never include raw YAML, camera URLs, passwords or exception values.
             return JSONResponse(status_code=400, content={"success": False, "message": "Import rejected or unable to save. Check the original YAML in the native Frigate editor; existing config has not been intentionally replaced."})
+
+
+# Performance Manager: explicit allowlist, no camera credentials or media.
+from frigate.api.av_performance import health as av_health
+from frigate.api.av_performance import start_archive as av_start_archive
+from fastapi import Request as AVRequest
+
+
+@router.get("/alien-vision/health", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_health(request: AVRequest):
+    return JSONResponse(content=av_health(request.app.stats_emitter.get_latest_stats()))
+
+
+@router.post("/alien-vision/archive", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_archive(body: dict = Body(...)):
+    if set(body) != {"mount", "dry_run"} or not isinstance(body["mount"], str) or type(body["dry_run"]) is not bool:
+        return JSONResponse(status_code=400, content={"success": False, "message": "Invalid archive request"})
+    try:
+        job = av_start_archive(body["mount"], body["dry_run"])
+        return JSONResponse(status_code=202, content={"success": True, "archive": job})
+    except (RuntimeError, OSError):
+        return JSONResponse(status_code=409, content={"success": False, "message": "NAS unavailable, unsafe or archive already running"})
