@@ -1,9 +1,11 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.3
+ARG BUILD_VERSION=0.1.4
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
+COPY av_performance.py /opt/frigate/frigate/api/av_performance.py
+COPY alien-vision-performance.html /opt/frigate/web/alien-vision-performance.html
 COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
 COPY av-entrypoint.sh /usr/local/bin/av-entrypoint.sh
@@ -15,7 +17,7 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && cat /tmp/av_import_endpoint.py >> /opt/frigate/frigate/api/app.py \
     && python3 /tmp/restrict_import.py \
     && rm /tmp/restrict_import.py \
-    && python3 -m py_compile /opt/frigate/frigate/api/app.py /opt/frigate/frigate/api/av_import.py \
+    && python3 -m py_compile /opt/frigate/frigate/api/app.py /opt/frigate/frigate/api/av_import.py /opt/frigate/frigate/api/av_performance.py \
     && rm /tmp/av_import_endpoint.py \
     && python3 /tmp/brand_frontend.py \
     && rm /tmp/brand_frontend.py \
