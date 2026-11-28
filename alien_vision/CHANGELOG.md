@@ -1,3 +1,9 @@
+# 0.1.9 — Navigation cache fix
+- Load the custom navigation script from a new versioned root URL with the upstream no-store policy, not from the one-year assets cache.
+- Disable long-lived caching for non-hashed locale JSON. Previously cached files may require a one-time hard refresh.
+- Use native buttons for embedded NEXO modules; keep the NVR sidebar visible and prevent accidental full-page navigation.
+- No changes to camera settings, NAS archive, face recognition or agent dispatch.
+
 # 0.1.8 — NEXO IA & unified desktop shell
 - Translate all 609 missing field labels in global and per-camera forms, complete face/LPR forms and selected advanced controls. Total 1,133 reviewed or inserted PT-PT entries across seven namespaces; unrelated field descriptions and other namespaces remain incomplete.
 - Embed Desempenho and NEXO IA in the existing desktop NVR shell, retaining native navigation. Replace the exact Frigate+ settings menu action with NEXO IA when matched; retain upstream compatibility APIs.
