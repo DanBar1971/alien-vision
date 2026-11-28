@@ -1,8 +1,8 @@
 # 0.1.7 — Português de Portugal
-- Revise 302 PT-PT UI strings in five source locale namespaces and apply identical overrides to the pinned runtime bundle.
+- Revise 302 PT-PT UI strings and add 144 missing translations in five source locale namespaces; apply all 446 entries to the pinned runtime bundle.
 - Shorter menu labels; restart dialog names ALIEN VISION, explains the recording interruption and retains existing action.
 - Improve facial recognition, plate reading, face library and Frigate+ descriptions; keep Frigate+ identified as an external service.
-- Validate JSON keys, interpolation placeholders and inline HTML tags. Optional absent keys reported; required restart/menu keys fail build if missing.
+- Validate JSON keys, interpolation placeholders and inline HTML tags. New keys are inserted only if the English fallback matches placeholders and markup. Optional absent keys reported; required restart/menu keys fail build if missing.
 - Preserve all camera settings, Coral, NAS scheduling and NEXO MQTT health from 0.1.6. No new AI features enabled.
 
 # 0.1.6 — NEXO Health bridge
