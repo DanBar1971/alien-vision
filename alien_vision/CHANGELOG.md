@@ -1,3 +1,7 @@
+# 0.1.14 — NEXO IA: opções A/B/local
+- Preferência persistente B por defeito, A híbrido ou local. Teste automático com fotografia completa: B no NEXO v0.5.14, A com detetor YOLOv9 local e OCR remoto. Modelo fixado por Git blob, sem transferência cloud de imagens. Local mantém reconhecimento original.
+- Deteção e recorte automáticos em testes manuais, com pré-visualização e latência. Sem despacho de eventos de câmaras, fallback automático ou alterações às configurações do Frigate.
+
 # 0.1.13 — Teste OCR manual
 - Carregar uma fotografia, selecionar a matrícula, pré-visualizar e enviar só o recorte JPEG ao NEXO já registado. Resultado candidato e latência. Sem arquivo nem envio automático.
 - Corrige a imagem sintética AB1234 com fonte normal, testada com Tesseract.

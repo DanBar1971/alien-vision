@@ -2,7 +2,7 @@ name: Alien Vision checks
 on:
   workflow_dispatch:
   push:
-    branches: [alien-vision-dev, alien-vision-016-pt, alien-vision-018-nexo-ui, alien-vision-019-ui-fix, alien-vision-0110-build-fix, alien-vision-0112-ingress, alien-vision-0113-ocr-photo]
+    branches: [alien-vision-dev, alien-vision-016-pt, alien-vision-018-nexo-ui, alien-vision-019-ui-fix, alien-vision-0110-build-fix, alien-vision-0112-ingress, alien-vision-0113-ocr-photo, alien-vision-0114-distributed]
     paths: ['alien_vision/**', '.github/workflows/alien-vision-check.yml']
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
       - run: python alien_vision/patch_pt_locale.py web/public/locales/pt alien_vision/pt_pt_overrides.json
       - run: git diff --exit-code -- web/public/locales/pt
   build:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix' || github.ref == 'refs/heads/alien-vision-0112-ingress' || github.ref == 'refs/heads/alien-vision-dev' || github.ref == 'refs/heads/alien-vision-0113-ocr-photo'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix' || github.ref == 'refs/heads/alien-vision-0112-ingress' || github.ref == 'refs/heads/alien-vision-dev' || github.ref == 'refs/heads/alien-vision-0113-ocr-photo' || github.ref == 'refs/heads/alien-vision-0114-distributed'
     needs: checks
     runs-on: ubuntu-latest
     strategy:
@@ -51,11 +51,12 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Build experimental image (no push)
-        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.13 --output type=cacheonly alien_vision
+        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.14 --output type=cacheonly alien_vision
 
 
-  release_0113:
-    if: github.ref == 'refs/heads/alien-vision-0113-ocr-photo'
+
+  release_0114:
+    if: github.ref == 'refs/heads/alien-vision-0114-distributed'
     needs: [checks, build]
     runs-on: ubuntu-latest
     permissions:
@@ -64,16 +65,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Promote only the validated current revision
+      - name: Promote only validated revision
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin alien-vision-dev alien-vision-0113-ocr-photo
+          git fetch origin alien-vision-dev alien-vision-0114-distributed
           dev="$(git rev-parse origin/alien-vision-dev)"
-          staging="$(git rev-parse origin/alien-vision-0113-ocr-photo)"
+          staging="$(git rev-parse origin/alien-vision-0114-distributed)"
           [ "$staging" = "$GITHUB_SHA" ] || exit 1
           [ "$dev" != "$GITHUB_SHA" ] || exit 0
-          [ "$dev" = "924621fd3120ff28ae6148d83dd94935cb1132e4" ] || { echo "Dev changed; not publishing."; exit 1; }
-          grep -q '^version: "0.1.13"$' alien_vision/config.yaml
+          [ "$dev" = "92570b1f6592ce2eb29736fbe0dfbd0ef460c94a" ] || { echo "Dev changed; not publishing."; exit 1; }
+          grep -q '^version: "0.1.14"$' alien_vision/config.yaml
           git merge-base --is-ancestor "$dev" "$GITHUB_SHA"
           git push origin HEAD:refs/heads/alien-vision-dev

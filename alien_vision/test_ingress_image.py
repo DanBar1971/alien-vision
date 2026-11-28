@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0113.js"
+asset = "/assets/av-sidebar-0114.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"

@@ -17,7 +17,7 @@ SCHEMA = "nexo.agent.registry.v1"
 NETWORKS = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
 def validate(value):
-    if not isinstance(value, dict) or set(value) != {"servers"}:
+    if not isinstance(value, dict) or "servers" not in value or set(value) - {"servers","processing_mode"}:
         raise ValueError("Invalid registry")
     servers = value["servers"]
     if not isinstance(servers, list) or len(servers) > 8:
@@ -47,18 +47,20 @@ def validate(value):
         if not isinstance(token, str) or (token and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", token)):
             raise ValueError("Invalid API key")
         clean.append({"name": name.strip(), "ip": str(addr), "port": port, "capabilities": caps, "token": token})
-    return {"servers": clean}
+    mode=value.get("processing_mode","B")
+    if mode not in ("A","B","local"):raise ValueError("Invalid processing mode")
+    return {"servers": clean,"processing_mode":mode}
 
 def _read():
     try:
         return validate(json.loads(PATH.read_text(encoding="utf-8")))
     except FileNotFoundError:
-        return {"servers": []}
+        return {"servers": [],"processing_mode":"B"}
 
 def _public(value):
     return {"schema": SCHEMA, "servers": [
         {**{k: v for k, v in s.items() if k != "token"}, "key_configured": bool(s["token"])}
-        for s in value["servers"]], "dispatch_enabled": False}
+        for s in value["servers"]], "processing_mode":value.get("processing_mode","B"),"dispatch_enabled": False}
 
 def read():
     with LOCK:
@@ -99,10 +101,97 @@ def manual_image(value):
         raise ValueError("Recorte JPEG até 512 KiB necessário.")
     return data
 
+
+# Experimental hybrid detector; same pinned model as NEXO. Only manual test calls this.
+LOCAL_MODEL_LOCK=Lock()
+LOCAL_MODEL_BLOB="212e0434d8dc3ee978801be1fa7f95f83dfa3294"
+LOCAL_MODEL_SIZE=7751055
+LOCAL_MODEL_URL="https://raw.githubusercontent.com/hawkeye217/yolov9-license-plates/e3bc34b068d558430fa893638494bef4772b8a18/models/yolov9-256-license-plates.onnx"
+
+def local_model():
+    import hashlib, urllib.request
+    def valid(p):
+        try:
+            if p.stat().st_size!=LOCAL_MODEL_SIZE:return False
+            b=p.read_bytes()
+            return hashlib.sha1(b"blob "+str(len(b)).encode()+b"\0"+b).hexdigest()==LOCAL_MODEL_BLOB
+        except OSError:return False
+    native=Path("/config/model_cache/yolov9_license_plate/yolov9-256-license-plates.onnx")
+    own=PATH.parent/"av_plate_detector.onnx"
+    if valid(native):return native
+    if valid(own):return own
+    with urllib.request.urlopen(LOCAL_MODEL_URL,timeout=20) as res:
+        data=res.read(LOCAL_MODEL_SIZE+1)
+    if len(data)!=LOCAL_MODEL_SIZE or hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()!=LOCAL_MODEL_BLOB:
+        raise ValueError("Integridade do modelo local não confirmada.")
+    fd,tmp=tempfile.mkstemp(prefix=".av-model-",dir=own.parent)
+    try:
+        with os.fdopen(fd,"wb") as f:f.write(data)
+        os.replace(tmp,own)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+    return own
+
+def local_detect(data):
+    import math
+    import cv2, numpy as np, onnxruntime as ort
+    if not LOCAL_MODEL_LOCK.acquire(False):raise ValueError("Detetor local ocupado.")
+    try:
+        t=time.monotonic()
+        model=local_model()
+        img=cv2.imdecode(np.frombuffer(data,np.uint8),cv2.IMREAD_COLOR)
+        if img is None or img.size>36000000:raise ValueError("Imagem inválida.")
+        h,w=img.shape[:2]
+        if min(h,w)<16:raise ValueError("Imagem pequena.")
+        scale=256/max(w,h)
+        nw=max(4,int(w*scale)//4*4);nh=max(4,int(h*scale)//4*4)
+        ox=(256-nw)//2;oy=(256-nh)//2
+        frame=np.zeros((256,256,3),np.float32)
+        frame[oy:oy+nh,ox:ox+nw]=cv2.cvtColor(cv2.resize(img,(nw,nh)),cv2.COLOR_BGR2RGB)/255.0
+        opts=ort.SessionOptions();opts.intra_op_num_threads=2;opts.inter_op_num_threads=1
+        session=ort.InferenceSession(str(model),sess_options=opts,providers=["CPUExecutionProvider"])
+        rows=np.asarray(session.run(None,{"images":frame.transpose(2,0,1)[None]})[0])
+        if rows.ndim!=2 or rows.shape[1]!=7:raise ValueError("Formato YOLOv9 incompatível.")
+        best=None
+        for row in rows:
+            if not np.all(np.isfinite(row)) or not .45<=row[6]<=1:continue
+            x1,y1,x2,y2=[float(x) for x in row[1:5]]
+            x1=(x1-ox)*w/nw;x2=(x2-ox)*w/nw;y1=(y1-oy)*h/nh;y2=(y2-oy)*h/nh
+            px=(x2-x1)*.05;py=(y2-y1)*.05
+            x1=max(0,int(x1-px));y1=max(0,int(y1-py));x2=min(w,int(math.ceil(x2+px)));y2=min(h,int(math.ceil(y2+py)))
+            if x2-x1<16 or y2-y1<8:continue
+            if best is None or row[6]>best[0]:best=(float(row[6]),x1,y1,x2,y2)
+        ms=round((time.monotonic()-t)*1000)
+        if best is None:return {"found":False,"detect_ms":ms}
+        score,x1,y1,x2,y2=best
+        crop=img[y1:y2,x1:x2]
+        k=min(3,1200/crop.shape[1],600/crop.shape[0])
+        crop=cv2.resize(crop,None,fx=k,fy=k,interpolation=cv2.INTER_CUBIC)
+        ok,buf=cv2.imencode(".jpg",crop,[cv2.IMWRITE_JPEG_QUALITY,85])
+        if not ok or len(buf)>512*1024:raise ValueError("Recorte inválido.")
+        return {"found":True,"box":[x1/w,y1/h,x2/w,y2/h],"score":round(score,3),"detect_ms":ms,"crop_b64":base64.b64encode(buf).decode()}
+    finally:LOCAL_MODEL_LOCK.release()
+
+def clean_vehicle(data):
+    import math
+    if not isinstance(data,dict) or type(data.get("found")) is not bool:raise ValueError("Resposta inválida.")
+    def ms(k):
+        x=data.get(k);return round(x) if type(x) in (int,float) and math.isfinite(x) and 0<=x<=120000 else None
+    result={"found":data["found"],"detect_ms":ms("detect_ms")}
+    if not data["found"]:return result
+    box=data.get("box");score=data.get("score")
+    if not isinstance(box,list) or len(box)!=4 or not all(type(v) in (int,float) and math.isfinite(v) and 0<=v<=1 for v in box) or not (box[0]<box[2] and box[1]<box[3]):raise ValueError("Retângulo inválido.")
+    if type(score) not in (int,float) or not math.isfinite(score) or not 0<=score<=1:raise ValueError("Confiança inválida.")
+    crop=manual_image({"image_b64":data.get("crop_b64")})
+    result.update(box=box,score=score,crop_b64=base64.b64encode(crop).decode(),ocr_ms=ms("ocr_ms"))
+    return result
+
 def probe(value):
-    if not isinstance(value, dict) or value.get("mode") not in ("health","ocr","photo"):
+    if not isinstance(value, dict) or value.get("mode") not in ("health","ocr","photo","vehicle","hybrid"):
         raise ValueError("Pedido inválido.")
-    photo = value["mode"] == "photo"
+    photo = value["mode"] in ("photo","vehicle","hybrid")
+    vehicle=value["mode"]=="vehicle"
+    hybrid=value["mode"]=="hybrid"
     if set(value) != ({"ip","port","mode","image_b64"} if photo else {"ip","port","mode"}):
         raise ValueError("Pedido inválido.")
     with LOCK:
@@ -111,17 +200,23 @@ def probe(value):
         raise ValueError("Guarda o servidor e a chave API primeiro.")
     if server["port"] != 8098:
         raise ValueError("O protocolo NEXO atual utiliza a porta 8098.")
-    ocr = value["mode"] in ("ocr","photo")
+    ocr = value["mode"] in ("ocr","photo","vehicle","hybrid")
     if ocr and "plate" not in server["capabilities"]:
         raise ValueError("Autoriza a função de matrículas neste servidor.")
     image = manual_image(value) if photo else None
     start = time.monotonic()
-    conn = http.client.HTTPConnection(server["ip"], server["port"], timeout=16 if ocr else 5)
+    local=None
+    if hybrid:
+        try:local=clean_vehicle(local_detect(image))
+        except Exception:return {"ok":False,"message":"Detetor local indisponível. Confirma Internet e bibliotecas ONNX do ALIEN VISION."}
+        if not local["found"]:return {"ok":True,**local,"ms":round((time.monotonic()-start)*1000)}
+        image=base64.b64decode(local["crop_b64"],validate=True)
+    conn = http.client.HTTPConnection(server["ip"], server["port"], timeout=45 if vehicle else 16 if ocr else 5)
     try:
         headers = {"Authorization": "Bearer " + server["token"], "Accept": "application/json"}
         if ocr:
             headers["Content-Type"] = "image/jpeg" if photo else "image/png"
-            conn.request("POST", "/api/v1/plate", body=image if photo else synthetic_plate(), headers=headers)
+            conn.request("POST", "/api/v1/vehicle" if vehicle else "/api/v1/plate", body=image if photo else synthetic_plate(), headers=headers)
         else:
             conn.request("GET", "/api/v1/health", headers=headers)
         res = conn.getresponse()
@@ -131,25 +226,32 @@ def probe(value):
             return {"ok": False, "message": "Motor OCR indisponível ou desativado no NEXO."}
         if res.status != 200:
             return {"ok": False, "message": "Resposta HTTP inesperada: " + str(res.status)}
-        raw = res.read(8193)
-        if len(raw) > 8192:
+        limit=720*1024 if vehicle else 8192
+        raw = res.read(limit+1)
+        if len(raw) > limit:
             raise ValueError("Resposta demasiado grande.")
         data = json.loads(raw)
         ms = round((time.monotonic()-start)*1000)
         if ocr:
-            if data.get("schema") != "nexo.agent.plate.v1":
+            if vehicle:
+                if data.get("schema")!="nexo.agent.vehicle.v1":raise ValueError("Protocolo incompatível.")
+                local=clean_vehicle(data)
+                if not local["found"]:return {"ok":True,**local,"ms":ms}
+            elif data.get("schema") != "nexo.agent.plate.v1":
                 raise ValueError("Protocolo incompatível.")
             candidate = data.get("candidate")
             if not isinstance(candidate, str) or not re.fullmatch(r"[A-Z0-9-]{1,16}", candidate):
                 candidate = None
             if photo:
-                return {"ok": True, "candidate": candidate, "verified": False, "ms": ms}
+                formatted=data.get("formatted")
+                if not isinstance(formatted,str) or not re.fullmatch(r"[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}",formatted):formatted=None
+                return {"ok":True,**(local or {}),"candidate":candidate,"formatted":formatted,"verified":False,"ms":ms}
             return {"ok": True, "candidate": candidate, "expected": "AB1234", "match": candidate == "AB1234", "ms": ms}
         if data.get("schema") != "nexo.agent.health.v1" or data.get("ok") is not True:
             raise ValueError("Protocolo incompatível.")
         caps = data.get("capabilities", {})
         version = data.get("version", "")
-        return {"ok": True, "version": version if isinstance(version,str) and re.fullmatch(r"[0-9.]{1,20}",version) else "?", "ms": ms, "face": caps.get("face",{}).get("ready") is True, "plate": caps.get("plate",{}).get("ready") is True}
+        return {"ok": True, "version": version if isinstance(version,str) and re.fullmatch(r"[0-9.]{1,20}",version) else "?", "ms": ms, "face": caps.get("face",{}).get("ready") is True, "plate": caps.get("plate",{}).get("ready") is True,"detector":caps.get("plate",{}).get("detector_ready") is True}
     except (OSError, http.client.HTTPException, ValueError, AttributeError, TypeError):
         return {"ok": False, "message": "Sem resposta válida. Confirma o IP, a porta 8098, firewall e estado do NEXO."}
     finally:

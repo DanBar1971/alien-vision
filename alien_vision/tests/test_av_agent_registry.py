@@ -69,6 +69,24 @@ class RegistryTests(unittest.TestCase):
             self.skipTest("Tesseract not installed")
         p = subprocess.run(["tesseract","stdin","stdout","-l","eng","--psm","7","-c","tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"],input=registry.synthetic_plate(),capture_output=True,check=True)
         self.assertEqual(p.stdout.decode().strip(),"AB1234")
+    def test_processing_mode(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(registry,"PATH",Path(tmp)/"agents.json"):
+            self.assertEqual(registry.read()["processing_mode"],"B")
+            self.assertEqual(registry.write({"servers":[self.entry()],"processing_mode":"A"})["processing_mode"],"A")
+            self.assertEqual(registry.read()["processing_mode"],"A")
+            with self.assertRaises(ValueError):registry.write({"servers":[],"processing_mode":"invalid"})
+    def test_vehicle_no_detection(self):
+        import base64
+        with tempfile.TemporaryDirectory() as tmp, patch.object(registry,"PATH",Path(tmp)/"agents.json"):
+            registry.write({"servers":[{**self.entry(),"token":"a"*64}]})
+            with patch.object(registry.http.client,"HTTPConnection") as factory:
+                conn=factory.return_value
+                response=conn.getresponse.return_value
+                response.status=200
+                response.read.return_value=b'{"schema":"nexo.agent.vehicle.v1","found":false,"detect_ms":15}'
+                d=registry.probe({"ip":"192.168.10.25","port":8098,"mode":"vehicle","image_b64":base64.b64encode(b"\xff\xd8\xfftest").decode()})
+                self.assertTrue(d["ok"]);self.assertFalse(d["found"])
+                self.assertEqual(conn.request.call_args.args[1],"/api/v1/vehicle")
     def test_reject_public_and_loopback(self):
         for ip in ("127.0.0.1", "8.8.8.8", "169.254.169.254", "192.168.1.1/path", "::1"):
             with self.subTest(ip=ip), self.assertRaises(ValueError):
