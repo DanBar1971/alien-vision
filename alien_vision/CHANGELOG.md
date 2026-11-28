@@ -1,3 +1,10 @@
+# 0.1.8 — NEXO IA & unified desktop shell
+- Translate the actual global and per-camera face/LPR configuration forms and selected advanced controls. Additional unrelated untranslated fields remain.
+- Embed Desempenho and NEXO IA in the existing desktop NVR shell, retaining native navigation. Replace the exact Frigate+ settings menu action with NEXO IA when matched; retain upstream compatibility APIs.
+- Persistent authenticated private-LAN IPv4 agent registry, up to 8 endpoints, configurable face/plate roles. Registration only: no external calls, credential storage, image dispatch or inference.
+- NAS archive remains manual-first and MP4-only; no biometric export or retention deletion.
+- Staging: browser embedding and real agent protocol validation pending.
+
 # 0.1.7 — Português de Portugal
 - Revise 302 PT-PT UI strings and add 144 missing translations in five source locale namespaces; apply all 446 entries to the pinned runtime bundle.
 - Shorter menu labels; restart dialog names ALIEN VISION, explains the recording interruption and retains existing action.
