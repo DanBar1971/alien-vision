@@ -56,6 +56,13 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator("#native").click()
             page.locator("#av-nexo-panel").wait_for(state="detached")
             assert page.url == url
+            # Settings can be fullscreen, with its own sidebar and no NVR aside.
+            page.evaluate("""() => { document.querySelector('aside').remove(); const s=document.createElement('div'); s.setAttribute('data-sidebar','sidebar'); s.style.cssText='position:absolute;top:50px;left:0;width:230px;height:700px'; s.append(document.querySelector('[data-sidebar=menu-button]')); document.body.append(s); }""")
+            page.locator("[data-av-nexo-agent-menu]").click()
+            frame.get_by_role("heading", name="agents").wait_for()
+            assert page.locator("#av-nexo-panel").bounding_box()["x"] >= 230
+            frame.get_by_role("button", name="Back").click()
+            page.locator("#av-nexo-panel").wait_for(state="detached")
             assert not errors, errors
             browser.close()
     finally:
