@@ -1,0 +1,51 @@
+"""Local known-vehicle labels and read-only bounded dispatch history."""
+import re
+import time
+try:
+    from frigate.api import av_dispatch as d
+except ImportError:
+    import av_dispatch as d
+
+def normalize(plate):
+    if not isinstance(plate,str) or len(plate)>32 or not re.fullmatch(r"[A-Za-z0-9 -]+",plate):
+        raise ValueError("Matrícula inválida.")
+    p=re.sub(r"[ -]","",plate.upper())
+    if not re.fullmatch(r"[A-Z0-9]{2,12}",p):raise ValueError("Matrícula inválida.")
+    return p
+
+def known():
+    value=d.read_json(d.ROOT/"av_known_plates.json",{})
+    if not isinstance(value,dict):raise ValueError("Biblioteca inválida.")
+    return value
+
+def public():
+    with d.LOCK:
+        labels=known()
+        now=time.time()
+        rows=[]
+        for v in d.state().values():
+            if v.get("time",0)<now-d.RETENTION or v.get("status")!="candidate":continue
+            try:p=normalize(v.get("candidate"))
+            except ValueError:continue
+            rows.append({**{k:v.get(k) for k in ("event_id","camera","candidate","event_time","time","mode","ms","detect_ms")},"known":p in labels,"label":labels.get(p,{}).get("label","")})
+        return {"known":[{"plate":p,**v} for p,v in sorted(labels.items())],"history":sorted(rows,key=lambda x:x["time"],reverse=True)[:d.MAX_RESULTS],"retention_hours":d.RETENTION//3600,"max_results":d.MAX_RESULTS,"dispatch_enabled":d.config()["enabled"],"mode":d.registry.read().get("processing_mode","B")}
+
+def change(value):
+    if not isinstance(value,dict) or value.get("action") not in ("save","remove"):raise ValueError("Operação inválida.")
+    action=value["action"]
+    if set(value)!=({"action","plate","label","previous"} if action=="save" else {"action","plate"}):raise ValueError("Operação inválida.")
+    p=normalize(value["plate"])
+    with d.LOCK:
+        labels=known()
+        if action=="remove":
+            labels.pop(p,None)
+        else:
+            label=value["label"]
+            if not isinstance(label,str) or not label.strip() or len(label)>80 or any(ord(c)<32 for c in label):raise ValueError("Nome de veículo inválido.")
+            prev=normalize(value["previous"]) if value["previous"] else p
+            if prev!=p and p in labels:raise ValueError("Matrícula já registada.")
+            if prev!=p:labels.pop(prev,None)
+            if p not in labels and len(labels)>=500:raise ValueError("Limite de 500 veículos.")
+            labels[p]={"label":label.strip()}
+        d.atomic(d.ROOT/"av_known_plates.json",labels)
+        return public()

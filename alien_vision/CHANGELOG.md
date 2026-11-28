@@ -1,3 +1,7 @@
+# 0.1.17 — Biblioteca de Matrículas
+- Menu independente com histórico OCR candidato, filtros, registo/edição/remoção de veículos conhecidos e ligação à pesquisa do evento. Histórico existente de 24 h/200 eventos; biblioteca local separada, sem imagens.
+- Inclui PTZ e splash da 0.1.16 não publicada; corrige duplicação do menu Definições na navegação.
+
 # 0.1.16 — PTZ e arranque
 - Inversão independente de PAN e TILT por câmara, aplicada aos comandos manuais do dispatcher sem reiniciar. Presets, STOP, zoom, movimento relativo e autotracking inalterados.
 - Novo menu Definições ALIEN VISION na barra e nas definições nativas, com importação YAML explícita.

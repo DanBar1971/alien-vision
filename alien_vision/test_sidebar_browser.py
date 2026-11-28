@@ -11,8 +11,8 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
     (base / "assets").mkdir()
-    (base / "assets" / "av-sidebar-0116.js").write_bytes((root / "av-sidebar.js").read_bytes())
-    for name in ("performance", "agents", "settings"):
+    (base / "assets" / "av-sidebar-0117.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    for name in ("performance", "agents", "settings", "plates"):
         (base / f"alien-vision-{name}.html").write_text(
             '<html><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
         )
@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
         </aside>
         <main style="margin-left:52px"><button data-sidebar="menu-button">Frigate+</button></main>
       </div>
-      <script src="/ingress/test/assets/av-sidebar-0116.js" defer></script></body></html>""")
+      <script src="/ingress/test/assets/av-sidebar-0117.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -38,6 +38,8 @@ with tempfile.TemporaryDirectory() as tmp:
             page.on("pageerror", lambda e: errors.append(str(e)))
             url = f"http://127.0.0.1:{server.server_port}/ingress/test/"
             page.goto(url)
+            page.locator(".av-plates-entry").click()
+            page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="plates").wait_for()
             page.get_by_role("button", name="Desempenho").click()
             frame = page.frame_locator("#av-nexo-panel iframe")
             frame.get_by_role("heading", name="performance").wait_for()
@@ -63,7 +65,8 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator("#av-nexo-panel").bounding_box()["x"] >= 230
             frame.get_by_role("button", name="Back").click()
             page.locator("#av-nexo-panel").wait_for(state="detached")
-            page.locator(".av-settings-menu").click()
+            assert page.locator(".av-settings-menu").count()==1
+            page.locator("[data-sidebar=sidebar] .av-settings-menu").click()
             frame.get_by_role("heading",name="settings").wait_for()
             frame.get_by_role("button",name="Back").click()
             page.locator("#av-nexo-panel").wait_for(state="detached")

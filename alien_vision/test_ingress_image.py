@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0116.js"
+asset = "/assets/av-sidebar-0117.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as tmp:
         script, mime = fetch(asset)
         assert mime == "application/javascript"
         assert "av-performance-entry" in script and "av-agent-entry" in script
-        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO")):
+        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas")):
             result, _ = fetch(uri)
             assert marker in result, uri
         print("NGINX IMAGE SMOKE: actual Ingress URL rewrite, JS asset, logo and both panels verified")

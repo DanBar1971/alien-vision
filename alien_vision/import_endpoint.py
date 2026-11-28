@@ -121,3 +121,17 @@ def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=400,content={"message":"Configuração PTZ inválida."})
     except OSError:
         return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
+
+# Local vehicle library; no images or personal identity inference.
+from frigate.api.av_plates import public as av_plates_public, change as av_plates_change
+
+@router.get("/alien-vision/plates", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_plates_get():
+    try:return JSONResponse(content=av_plates_public())
+    except (ValueError,OSError):return JSONResponse(status_code=500,content={"message":"Biblioteca indisponível."})
+
+@router.put("/alien-vision/plates", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_plates_save(body: dict = Body(...)):
+    try:return JSONResponse(content=av_plates_change(body))
+    except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    except OSError:return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
