@@ -29,3 +29,19 @@ for endpoint, limit in (("health", "4k"), ("archive", "4k"), ("agents", "8k")):
 
 """
 p.write_text(s.replace(anchor, location + anchor, 1))
+
+# Locale JSON is not content-hashed. Revalidate it after add-on updates.
+s = p.read_text()
+old = """            location /locales/ {
+                access_log off;
+                expires 1y;
+                add_header Cache-Control "public";
+            }"""
+new = """            location /locales/ {
+                access_log off;
+                expires off;
+                add_header Cache-Control "no-store" always;
+            }"""
+if s.count(old) != 1:
+    raise SystemExit("Unexpected upstream locale cache config; refusing patch")
+p.write_text(s.replace(old, new, 1))
