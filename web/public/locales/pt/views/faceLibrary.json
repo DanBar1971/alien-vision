@@ -29,7 +29,12 @@
   "train": {
     "aria": "Selecionar treino",
     "title": "Reconhecimentos recentes",
-    "empty": "Sem tentativas recentes de reconhecimento facial"
+    "empty": "Sem tentativas recentes de reconhecimento facial",
+    "titleShort": "Recentes",
+    "emptyNoLibrary": {
+      "title": "Carregar um rosto",
+      "description": "Adicione pelo menos um rosto à biblioteca para utilizar o reconhecimento facial."
+    }
   },
   "selectItem": "Selecionar {{item}}",
   "selectFace": "Selecionar rosto",
@@ -66,7 +71,9 @@
       "deletedName_other": "{{count}} rostos foram eliminados com sucesso.",
       "uploadedImage": "Imagem carregada com sucesso.",
       "addFaceLibrary": "{{name}} foi adicionado com sucesso à biblioteca de rostos!",
-      "renamedFace": "Rosto renomeado com sucesso para {{name}}"
+      "renamedFace": "Rosto renomeado com sucesso para {{name}}",
+      "deletedName_zero": "Coleção vazia eliminada com sucesso.",
+      "reclassifiedFace": "Rosto reclassificado com sucesso."
     },
     "error": {
       "uploadingImageFailed": "Falha ao carregar a imagem: {{errorMessage}}",
@@ -75,7 +82,8 @@
       "addFaceLibraryFailed": "Falhou ao definir nome do rosto: {{errorMessage}}",
       "trainFailed": "Falhou ao treinar: {{errorMessage}}",
       "updateFaceScoreFailed": "Falhou ao atualizar pontuação do rosto: {{errorMessage}}",
-      "renameFaceFailed": "Falha ao renomear o rosto: {{errorMessage}}"
+      "renameFaceFailed": "Falha ao renomear o rosto: {{errorMessage}}",
+      "reclassifyFailed": "Não foi possível reclassificar o rosto: {{errorMessage}}"
     }
   },
   "readTheDocs": "Consultar documentação",
@@ -100,5 +108,7 @@
     "desc_other": "Eliminar {{count}} rostos? Esta ação não pode ser anulada."
   },
   "nofaces": "Sem rostos disponíveis",
-  "pixels": "{{area}}px"
+  "pixels": "{{area}}px",
+  "reclassifyFaceAs": "Reclassificar rosto como:",
+  "reclassifyFace": "Reclassificar rosto"
 }
