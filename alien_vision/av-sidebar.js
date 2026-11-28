@@ -1,7 +1,7 @@
 /* Keep the original NVR shell and sidebar alive while local NEXO modules are open. */
 (() => {
   "use strict";
-  const root = new URL("../", document.currentScript.src);
+  const root = new URL(".", document.currentScript.src);
   const logo = new URL("alien-vision.svg", root).href;
   const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html"};
   const NS = "http://www.w3.org/2000/svg";
@@ -20,7 +20,7 @@
     if (active === kind && panel?.isConnected) return;
     closePanel();
     const aside = document.querySelector("aside.scrollbar-container");
-    if (!aside) { location.href = new URL(targets[kind], root).href; return; }
+    if (!aside) return;
     active = kind;
     panel = document.createElement("div");
     panel.id = "av-nexo-panel";
@@ -39,12 +39,12 @@
     panel.style.left = Math.max(0, aside.getBoundingClientRect().right) + "px";
   }
   function createEntry(kind, label, iconPath) {
-    const a = document.createElement("a");
+    const a = document.createElement("button");
+    a.type = "button";
     a.className = kind === "performance" ? "av-performance-entry" : "av-agent-entry";
-    a.href = new URL(targets[kind], root).href;
     a.title = label;
     a.setAttribute("aria-label", label);
-    a.style.cssText = "display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0 auto 16px;border-radius:8px;color:#52e5ff;background:#123342";
+    a.style.cssText = "display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0 auto 16px;border:0;cursor:pointer;border-radius:8px;color:#52e5ff;background:#123342";
     const svg = document.createElementNS(NS, "svg");
     for (const [k,v] of Object.entries({viewBox:"0 0 24 24",width:"23",height:"23",fill:"none",stroke:"currentColor","stroke-width":"1.8","stroke-linecap":"round","stroke-linejoin":"round"})) svg.setAttribute(k,v);
     const path = document.createElementNS(NS,"path");
@@ -89,7 +89,7 @@
     if (!(e.target instanceof Element)) return;
     const a=e.target.closest(".av-performance-entry,.av-agent-entry,[data-av-nexo-agent-menu]");
     if (a) {
-      if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey) return;
+      if(e.button!==0) return;
       e.preventDefault();e.stopImmediatePropagation();
       showPanel(a.classList.contains("av-performance-entry")?"performance":"agents");schedule();return;
     }
