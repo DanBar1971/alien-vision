@@ -18,8 +18,8 @@ except ImportError:
 LOCK=threading.RLock()
 RUN_LOCK=threading.Lock()
 CAMERAS={
-    "Camera-Sul":{"entity":"camera.camera_sul_2","motion":"binary_sensor.camera_sul_motion_alarm","legacy":"switch.camera_sul_patrol"},
-    "Camera-Norte":{"entity":"camera.camera_norte","motion":"binary_sensor.camera_norte_motion_alarm","legacy":None},
+    "Camera-Sul":{"entity":"camera.camera_sul_2","motion":"binary_sensor.camera_sul_motion_alarm","person":"binary_sensor.camera_sul_person_occupancy_2","legacy":"switch.camera_sul_patrol"},
+    "Camera-Norte":{"entity":"camera.camera_norte","motion":"binary_sensor.camera_norte_motion_alarm","person":"binary_sensor.camera_norte_person_occupancy","legacy":None},
 }
 RUNTIME={}
 STATUS={}
@@ -119,9 +119,9 @@ def next_step(camera,profile,key,now):
         current["quiet_until"]=now+20
         STATUS[camera]="A aguardar ronda antiga da câmara."
         return
-    if state(mapping["motion"])!="off":
+    if state(mapping["motion"])!="off" or state(mapping["person"])!="off":
         current["quiet_until"]=now+20
-        STATUS[camera]="Pausada por movimento / estado indisponível."
+        STATUS[camera]="Pausada por alarme de movimento, presença de pessoa ou estado indisponível."
         return
     if current["quiet_until"]>now:
         STATUS[camera]="A aguardar o fim do seguimento."

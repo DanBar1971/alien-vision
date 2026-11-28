@@ -31,6 +31,11 @@ class PatrolTests(unittest.TestCase):
         with patch.object(p,"state",return_value="on"),patch.object(p,"move") as move:
             p.next_step("Camera-Norte",profile,"day",0)
             move.assert_not_called()
+    def test_person_occupancy_pauses(self):
+        profile={"enabled":True,"presets":["1","2"],"dwell":20,"active":1,"pause":10}
+        with patch.object(p,"state",side_effect=lambda entity: "on" if "person" in entity else "off"),patch.object(p,"move") as move:
+            p.next_step("Camera-Norte",profile,"day",0)
+            move.assert_not_called()
     def test_disabled_default(self):
         self.assertFalse(p.profile_default(["1","2","100"])["enabled"])
         self.assertEqual(p.profile_default(["1","2","100"])["presets"],["1","2"])
