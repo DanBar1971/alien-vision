@@ -105,3 +105,19 @@ def alien_vision_dispatch_save(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=400,content={"message":"Seleciona câmaras válidas e servidor OCR registado."})
     except OSError:
         return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
+
+# Per-camera manual PTZ axes, saved independently of native YAML.
+from frigate.ptz.av_ptz import public as av_ptz_public, save as av_ptz_save
+
+@router.get("/alien-vision/ptz", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_ptz_get(request: AVRequest):
+    return JSONResponse(content=av_ptz_public(request.app.frigate_config.cameras))
+
+@router.put("/alien-vision/ptz", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
+    try:
+        return JSONResponse(content=av_ptz_save(body,request.app.frigate_config.cameras))
+    except (ValueError,TypeError):
+        return JSONResponse(status_code=400,content={"message":"Configuração PTZ inválida."})
+    except OSError:
+        return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})

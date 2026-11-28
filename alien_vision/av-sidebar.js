@@ -3,7 +3,7 @@
   "use strict";
   const root = new URL("../", document.currentScript.src);
   const logo = new URL("alien-vision.svg", root).href;
-  const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html"};
+  const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html"};
   const NS = "http://www.w3.org/2000/svg";
   let active = null, panel = null, frame = null, pending = false;
   function sidebar() {
@@ -17,7 +17,7 @@
     active = null;
     if (panel) panel.remove();
     panel = frame = null;
-    for (const a of document.querySelectorAll(".av-performance-entry,.av-agent-entry")) a.removeAttribute("aria-current");
+    for (const a of document.querySelectorAll(".av-performance-entry,.av-agent-entry,.av-settings-entry")) a.removeAttribute("aria-current");
   }
   function showPanel(kind) {
     if (!targets[kind]) return;
@@ -30,7 +30,7 @@
     panel.id = "av-nexo-panel";
     panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:#0b1520;overflow:hidden";
     frame = document.createElement("iframe");
-    frame.title = kind === "performance" ? "Desempenho" : "NEXO IA";
+    frame.title = kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : "NEXO IA";
     frame.src = new URL(targets[kind] + "?embedded=1", root).href;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
     panel.append(frame);
@@ -47,7 +47,7 @@
   function createEntry(kind, label, iconPath) {
     const a = document.createElement("button");
     a.type = "button";
-    a.className = kind === "performance" ? "av-performance-entry" : "av-agent-entry";
+    a.className = kind === "performance" ? "av-performance-entry" : kind==="settings"?"av-settings-entry":"av-agent-entry";
     a.title = label;
     a.setAttribute("aria-label", label);
     a.style.cssText = "display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0 auto 16px;border:0;cursor:pointer;border-radius:8px;color:#52e5ff;background:#123342";
@@ -72,10 +72,11 @@
         }
         if (!nav.querySelector(".av-performance-entry")) nav.append(createEntry("performance","Desempenho","M3 16a9 9 0 1 1 18 0M12 12l4-4M7 17h10M6 12h1m10 0h1M12 6v1"));
         if (!nav.querySelector(".av-agent-entry")) nav.append(createEntry("agents","NEXO IA","M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M6 6h12v12H6zM10 10h4v4h-4z"));
+        if (!nav.querySelector(".av-settings-entry")) nav.append(createEntry("settings","Definições ALIEN VISION","M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6M9 15v6"));
       }
       if (active && !panel?.isConnected) { const kind=active;closePanel();showPanel(kind); }
       layout();
-      const entry=nav?.querySelector(active==="performance"?".av-performance-entry":".av-agent-entry");
+      const entry=nav?.querySelector(active==="performance"?".av-performance-entry":active==="settings"?".av-settings-entry":".av-agent-entry");
       if(active && entry && !entry.hasAttribute("aria-current")) entry.setAttribute("aria-current","page");
     } else if (active && !sidebar()) closePanel();
     else if (active) layout();
@@ -87,6 +88,7 @@
           b.setAttribute("data-av-nexo-agent-menu","");
           b.setAttribute("aria-label","NEXO IA");
         }
+        if (!b.parentElement.querySelector(".av-settings-menu")) { const s=document.createElement("button");s.type="button";s.className="av-settings-menu";s.textContent="Definições ALIEN VISION";s.style.cssText="display:block;text-align:left;width:100%;padding:8px;color:#56d9ff;font-size:14px;cursor:pointer";b.after(s); }
       } else if (b.hasAttribute("data-av-nexo-agent-menu")) {
         b.removeAttribute("data-av-nexo-agent-menu");b.removeAttribute("aria-label");
       }
@@ -94,11 +96,11 @@
   }
   document.addEventListener("click", e => {
     if (!(e.target instanceof Element)) return;
-    const a=e.target.closest(".av-performance-entry,.av-agent-entry,[data-av-nexo-agent-menu]");
+    const a=e.target.closest(".av-performance-entry,.av-agent-entry,.av-settings-entry,.av-settings-menu,[data-av-nexo-agent-menu]");
     if (a) {
       if(e.button!==0) return;
       e.preventDefault();e.stopImmediatePropagation();
-      showPanel(a.classList.contains("av-performance-entry")?"performance":"agents");schedule();return;
+      showPanel(a.classList.contains("av-performance-entry")?"performance":a.matches(".av-settings-entry,.av-settings-menu")?"settings":"agents");schedule();return;
     }
     if (active && e.target.closest("aside.scrollbar-container,[data-sidebar=sidebar]")) closePanel();
   },true);

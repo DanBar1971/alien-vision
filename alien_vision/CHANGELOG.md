@@ -1,3 +1,8 @@
+# 0.1.16 — PTZ e arranque
+- Inversão independente de PAN e TILT por câmara, aplicada aos comandos manuais do dispatcher sem reiniciar. Presets, STOP, zoom, movimento relativo e autotracking inalterados.
+- Novo menu Definições ALIEN VISION na barra e nas definições nativas, com importação YAML explícita.
+- Splash centrado no arranque; formulário de importação oculto até modo manual. Se o NVR não responder ou não tiver câmaras, oferece opções sem importar automaticamente.
+
 # 0.1.15 — Encaminhamento automático de matrículas
 - Seleção explícita de câmaras e servidor OCR, modo B por defeito, modo A alternativo, local sem envio. Processa eventos de carro concluídos com snapshot limpo e coordenadas válidas. Nunca envia a imagem completa da câmara. Um pedido de cada vez, tentativa limitada e registo privado de candidatos por evento (24 h, máximo 200; sem imagens).
 - Sem escrita automática das matrículas na base de dados do Frigate, sem encaminhamento facial, sem alterações de configuração nativa. Ativação manual necessária. Teste real no HA ainda necessário.

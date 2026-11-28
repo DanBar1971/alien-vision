@@ -2,7 +2,7 @@ name: Alien Vision checks
 on:
   workflow_dispatch:
   push:
-    branches: [alien-vision-dev, alien-vision-016-pt, alien-vision-018-nexo-ui, alien-vision-019-ui-fix, alien-vision-0110-build-fix, alien-vision-0112-ingress, alien-vision-0113-ocr-photo, alien-vision-0114-distributed, alien-vision-0115-dispatch]
+    branches: [alien-vision-dev, alien-vision-016-pt, alien-vision-018-nexo-ui, alien-vision-019-ui-fix, alien-vision-0110-build-fix, alien-vision-0112-ingress, alien-vision-0113-ocr-photo, alien-vision-0114-distributed, alien-vision-0115-dispatch, alien-vision-0116-ptz-start]
     paths: ['alien_vision/**', '.github/workflows/alien-vision-check.yml']
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
           python - <<'PY'
           import re, subprocess, tempfile
           from pathlib import Path
-          for file in ('alien-vision-agents.html','alien-vision-performance.html'):
+          for file in ('alien-vision-agents.html','alien-vision-performance.html','alien-vision-settings.html','alien-vision-import.html'):
               text = (Path('alien_vision') / file).read_text()
               for script in re.findall(r'<script>(.*?)</script>', text, re.S):
                   with tempfile.NamedTemporaryFile(suffix='.js', mode='w') as f:
@@ -38,7 +38,7 @@ jobs:
       - run: python alien_vision/patch_pt_locale.py web/public/locales/pt alien_vision/pt_pt_overrides.json
       - run: git diff --exit-code -- web/public/locales/pt
   build:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix' || github.ref == 'refs/heads/alien-vision-0112-ingress' || github.ref == 'refs/heads/alien-vision-dev' || github.ref == 'refs/heads/alien-vision-0113-ocr-photo' || github.ref == 'refs/heads/alien-vision-0114-distributed' || github.ref == 'refs/heads/alien-vision-0115-dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix' || github.ref == 'refs/heads/alien-vision-0112-ingress' || github.ref == 'refs/heads/alien-vision-dev' || github.ref == 'refs/heads/alien-vision-0113-ocr-photo' || github.ref == 'refs/heads/alien-vision-0114-distributed' || github.ref == 'refs/heads/alien-vision-0115-dispatch' || github.ref == 'refs/heads/alien-vision-0116-ptz-start'
     needs: checks
     runs-on: ubuntu-latest
     strategy:
@@ -51,13 +51,14 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Build experimental image (no push)
-        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.15 --output type=cacheonly alien_vision
+        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.16 --output type=cacheonly alien_vision
 
 
 
 
-  release_0115:
-    if: github.ref == 'refs/heads/alien-vision-0115-dispatch'
+
+  release_0116:
+    if: github.ref == 'refs/heads/alien-vision-0116-ptz-start'
     needs: [checks, build]
     runs-on: ubuntu-latest
     permissions:
@@ -70,12 +71,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin alien-vision-dev alien-vision-0115-dispatch
+          git fetch origin alien-vision-dev alien-vision-0116-ptz-start
           dev="$(git rev-parse origin/alien-vision-dev)"
-          staging="$(git rev-parse origin/alien-vision-0115-dispatch)"
+          staging="$(git rev-parse origin/alien-vision-0116-ptz-start)"
           [ "$staging" = "$GITHUB_SHA" ] || exit 1
           [ "$dev" != "$GITHUB_SHA" ] || exit 0
-          [ "$dev" = "955fc294d5c1576e8718c30be40027ee35209a99" ] || { echo "Dev changed; not publishing."; exit 1; }
-          grep -q '^version: "0.1.15"$' alien_vision/config.yaml
+          [ "$dev" = "8df0d4b6f0183359fcc3d74d427959c6c423fbed" ] || { echo "Dev changed; not publishing."; exit 1; }
+          grep -q '^version: "0.1.16"$' alien_vision/config.yaml
           git merge-base --is-ancestor "$dev" "$GITHUB_SHA"
           git push origin HEAD:refs/heads/alien-vision-dev
