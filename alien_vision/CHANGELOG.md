@@ -1,3 +1,9 @@
+# 0.1.10 — Correção de compilação
+- Corrige a configuração Nginx dos idiomas, aceitando o bloco original sem diretiva expires e a variante com expires.
+- Mantém a correção de navegação da 0.1.9 e utiliza um novo endereço para o JavaScript.
+- Validação de compilação ARM64 obrigatória no ramo de correção antes da publicação.
+- Sem alterações às câmaras, NAS ou reconhecimento facial.
+
 # 0.1.9 — Navigation cache fix
 - Load the custom navigation script from a new versioned root URL with the upstream no-store policy, not from the one-year assets cache.
 - Disable long-lived caching for non-hashed locale JSON. Previously cached files may require a one-time hard refresh.
