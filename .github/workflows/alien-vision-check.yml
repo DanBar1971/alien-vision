@@ -2,7 +2,7 @@ name: Alien Vision checks
 on:
   workflow_dispatch:
   push:
-    branches: [alien-vision-dev, alien-vision-016-pt, alien-vision-018-nexo-ui, alien-vision-019-ui-fix, alien-vision-0110-build-fix, alien-vision-0112-ingress]
+    branches: [alien-vision-dev, alien-vision-016-pt, alien-vision-018-nexo-ui, alien-vision-019-ui-fix, alien-vision-0110-build-fix, alien-vision-0112-ingress, alien-vision-0113-ocr-photo]
     paths: ['alien_vision/**', '.github/workflows/alien-vision-check.yml']
 permissions:
   contents: read
@@ -15,6 +15,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install ruamel.yaml
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
       - run: python -m unittest discover -s alien_vision/tests -v
       - run: python -m py_compile alien_vision/av_nexo_health.py alien_vision/patch_nexo_health.py
       - run: bash -n alien_vision/av-entrypoint.sh
@@ -37,7 +38,7 @@ jobs:
       - run: python alien_vision/patch_pt_locale.py web/public/locales/pt alien_vision/pt_pt_overrides.json
       - run: git diff --exit-code -- web/public/locales/pt
   build:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix' || github.ref == 'refs/heads/alien-vision-0112-ingress' || github.ref == 'refs/heads/alien-vision-dev'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix' || github.ref == 'refs/heads/alien-vision-0112-ingress' || github.ref == 'refs/heads/alien-vision-dev' || github.ref == 'refs/heads/alien-vision-0113-ocr-photo'
     needs: checks
     runs-on: ubuntu-latest
     strategy:
@@ -50,11 +51,11 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Build experimental image (no push)
-        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.12 --output type=cacheonly alien_vision
+        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.13 --output type=cacheonly alien_vision
 
-  release_0112:
-    # One-off promotion of this recovery branch. No HA installation is triggered.
-    if: github.ref == 'refs/heads/alien-vision-0112-ingress'
+
+  release_0113:
+    if: github.ref == 'refs/heads/alien-vision-0113-ocr-photo'
     needs: [checks, build]
     runs-on: ubuntu-latest
     permissions:
@@ -67,12 +68,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin alien-vision-dev alien-vision-0112-ingress
+          git fetch origin alien-vision-dev alien-vision-0113-ocr-photo
           dev="$(git rev-parse origin/alien-vision-dev)"
-          staging="$(git rev-parse origin/alien-vision-0112-ingress)"
-          [ "$staging" = "$GITHUB_SHA" ] || { echo "Staging changed; not publishing."; exit 1; }
+          staging="$(git rev-parse origin/alien-vision-0113-ocr-photo)"
+          [ "$staging" = "$GITHUB_SHA" ] || exit 1
           [ "$dev" != "$GITHUB_SHA" ] || exit 0
-          [ "$dev" = "d375cdff4dd464f981acac213eb11707f96b81a5" ] || { echo "Dev changed; not publishing."; exit 1; }
-          grep -q '^version: "0.1.12"$' alien_vision/config.yaml
+          [ "$dev" = "924621fd3120ff28ae6148d83dd94935cb1132e4" ] || { echo "Dev changed; not publishing."; exit 1; }
+          grep -q '^version: "0.1.13"$' alien_vision/config.yaml
           git merge-base --is-ancestor "$dev" "$GITHUB_SHA"
           git push origin HEAD:refs/heads/alien-vision-dev

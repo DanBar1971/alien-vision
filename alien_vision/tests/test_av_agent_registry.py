@@ -44,6 +44,31 @@ class RegistryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 registry.probe({"ip":"192.168.10.26","port":8098,"mode":"health"})
             self.assertTrue(registry.synthetic_plate().startswith(b"\x89PNG"))
+    def test_manual_photo(self):
+        import base64
+        data = b"\xff\xd8\xff" + b"synthetic"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(registry, "PATH", Path(tmp) / "agents.json"):
+            registry.write({"servers": [{**self.entry(), "token": "a"*64}]})
+            value = {"ip":"192.168.10.25","port":8098,"mode":"photo","image_b64":base64.b64encode(data).decode()}
+            with patch.object(registry.http.client,"HTTPConnection") as factory:
+                conn=factory.return_value
+                response=conn.getresponse.return_value
+                response.status=200
+                response.read.return_value=b'{"schema":"nexo.agent.plate.v1","candidate":"AB1234"}'
+                result=registry.probe(value)
+                self.assertEqual(result["candidate"],"AB1234")
+                self.assertFalse(result["verified"])
+                self.assertNotIn("expected",result)
+                conn.request.assert_called_once_with("POST","/api/v1/plate",body=data,headers={"Authorization":"Bearer "+"a"*64,"Accept":"application/json","Content-Type":"image/jpeg"})
+            for bad in ("!!!",base64.b64encode(b"not jpeg").decode(),"A"*699056):
+                with self.assertRaises(ValueError):
+                    registry.probe({**value,"image_b64":bad})
+    def test_synthetic_ocr(self):
+        import subprocess, shutil
+        if not shutil.which("tesseract"):
+            self.skipTest("Tesseract not installed")
+        p = subprocess.run(["tesseract","stdin","stdout","-l","eng","--psm","7","-c","tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"],input=registry.synthetic_plate(),capture_output=True,check=True)
+        self.assertEqual(p.stdout.decode().strip(),"AB1234")
     def test_reject_public_and_loopback(self):
         for ip in ("127.0.0.1", "8.8.8.8", "169.254.169.254", "192.168.1.1/path", "::1"):
             with self.subTest(ip=ip), self.assertRaises(ValueError):

@@ -1,3 +1,8 @@
+# 0.1.13 — Teste OCR manual
+- Carregar uma fotografia, selecionar a matrícula, pré-visualizar e enviar só o recorte JPEG ao NEXO já registado. Resultado candidato e latência. Sem arquivo nem envio automático.
+- Corrige a imagem sintética AB1234 com fonte normal, testada com Tesseract.
+- Mantém Ingress administrativo e limite de 720 KiB para JSON base64 (512 KiB de imagem).
+
 # 0.1.12 — Correção Ingress e NEXO IA
 - Carrega o script versionado através de /assets/, caminho explicitamente reescrito pelo Nginx Frigate em Ingress. Restaura logótipo, Desempenho e NEXO IA.
 - Mantém a configuração de chave API, teste de ligação e OCR sintético da 0.1.11. Restringe também a rota de teste ao Ingress administrativo.

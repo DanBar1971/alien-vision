@@ -6,8 +6,8 @@ import tempfile
 import re
 import http.client
 import time
-import struct
-import zlib
+import base64
+import binascii
 from pathlib import Path
 from threading import Lock
 
@@ -84,29 +84,26 @@ def write(value):
         return _public(value)
 
 def synthetic_plate():
-    # Deliberately artificial AB1234, no camera images or real plate records.
-    glyphs = ["01110/10001/10001/11111/10001/10001/10001",
-              "11110/10001/10001/11110/10001/10001/11110",
-              "00100/01100/00100/00100/00100/00100/01110",
-              "01110/10001/00001/00010/00100/01000/11111",
-              "11110/00001/00001/01110/00001/00001/11110",
-              "00010/00110/01010/10010/11111/00010/00010"]
-    w, h, scale = 320, 100, 8
-    pixels = bytearray([255]) * (w * h)
-    for i, glyph in enumerate(glyphs):
-        for y, row in enumerate(glyph.split("/")):
-            for x, bit in enumerate(row):
-                if bit == "1":
-                    for yy in range(22 + y*scale, 22 + (y+1)*scale):
-                        xx = 16 + (i*6+x)*scale
-                        pixels[yy*w+xx:yy*w+xx+scale] = bytes(scale)
-    def chunk(name, data):
-        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name+data))
-    raw = b"".join(b"\0"+pixels[y*w:(y+1)*w] for y in range(h))
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB",w,h,8,0,0,0,0)) + chunk(b"IDAT",zlib.compress(raw)) + chunk(b"IEND",b"")
+    # 360x120 synthetic AB1234, DejaVu Sans Bold, validated with Tesseract.
+    return base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAWgAAAB4AQAAAAD3P1VXAAACMUlEQVR42u2XP27bMBSHP0pG7KFINHoIEB2hN6iOkpuEuYmPotygR2CLDh4ZoIMSyGIGSfwvA546lFpMUx9+fO/xxydJGG64Kgpd6EIXutD/My1a4E2Ek2a+FD+M6eFpHSuEMQM8GGMm9jMVa/+GSwvQYiRn+JuPRM1LSf4AXIDTOphiWq0TJ6ekAZAwpto6+AEYAOiv1WRwwzGZW+l+s5LKW6+KRa3gxARPKrs7EoDaZs9eSBDqGJQgiltI4BHgSAf37IIwqyinDmoF8EwLTaS2/PPfJB7XReyk7GLtdtp0m1my8mabK0YVkcaUYRpXy2TFLnkJ0gKYaBmrhD7k93QE5jJ6tN1BuQvpM51nHastkXAR6xrL9doi0YeIHuxqrjaqAqj9ucSxrR3NKXzzbGJpsd7tCFMYoG8jWqdGN3MKn75CRXSMf7o9aRYHySSSKjlV45KCdDZZKWW94B3GbglN5LymoTbOFBoJLwo1Jc7sd8lpVmI+Qp5NPG0Zl7sCuEM7m/iRDACN2XKMZy+JYB/cuMzlFsCHgEZH2mNk1eaGbj94KUR05uNBe47JaYdnUwl5QyR9tfmUmuIubgtotrSN3yBnv56y2q54neDXjrdm4l0IznxmtV+MBi7R4/FDnmn2xvR7HUVyIFOE1zajPSSGzx3r8GYf9CWbSZbeBR2OyMk+rV1237e6cahdzbWO2+ZdSrtu9BCgz3AMFrr+7Srq8Qa6vOEVutCFLnSh/yH9BeRQtF0CbgiTAAAAAElFTkSuQmCC", validate=True)
+
+def manual_image(value):
+    encoded = value.get("image_b64")
+    if not isinstance(encoded, str) or len(encoded) > 699052:
+        raise ValueError("Imagem inválida ou demasiado grande.")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        raise ValueError("Imagem inválida.") from None
+    if not 1 <= len(data) <= 512*1024 or not data.startswith(b"\xff\xd8\xff"):
+        raise ValueError("Recorte JPEG até 512 KiB necessário.")
+    return data
 
 def probe(value):
-    if not isinstance(value, dict) or set(value) != {"ip", "port", "mode"} or value["mode"] not in ("health","ocr"):
+    if not isinstance(value, dict) or value.get("mode") not in ("health","ocr","photo"):
+        raise ValueError("Pedido inválido.")
+    photo = value["mode"] == "photo"
+    if set(value) != ({"ip","port","mode","image_b64"} if photo else {"ip","port","mode"}):
         raise ValueError("Pedido inválido.")
     with LOCK:
         server = next((s for s in _read()["servers"] if s["ip"] == value["ip"] and s["port"] == value["port"]), None)
@@ -114,16 +111,17 @@ def probe(value):
         raise ValueError("Guarda o servidor e a chave API primeiro.")
     if server["port"] != 8098:
         raise ValueError("O protocolo NEXO atual utiliza a porta 8098.")
-    ocr = value["mode"] == "ocr"
+    ocr = value["mode"] in ("ocr","photo")
     if ocr and "plate" not in server["capabilities"]:
         raise ValueError("Autoriza a função de matrículas neste servidor.")
+    image = manual_image(value) if photo else None
     start = time.monotonic()
     conn = http.client.HTTPConnection(server["ip"], server["port"], timeout=16 if ocr else 5)
     try:
         headers = {"Authorization": "Bearer " + server["token"], "Accept": "application/json"}
         if ocr:
-            headers["Content-Type"] = "image/png"
-            conn.request("POST", "/api/v1/plate", body=synthetic_plate(), headers=headers)
+            headers["Content-Type"] = "image/jpeg" if photo else "image/png"
+            conn.request("POST", "/api/v1/plate", body=image if photo else synthetic_plate(), headers=headers)
         else:
             conn.request("GET", "/api/v1/health", headers=headers)
         res = conn.getresponse()
@@ -144,6 +142,8 @@ def probe(value):
             candidate = data.get("candidate")
             if not isinstance(candidate, str) or not re.fullmatch(r"[A-Z0-9-]{1,16}", candidate):
                 candidate = None
+            if photo:
+                return {"ok": True, "candidate": candidate, "verified": False, "ms": ms}
             return {"ok": True, "candidate": candidate, "expected": "AB1234", "match": candidate == "AB1234", "ms": ms}
         if data.get("schema") != "nexo.agent.health.v1" or data.get("ok") is not True:
             raise ValueError("Protocolo incompatível.")
