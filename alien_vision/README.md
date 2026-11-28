@@ -50,4 +50,4 @@ Uses existing Frigate MQTT configuration and the normal stats cadence. Enable/di
 
 ## 0.1.7 PT-PT
 
-The five reviewed Portuguese namespaces are patched in the bundled upstream UI during image build, using the same strings committed to web/public/locales/pt. This is a targeted revision, not a complete linguistic audit of every locale namespace. Frigate+ remains a separately identified upstream external service; no API key or cloud integration is enabled by this release. Existing NEXO MQTT health and NAS configuration are preserved.
+The five reviewed Portuguese namespaces (302 corrections and 144 new translations) are patched in the bundled upstream UI during image build, using the same strings committed to web/public/locales/pt. This is a targeted revision, not a complete linguistic audit of every locale namespace. Frigate+ remains a separately identified upstream external service; no API key or cloud integration is enabled by this release. Existing NEXO MQTT health and NAS configuration are preserved.
