@@ -7,9 +7,12 @@ COPY av_import.py /opt/frigate/frigate/api/av_import.py
 COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
 COPY av-entrypoint.sh /usr/local/bin/av-entrypoint.sh
+COPY restrict_import.py /tmp/restrict_import.py
 RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_response' /opt/frigate/frigate/api/app.py \
     && printf '\n\n' >> /opt/frigate/frigate/api/app.py \
     && cat /tmp/av_import_endpoint.py >> /opt/frigate/frigate/api/app.py \
+    && python3 /tmp/restrict_import.py \
+    && rm /tmp/restrict_import.py \
     && python3 -m py_compile /opt/frigate/frigate/api/app.py /opt/frigate/frigate/api/av_import.py \
     && rm /tmp/av_import_endpoint.py \
     && chmod 0755 /usr/local/bin/av-entrypoint.sh
