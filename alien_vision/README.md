@@ -1,4 +1,4 @@
-# ALIEN VISION 0.1.7 — experimental
+# ALIEN VISION 0.1.8 — experimental
 
 Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are declared; runtime testing is still required. Uses the pinned upstream container as its engine, with a small local extension for safe YAML import. The original source is maintained in this fork.
 
@@ -51,3 +51,7 @@ Uses existing Frigate MQTT configuration and the normal stats cadence. Enable/di
 ## 0.1.7 PT-PT
 
 The five reviewed Portuguese namespaces (302 corrections and 144 new translations) are patched in the bundled upstream UI during image build, using the same strings committed to web/public/locales/pt. This is a targeted revision, not a complete linguistic audit of every locale namespace. Frigate+ remains a separately identified upstream external service; no API key or cloud integration is enabled by this release. Existing NEXO MQTT health and NAS configuration are preserved.
+
+## 0.1.8 NEXO IA staging
+
+The desktop sidebar opens same-origin embedded local panels. The Frigate+ settings menu is intercepted only when the exact original button is present. Original compatibility APIs remain; no cloud API key is enabled. The NEXO IA registry stores private IPv4 addresses, port and face/plate capabilities in /config/av_agents.json. No outbound traffic or inference occurs yet. Start with one Acer endpoint; a future authenticated worker protocol must be tested before actual image dispatch. Embedded UI requires browser validation. Facial and plate configuration form translations use config/global.json and config/cameras.json, not just views/settings.json. Other untranslated advanced fields remain. NAS recording archive is unchanged; facial image backup still requires a separate validated implementation.
