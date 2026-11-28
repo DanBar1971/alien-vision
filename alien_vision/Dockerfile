@@ -33,4 +33,6 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && python3 /tmp/patch_pt_locale.py \
     && rm /tmp/patch_pt_locale.py /tmp/pt_pt_overrides.json \
     && chmod 0755 /usr/local/bin/av-entrypoint.sh
+COPY test_ingress_image.py /tmp/test_ingress_image.py
+RUN python3 /tmp/test_ingress_image.py && rm /tmp/test_ingress_image.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]
