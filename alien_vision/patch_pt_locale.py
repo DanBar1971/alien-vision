@@ -36,6 +36,7 @@ def apply(root, overlay):
         path = root / name
         data = json.loads(path.read_text(encoding="utf-8"))
         seen = set()
+        english = None
         for row in rows:
             keys, value = tuple(row["keys"]), row["value"]
             if not keys or keys in seen or not isinstance(value, str):
@@ -47,7 +48,31 @@ def apply(root, overlay):
                     parent = parent[key]
                 old = parent[keys[-1]]
             except (KeyError, TypeError):
-                skipped += 1
+                if not row.get("add_missing"):
+                    skipped += 1
+                    continue
+                if english is None:
+                    english = json.loads((root.parent / "en" / name).read_text(encoding="utf-8"))
+                fallback = english
+                try:
+                    for key in keys:
+                        fallback = fallback[key]
+                except (KeyError, TypeError):
+                    skipped += 1
+                    continue
+                if (not isinstance(fallback, str) or placeholders(fallback) != placeholders(value)
+                        or tags(fallback) != tags(value)):
+                    raise ValueError("English fallback schema mismatch: " + name + " " + ".".join(keys))
+                parent = data
+                for key in keys[:-1]:
+                    parent = parent.setdefault(key, {})
+                    if not isinstance(parent, dict):
+                        raise ValueError("Locale key collision: " + name + " " + ".".join(keys))
+                if keys[-1] in parent:
+                    raise ValueError("Locale key collision: " + name + " " + ".".join(keys))
+                parent[keys[-1]] = value
+                changed += 1
+                found.add((name, keys))
                 continue
             if (not isinstance(old, str) or placeholders(old) != placeholders(value)
                     or tags(old) != tags(value)):
