@@ -1,4 +1,4 @@
-# ALIEN VISION 0.1.4 — staging / experimental
+# ALIEN VISION 0.1.5 — staging / experimental
 
 Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are declared; runtime testing is still required. Uses the pinned upstream container as its engine, with a small local extension for safe YAML import. The original source is maintained in this fork.
 
@@ -24,7 +24,7 @@ Existing Frigate YAML is preserved except isolated database and MQTT fields. Mod
 
 ## Scope
 
-0.1.4 is a staging build, not a validated production release. The original NVR UI, native config editor and detectors are reused. Independent 30-day metadata retention, database maintenance UI, automatic NAS scheduling, camera discovery and local AI tuning are not implemented yet. No automated destructive maintenance is included.
+0.1.5 is a staging build, not a validated production release. The original NVR UI, native config editor and detectors are reused. Independent 30-day metadata retention, database maintenance UI, automatic NAS scheduling, camera discovery and local AI tuning are not implemented yet. No automated destructive maintenance is included.
 
 Copyright and upstream license: see repository LICENSE and original Frigate notices. ALIEN VISION is an independent project.
 
@@ -39,3 +39,7 @@ Stop the original Frigate and disable its boot and watchdog before enabling `fri
 Open the Performance link in the NVR or the manual import page. The admin-only Ingress endpoint GET /api/alien-vision/health returns the versioned schema nexo.alien_vision.health.v1; it contains selected stats, not camera credentials or images. NEXO should treat missing or stale statistics as unknown. Do not expose port 5000 or relax auth.
 
 The NAS must already be mounted by HA as media (SMB/NFS), visible as a separate network mount below /av_media. Choose it in Performance Manager. Simulate a batch first; manual copy writes to ALIEN_VISION/recordings, retains the original directory layout, limits each batch to 32 files / 128 MiB and writes at up to 8 MiB/s. It checks free space, pins the mount with directory descriptors, verifies new copies by SHA-256 and publishes without overwriting via a hard link. A NAS that cannot hard-link fails safely. Existing equal-size files are skipped without rehashing; conflicts are not overwritten. No credentials, config or SQLite database are copied. Job state is in-memory and reset on restart. No background schedule or retention deletion. Test real SMB/NFS mount and permissions first; manual batches are not yet a complete backup policy.
+
+## 0.1.5 NAS schedule
+
+Do not change the existing HA Backup storage entry. Add a separate network storage entry with usage Media, name ALIENVISIONBACKUP, server and share matching the intended backup NAS. Use credentials only in HA's UI. The archive writes under ALIEN_VISION/recordings, not to HA backup tar files. Confirm free space and test a manual dry run and verified batch. The daily scheduler is enabled by default for 03:00 Europe/Lisbon but only arms after a successful manual copy on the designated mount; it verifies the mount identity again before scheduled jobs. No deletion, automatic SQLite backup, or local retention change yet. The default 7-day retention is a stored preference only. Configure schedule options in the HA app configuration. A 24 GiB/two-hour daily cap and free-space reserve limit impact; a partial result means further archival is required. The sidebar is enhanced with a scoped script on the pinned frontend, not a full native frontend rebuild. The health endpoint permits read-only access from the internal Supervisor proxy in addition to HA ingress. The archive and import endpoints remain ingress-only.
