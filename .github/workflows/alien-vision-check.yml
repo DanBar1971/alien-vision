@@ -37,7 +37,7 @@ jobs:
       - run: python alien_vision/patch_pt_locale.py web/public/locales/pt alien_vision/pt_pt_overrides.json
       - run: git diff --exit-code -- web/public/locales/pt
   build:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix' || github.ref == 'refs/heads/alien-vision-dev'
     needs: checks
     runs-on: ubuntu-latest
     strategy:
@@ -50,4 +50,4 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Build experimental image (no push)
-        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.10 --output type=cacheonly alien_vision
+        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.11 --output type=cacheonly alien_vision

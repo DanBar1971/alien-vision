@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
-    (base / "av-sidebar-0110.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    (base / "av-sidebar-0111.js").write_bytes((root / "av-sidebar.js").read_bytes())
     for name in ("performance", "agents"):
         (base / f"alien-vision-{name}.html").write_text(
             '<html><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
         </aside>
         <main style="margin-left:52px"><button data-sidebar="menu-button">Frigate+</button></main>
       </div>
-      <script src="av-sidebar-0110.js" defer></script></body></html>""")
+      <script src="av-sidebar-0111.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)

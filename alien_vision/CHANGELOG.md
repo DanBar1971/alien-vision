@@ -1,3 +1,6 @@
+# 0.1.11 — NEXO IA: ligação autenticada
+- Chave API por servidor, persistência privada, teste de saúde e teste OCR sintético. Sem transferência automática de imagens nem alteração ao reconhecimento local. HTTP exige rede isolada.
+
 # 0.1.10 — Correção de compilação
 - Corrige a configuração Nginx dos idiomas, aceitando o bloco original sem diretiva expires e a variante com expires.
 - Mantém a correção de navegação da 0.1.9 e utiliza um novo endereço para o JavaScript.

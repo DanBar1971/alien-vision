@@ -58,8 +58,8 @@ def alien_vision_archive(body: dict = Body(...)):
         return JSONResponse(status_code=409, content={"success": False, "message": "NAS unavailable, unsafe or archive already running"})
 
 
-# Registry stores addresses only. The worker protocol is not enabled yet.
-from frigate.api.av_agent_registry import read as av_read_agents, write as av_write_agents
+# Authenticated local agent registry; explicit diagnostics only.
+from frigate.api.av_agent_registry import read as av_read_agents, write as av_write_agents, probe as av_probe_agent
 
 @router.get("/alien-vision/agents", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_agents():
@@ -76,3 +76,12 @@ def alien_vision_agents_save(body: dict = Body(...)):
         return JSONResponse(status_code=400, content={"success": False, "message": "Invalid local server configuration"})
     except OSError:
         return JSONResponse(status_code=500, content={"success": False, "message": "Registry unavailable"})
+
+@router.post("/alien-vision/agents/test", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_agents_test(body: dict = Body(...)):
+    try:
+        return JSONResponse(content=av_probe_agent(body))
+    except (ValueError, TypeError):
+        return JSONResponse(status_code=400, content={"ok": False, "message": "Guarda uma configuração de servidor válida primeiro."})
+    except OSError:
+        return JSONResponse(status_code=500, content={"ok": False, "message": "Registo indisponível."})
