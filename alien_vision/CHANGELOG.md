@@ -1,3 +1,10 @@
+# 0.1.7 — Português de Portugal
+- Revise 302 PT-PT UI strings in five source locale namespaces and apply identical overrides to the pinned runtime bundle.
+- Shorter menu labels; restart dialog names ALIEN VISION, explains the recording interruption and retains existing action.
+- Improve facial recognition, plate reading, face library and Frigate+ descriptions; keep Frigate+ identified as an external service.
+- Validate JSON keys, interpolation placeholders and inline HTML tags. Optional absent keys reported; required restart/menu keys fail build if missing.
+- Preserve all camera settings, Coral, NAS scheduling and NEXO MQTT health from 0.1.6. No new AI features enabled.
+
 # 0.1.6 — NEXO Health bridge
 - Optional bounded read-only MQTT telemetry on <prefix>/nexo/health at the existing stats interval; no new ports or credentials, no media or NAS paths.
 - Enabled by default for the existing configured broker; opt out via nexo_health_enabled. No changes to camera, archive or retention behavior.
