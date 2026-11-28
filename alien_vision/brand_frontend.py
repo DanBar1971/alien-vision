@@ -38,7 +38,12 @@ def brand(root):
     d.polygon(inner,fill="#0b1520")
     d.ellipse((158,158,354,354),fill="#56d9ff")
     d.ellipse((202,202,310,310),fill="#0b1520")
-    d.ellipse((230,230,282,282),fill="#56d9ff")
+    d.ellipse((202,202,310,310),fill="#09151e")
+    d.polygon([(256,207),(302,285),(210,285)],fill="#52e5ff")
+    d.ellipse((241,241,271,271),fill="#e1faff")
+    for x0,x1 in ((22,49),(463,490)):
+        for y in (190,322):
+            d.line((x0,y,x1,y),fill="#52e5ff",width=13)
     for size in (16,32,96,180,192,512):
         im.resize((size,size),Image.Resampling.LANCZOS).save(root/f"alien-vision-{size}.png")
     im.save(root/"alien-vision.ico",sizes=[(16,16),(32,32),(48,48)])
@@ -52,7 +57,7 @@ def brand(root):
         tags = '<link rel="icon" type="image/svg+xml" href="/BASE_PATH/alien-vision.svg"><link rel="apple-touch-icon" href="/BASE_PATH/alien-vision-180.png">'
         s = s.replace("</head>",tags+"</head>",1)
         if p.name == "index.html":
-            link = '<a href="/BASE_PATH/alien-vision-performance.html" style="position:fixed;bottom:12px;right:12px;z-index:1000;background:#122433;color:#56d9ff;border:1px solid #56d9ff;border-radius:8px;padding:8px 12px;font:13px system-ui;text-decoration:none" aria-label="Abrir NEXO Performance Manager">NEXO · Performance</a>'
+            link = '<script src="/BASE_PATH/assets/av-sidebar.js" defer></script>'
             if "</body>" not in s:
                 raise RuntimeError("Pinned frontend body not found")
             s = s.replace("</body>", link + "</body>", 1)
