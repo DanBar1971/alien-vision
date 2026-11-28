@@ -1,4 +1,4 @@
-# ALIEN VISION 0.1.5 — staging / experimental
+# ALIEN VISION 0.1.7 — experimental
 
 Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are declared; runtime testing is still required. Uses the pinned upstream container as its engine, with a small local extension for safe YAML import. The original source is maintained in this fork.
 
@@ -47,3 +47,7 @@ Do not change the existing HA Backup storage entry. Add a separate network stora
 ## 0.1.6 NEXO Health
 
 Uses existing Frigate MQTT configuration and the normal stats cadence. Enable/disable `nexo_health_enabled` in the HA app options. Authorize `<topic_prefix>/nexo/health` in NEXO CONNECT. With compatibility enabled this is `frigate/nexo/health`. Keep normal events, motion and stats subscriptions. No extra HTTP port, credentials, camera URLs, images or NAS source paths are published. Use broker ACLs; only the NVR should publish this topic. NAS results are observations, not proof of a complete backup. No remote commands are accepted by this bridge. Runtime test on ARM64 required.
+
+## 0.1.7 PT-PT
+
+The five reviewed Portuguese namespaces are patched in the bundled upstream UI during image build, using the same strings committed to web/public/locales/pt. This is a targeted revision, not a complete linguistic audit of every locale namespace. Frigate+ remains a separately identified upstream external service; no API key or cloud integration is enabled by this release. Existing NEXO MQTT health and NAS configuration are preserved.
