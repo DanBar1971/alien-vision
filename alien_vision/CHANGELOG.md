@@ -1,3 +1,6 @@
+# 0.1.22 — Botão de ronda PTZ
+- Botão por câmara na barra PTZ, junto da luz, com autorização persistente independente dos perfis solares. Verde ativo, neutro desligado, amarelo regresso pendente ou pausa. Desligar solicita posição 1; aguarda fim de movimento/pessoa/ronda legada, sem desativar deteção. Pausa manual e desativação dos perfis também solicitam posição 1. Comando enviado não confirma posição física.
+
 # 0.1.21 — Rondas PTZ de dia e de noite
 - Perfis independentes por Camera-Sul/Norte, presets lidos do ONVIF, ida e volta à posição 1, tempo por posição, duração mínima de ronda e pausa configuráveis. Perfil solar via HA. Inicialmente desligados. Pausa manual temporária, aguarda movimento e ronda legada da Sul. Não altera autotracking. Teste físico de cada preset necessário.
 - Preserva iluminação PTZ, matrículas, NEXO CLASSIFY e configuração existente.
