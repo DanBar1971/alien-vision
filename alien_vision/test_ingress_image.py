@@ -1,0 +1,72 @@
+"""Smoke-test the built web bundle using the image's real nginx sub_filter rules.
+
+Run only during Docker build, with a temporary loopback HTTP server.
+No HA credentials, camera sources, or application data are involved.
+"""
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+
+root = Path("/opt/frigate/web")
+original = Path("/usr/local/nginx/conf/nginx.conf").read_text()
+rules = [line.strip() for line in original.splitlines()
+         if line.strip().startswith("sub_filter ") and (
+             '"/BASE_PATH/assets/' in line or 'href="/BASE_PATH/' in line
+             or "'<body>'" in line)]
+assert len(rules) == 3, rules
+nginx = shutil.which("nginx") or "/usr/local/nginx/sbin/nginx"
+assert Path(nginx).is_file(), nginx
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+prefix = "/api/hassio_ingress/test"
+asset = "/assets/av-sidebar-0112.js"
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp)
+    config = path / "nginx.conf"
+    config.write_text(
+        "worker_processes 1;\nuser root;\nerror_log stderr;\n"
+        "pid " + tmp + "/nginx.pid;\nevents { worker_connections 32; }\n"
+        "http { access_log off; types { text/html html; application/javascript js; "
+        "image/svg+xml svg; } server { listen 127.0.0.1:" + str(port) + ";\n"
+        "root /opt/frigate/web;\nlocation / { "
+        + "\n".join(rules) + "\nsub_filter_once off;\n"
+        "try_files $uri $uri.html $uri/ /index.html; } } }\n"
+    )
+    proc = subprocess.Popen([nginx, "-p", tmp + "/", "-c", str(config), "-g", "daemon off;"])
+    def fetch(uri, ingress=True):
+        req = urllib.request.Request("http://127.0.0.1:" + str(port) + uri,
+                                    headers={"X-Ingress-Path": prefix} if ingress else {})
+        with urllib.request.urlopen(req, timeout=3) as response:
+            return response.read().decode("utf-8"), response.headers.get_content_type()
+    try:
+        for i in range(40):
+            try:
+                html, _ = fetch("/")
+                break
+            except OSError:
+                if proc.poll() is not None:
+                    raise RuntimeError("nginx smoke test exited")
+                time.sleep(0.1)
+        else:
+            raise RuntimeError("nginx smoke test did not start")
+        assert 'src="' + prefix + asset + '"' in html, "Ingress script URL not rewritten"
+        assert 'src="/BASE_PATH/' not in html or 'src="/BASE_PATH/assets/av-sidebar' not in html
+        assert 'window.baseUrl="' + prefix + '/"' in html
+        direct, _ = fetch("/", ingress=False)
+        assert 'src="' + asset + '"' in direct, "Direct URL not rewritten"
+        script, mime = fetch(asset)
+        assert mime == "application/javascript"
+        assert "av-performance-entry" in script and "av-agent-entry" in script
+        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação")):
+            result, _ = fetch(uri)
+            assert marker in result, uri
+        print("NGINX IMAGE SMOKE: actual Ingress URL rewrite, JS asset, logo and both panels verified")
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
