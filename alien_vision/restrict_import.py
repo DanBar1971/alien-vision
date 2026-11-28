@@ -15,4 +15,15 @@ location = """        location = /api/alien-vision/import {
         }
 
 """
+for endpoint, limit in (("health", "4k"), ("archive", "4k")):
+    location += f"""        location = /api/alien-vision/{endpoint} {{
+            allow 172.30.32.2;
+            deny all;
+            include auth_request.conf;
+            client_max_body_size {limit};
+            proxy_pass http://frigate_api/alien-vision/{endpoint};
+            include proxy.conf;
+        }}
+
+"""
 p.write_text(s.replace(anchor, location + anchor, 1))
