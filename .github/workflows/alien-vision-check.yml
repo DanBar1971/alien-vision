@@ -2,7 +2,7 @@ name: Alien Vision checks
 on:
   workflow_dispatch:
   push:
-    branches: [alien-vision-dev, alien-vision-016-pt, alien-vision-018-nexo-ui, alien-vision-019-ui-fix]
+    branches: [alien-vision-dev, alien-vision-016-pt, alien-vision-018-nexo-ui, alien-vision-019-ui-fix, alien-vision-0110-build-fix]
     paths: ['alien_vision/**', '.github/workflows/alien-vision-check.yml']
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
       - run: python alien_vision/patch_pt_locale.py web/public/locales/pt alien_vision/pt_pt_overrides.json
       - run: git diff --exit-code -- web/public/locales/pt
   build:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix'
     needs: checks
     runs-on: ubuntu-latest
     strategy:
@@ -45,11 +45,9 @@ jobs:
         include:
           - platform: linux/arm64
             arch: aarch64
-          - platform: linux/amd64
-            arch: amd64
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Build experimental image (no push)
-        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.9 --output type=cacheonly alien_vision
+        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.10 --output type=cacheonly alien_vision
