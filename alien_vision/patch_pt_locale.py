@@ -11,7 +11,7 @@ from pathlib import Path
 ALLOWED = {
     "common.json", "components/dialog.json", "views/settings.json",
     "views/faceLibrary.json", "views/events.json",
-    "config/global.json", "config/cameras.json",
+    "config/global.json", "config/cameras.json", "views/classificationModel.json",
 }
 REQUIRED = {
     ("common.json", ("menu", "restart")),
@@ -21,6 +21,8 @@ REQUIRED = {
     ("config/global.json", ("face_recognition", "label")),
     ("config/global.json", ("face_recognition", "enabled", "label")),
     ("config/cameras.json", ("face_recognition", "label")),
+    ("views/classificationModel.json", ("menu", "objects")),
+    ("views/classificationModel.json", ("noModels", "object", "title")),
 }
 
 def placeholders(s):
