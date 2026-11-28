@@ -1,19 +1,19 @@
 {
   "button": {
-    "trainModel": "Treinar Modelo",
-    "addClassification": "Adicionar Classificação",
-    "deleteModels": "Apagar Modelos",
-    "editModel": "Editar Modelo",
-    "deleteClassificationAttempts": "Excluir imagens de classificação",
-    "renameCategory": "Renomear Classe",
-    "deleteCategory": "Excluir Classe",
-    "deleteImages": "Excluir imagens"
+    "trainModel": "Treinar modelo",
+    "addClassification": "Adicionar classificação",
+    "deleteModels": "Eliminar modelos",
+    "editModel": "Editar modelo",
+    "deleteClassificationAttempts": "Eliminar imagens de classificação",
+    "renameCategory": "Alterar nome da classe",
+    "deleteCategory": "Eliminar classe",
+    "deleteImages": "Eliminar imagens"
   },
   "tooltip": {
-    "trainingInProgress": "Modelo está a ser treinado",
-    "noNewImages": "Não há novas imagens para treinar. Classifique mais imagens no dataset.",
-    "noChanges": "Nenhuma alteração foi feita no conjunto de dados desde o último treinamento.",
-    "modelNotReady": "O modelo não está pronto para treinamento"
+    "trainingInProgress": "Modelo em treino",
+    "noNewImages": "Não há novas imagens para treino. Classifique mais imagens no conjunto de dados.",
+    "noChanges": "Não houve alterações no conjunto de dados desde o último treino.",
+    "modelNotReady": "O modelo não está pronto para treino."
   },
   "details": {
     "scoreInfo": "A pontuação representa a confiança média da classificação em todas as detecções deste objeto.",
@@ -39,7 +39,7 @@
       "deleteCategoryFailed": "Falha ao excluir a classe: {{errorMessage}}",
       "deleteModelFailed": "Falha ao excluir o modelo: {{errorMessage}}",
       "categorizeFailed": "Falha ao categorizar a imagem: {{errorMessage}}",
-      "trainingFailed": "O treinamento do modelo falhou. Verifique os registros do Frigate para obter detalhes.",
+      "trainingFailed": "O treino do modelo falhou. Consulte os registos do ALIEN VISION.",
       "trainingFailedToStart": "Falha ao iniciar o treinamento do modelo: {{errorMessage}}",
       "updateModelFailed": "Falha ao atualizar o modelo: {{errorMessage}}",
       "renameCategoryFailed": "Falha ao renomear a classe: {{errorMessage}}"
@@ -51,8 +51,58 @@
     "minClassesTitle": "Não é possível excluir a classe",
     "minClassesDesc": "Um modelo de classificação deve ter pelo menos duas classes. Adicione outra classe antes de excluir esta."
   },
-  "documentTitle": "Modelos de Classificação – Frigate",
+  "documentTitle": "Modelos de classificação — ALIEN VISION",
   "description": {
     "invalidName": "Nome inválido. Os nomes podem incluir apenas letras, números, espaços, apóstrofos, sublinhados e hífens."
+  },
+  "menu": {
+    "objects": "Objetos",
+    "states": "Estados"
+  },
+  "noModels": {
+    "object": {
+      "title": "Sem modelos de classificação de objetos",
+      "description": "Crie um modelo personalizado para classificar os objetos detetados.",
+      "buttonText": "Criar modelo de objetos"
+    },
+    "state": {
+      "title": "Sem modelos de classificação de estados",
+      "description": "Crie um modelo personalizado para acompanhar e classificar alterações de estado em áreas específicas das câmaras.",
+      "buttonText": "Criar modelo de estados"
+    }
+  },
+  "wizard": {
+    "step1": {
+      "description": "Os modelos de estado acompanham alterações em áreas fixas da câmara (por exemplo, uma porta aberta ou fechada). Os modelos de objetos acrescentam classificações aos objetos detetados.",
+      "name": "Nome",
+      "namePlaceholder": "Introduza o nome do modelo…",
+      "type": "Tipo",
+      "typeState": "Estado",
+      "typeObject": "Objeto",
+      "objectLabel": "Etiqueta do objeto",
+      "objectLabelPlaceholder": "Selecionar tipo de objeto…",
+      "classificationType": "Tipo de classificação",
+      "classificationTypeTip": "Saber mais sobre os tipos de classificação",
+      "classificationTypeDesc": "As subetiquetas acrescentam texto à etiqueta do objeto. Os atributos são metadados pesquisáveis guardados separadamente nos metadados do objeto.",
+      "classificationSubLabel": "Subetiqueta",
+      "classificationAttribute": "Atributo",
+      "classes": "Classes",
+      "states": "Estados",
+      "classesTip": "Saber mais sobre as classes",
+      "classesStateDesc": "Defina os estados possíveis da área da câmara. Por exemplo, uma porta de garagem aberta ou fechada.",
+      "classesObjectDesc": "Defina as categorias de classificação dos objetos detetados.",
+      "classPlaceholder": "Introduza o nome da classe…",
+      "errors": {
+        "nameRequired": "O nome do modelo é obrigatório.",
+        "nameLength": "O nome do modelo deve ter até 64 caracteres.",
+        "nameOnlyNumbers": "O nome não pode conter apenas números.",
+        "classRequired": "É necessária pelo menos uma classe.",
+        "classesUnique": "Os nomes das classes têm de ser únicos.",
+        "noneNotAllowed": "A classe 'none' não é permitida.",
+        "stateRequiresTwoClasses": "Os modelos de estado precisam de pelo menos duas classes.",
+        "objectLabelRequired": "Selecione uma etiqueta de objeto.",
+        "objectTypeRequired": "Selecione um tipo de classificação."
+      }
+    }
   }
 }
