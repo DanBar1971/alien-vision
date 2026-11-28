@@ -1,4 +1,4 @@
-# ALIEN VISION 0.1.1 — experimental
+# ALIEN VISION 0.1.2 — experimental
 
 Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are declared; runtime testing is still required. Uses the pinned upstream container as its engine, with a small local extension for safe YAML import. The original source is maintained in this fork.
 
@@ -20,6 +20,8 @@ Existing Frigate YAML is preserved except isolated database and MQTT fields. Mod
 
 ## Scope
 
-0.1.1 is a development build, not a validated production release. The original NVR UI, native config editor and detectors are reused. Independent 30-day metadata retention, database maintenance UI, NAS manager, camera discovery and local AI tuning are not implemented yet. No automated destructive maintenance is included.
+0.1.2 is a development build, not a validated production release. The original NVR UI, native config editor and detectors are reused. Independent 30-day metadata retention, database maintenance UI, NAS manager, camera discovery and local AI tuning are not implemented yet. No automated destructive maintenance is included.
 
 Copyright and upstream license: see repository LICENSE and original Frigate notices. ALIEN VISION is an independent project.
+
+Branding: the derived image applies an explicit patch to the pinned upstream web bundle, replacing the shared bird icon with an original eye mark and setting application titles and launcher icons. Upstream license, technical API and Frigate+ service references remain intact. Clear cached web assets if the previous icon remains after upgrade. No video or Coral performance change in this release.
