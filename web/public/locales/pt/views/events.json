@@ -8,7 +8,7 @@
   "empty": {
     "motion": "Nenhum dado de movimento encontrado",
     "alert": "Não há alertas para análise",
-    "detection": "Não há detecções para análise"
+    "detection": "Não há deteções para análise"
   },
   "timeline": "Linha do tempo",
   "events": {
@@ -18,9 +18,9 @@
   },
   "timeline.aria": "Selecione a linha do tempo",
   "alerts": "Alertas",
-  "documentTitle": "Análise - Frigate",
+  "documentTitle": "Análise — ALIEN VISION",
   "recordings": {
-    "documentTitle": "Frigate - Gravações"
+    "documentTitle": "Gravações — ALIEN VISION"
   },
   "calendarFilter": {
     "last24Hours": "Últimas 24 horas"
