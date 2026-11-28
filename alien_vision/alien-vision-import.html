@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ALIEN VISION</title>
+<style>body{background:#0b1520;color:#e5edf5;font:16px system-ui;margin:0}main{max-width:680px;margin:48px auto;padding:24px}h1{color:#56d9ff;letter-spacing:.08em}section{border:1px solid #334455;border-radius:12px;padding:24px;margin:20px 0}button,a.action{display:inline-block;background:#126785;border:1px solid #56d9ff;color:white;padding:12px 18px;border-radius:8px;font:inherit;text-decoration:none;margin:8px 8px 8px 0}button:disabled{opacity:.5}label{display:block;margin:16px 0}input{max-width:100%}p{line-height:1.55}small{color:#b4c6d6}#status{white-space:pre-wrap}</style></head>
+<body><main><small>LOCAL AI NVR • v0.1.0 EXPERIMENTAL</small><h1>ALIEN VISION</h1><p>The Eyes of NEXO — motor Frigate 0.18.3.</p>
+<section><h2>Importar configuração Frigate</h2><p>Importa o teu config.yml, incluindo câmaras, zonas, máscaras, Coral e streams. A base de dados e a identidade MQTT ficam independentes. As gravações antigas não são importadas.</p><p><strong>Antes de importar, para o Frigate original no Home Assistant.</strong> Não partilhes o Coral entre os dois sistemas.</p>
+<label>Ficheiro YAML <input id="file" type="file" accept=".yml,.yaml,.yam,text/yaml"></label><label><input id="confirm" type="checkbox"> Confirmei que o Frigate original está parado e autorizo substituir a configuração ALIEN VISION.</label>
+<button id="import" disabled>Importar e validar</button><p id="status" role="status" aria-live="polite"></p><small>O YAML é enviado apenas para este servidor local. Após importar, reinicia a app no HA.</small></section>
+<a class="action" href="./">Abrir interface NVR</a><p><small>O editor YAML e a interface Frigate original estão disponíveis no NVR. Esta versão ainda não inclui retenção independente de 30 dias, NAS Manager nem descoberta ONVIF.</small></p></main>
+<script>
+const file=document.getElementById('file'), confirmBox=document.getElementById('confirm'), btn=document.getElementById('import'), statusBox=document.getElementById('status');
+let busy=false;
+function refresh(){btn.disabled=busy||!file.files.length||!confirmBox.checked}
+file.addEventListener('change',refresh);confirmBox.addEventListener('change',refresh);
+btn.addEventListener('click',async()=>{const f=file.files[0];if(!f||f.size>1048576){statusBox.textContent='Ficheiro inválido ou maior que 1 MiB.';return}busy=true;refresh();statusBox.textContent='A validar configuração…';try{const r=await fetch('./api/alien-vision/import',{method:'POST',headers:{'Content-Type':'text/plain','X-CSRF-Token':'1'},credentials:'same-origin',body:await f.text()});const data=await r.json();statusBox.textContent=r.ok&&data.success?'Configuração guardada: '+data.cameras+' câmaras. Reinicia ALIEN VISION no HA e abre a interface NVR.':(data.message||'Importação recusada.');}catch(e){statusBox.textContent='Não foi possível contactar o NVR. Verifica o log da app.'}finally{busy=false;refresh()}});
+</script></body></html>
