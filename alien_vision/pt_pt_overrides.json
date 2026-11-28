@@ -10028,5 +10028,450 @@
       "value": "Estado original da câmara",
       "add_missing": true
     }
+  ],
+  "views/classificationModel.json": [
+    {
+      "keys": [
+        "menu",
+        "objects"
+      ],
+      "value": "Objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "states"
+      ],
+      "value": "Estados",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "noModels",
+        "object",
+        "title"
+      ],
+      "value": "Sem modelos de classificação de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "noModels",
+        "object",
+        "description"
+      ],
+      "value": "Crie um modelo personalizado para classificar os objetos detetados.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "noModels",
+        "object",
+        "buttonText"
+      ],
+      "value": "Criar modelo de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "noModels",
+        "state",
+        "title"
+      ],
+      "value": "Sem modelos de classificação de estados",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "noModels",
+        "state",
+        "description"
+      ],
+      "value": "Crie um modelo personalizado para acompanhar e classificar alterações de estado em áreas específicas das câmaras.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "noModels",
+        "state",
+        "buttonText"
+      ],
+      "value": "Criar modelo de estados",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "description"
+      ],
+      "value": "Os modelos de estado acompanham alterações em áreas fixas da câmara (por exemplo, uma porta aberta ou fechada). Os modelos de objetos acrescentam classificações aos objetos detetados.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "name"
+      ],
+      "value": "Nome",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "namePlaceholder"
+      ],
+      "value": "Introduza o nome do modelo…",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "type"
+      ],
+      "value": "Tipo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "typeState"
+      ],
+      "value": "Estado",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "typeObject"
+      ],
+      "value": "Objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "objectLabel"
+      ],
+      "value": "Etiqueta do objeto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "objectLabelPlaceholder"
+      ],
+      "value": "Selecionar tipo de objeto…",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classificationType"
+      ],
+      "value": "Tipo de classificação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classificationTypeTip"
+      ],
+      "value": "Saber mais sobre os tipos de classificação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classificationTypeDesc"
+      ],
+      "value": "As subetiquetas acrescentam texto à etiqueta do objeto. Os atributos são metadados pesquisáveis guardados separadamente nos metadados do objeto.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classificationSubLabel"
+      ],
+      "value": "Subetiqueta",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classificationAttribute"
+      ],
+      "value": "Atributo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classes"
+      ],
+      "value": "Classes",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "states"
+      ],
+      "value": "Estados",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classesTip"
+      ],
+      "value": "Saber mais sobre as classes",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classesStateDesc"
+      ],
+      "value": "Defina os estados possíveis da área da câmara. Por exemplo, uma porta de garagem aberta ou fechada.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classesObjectDesc"
+      ],
+      "value": "Defina as categorias de classificação dos objetos detetados.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "classPlaceholder"
+      ],
+      "value": "Introduza o nome da classe…",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "nameRequired"
+      ],
+      "value": "O nome do modelo é obrigatório.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "nameLength"
+      ],
+      "value": "O nome do modelo deve ter até 64 caracteres.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "nameOnlyNumbers"
+      ],
+      "value": "O nome não pode conter apenas números.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "classRequired"
+      ],
+      "value": "É necessária pelo menos uma classe.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "classesUnique"
+      ],
+      "value": "Os nomes das classes têm de ser únicos.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "noneNotAllowed"
+      ],
+      "value": "A classe 'none' não é permitida.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "stateRequiresTwoClasses"
+      ],
+      "value": "Os modelos de estado precisam de pelo menos duas classes.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "objectLabelRequired"
+      ],
+      "value": "Selecione uma etiqueta de objeto.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "wizard",
+        "step1",
+        "errors",
+        "objectTypeRequired"
+      ],
+      "value": "Selecione um tipo de classificação.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "addClassification"
+      ],
+      "value": "Adicionar classificação",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "button",
+        "trainModel"
+      ],
+      "value": "Treinar modelo",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "button",
+        "deleteModels"
+      ],
+      "value": "Eliminar modelos",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "button",
+        "editModel"
+      ],
+      "value": "Editar modelo",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "button",
+        "deleteClassificationAttempts"
+      ],
+      "value": "Eliminar imagens de classificação",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "button",
+        "renameCategory"
+      ],
+      "value": "Alterar nome da classe",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "button",
+        "deleteCategory"
+      ],
+      "value": "Eliminar classe",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "button",
+        "deleteImages"
+      ],
+      "value": "Eliminar imagens",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "tooltip",
+        "trainingInProgress"
+      ],
+      "value": "Modelo em treino",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "tooltip",
+        "noNewImages"
+      ],
+      "value": "Não há novas imagens para treino. Classifique mais imagens no conjunto de dados.",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "tooltip",
+        "noChanges"
+      ],
+      "value": "Não houve alterações no conjunto de dados desde o último treino.",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "tooltip",
+        "modelNotReady"
+      ],
+      "value": "O modelo não está pronto para treino.",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "toast",
+        "error",
+        "trainingFailed"
+      ],
+      "value": "O treino do modelo falhou. Consulte os registos do ALIEN VISION.",
+      "add_missing": false
+    },
+    {
+      "keys": [
+        "documentTitle"
+      ],
+      "value": "Modelos de classificação — ALIEN VISION",
+      "add_missing": false
+    }
   ]
 }
