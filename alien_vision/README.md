@@ -1,6 +1,10 @@
-# ALIEN VISION 0.1.3 — experimental
+# ALIEN VISION 0.1.4 — staging / experimental
 
 Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are declared; runtime testing is still required. Uses the pinned upstream container as its engine, with a small local extension for safe YAML import. The original source is maintained in this fork.
+
+## Staging warning
+
+This branch is for development. Do not install a second ALIEN VISION beside the running instance: both use the same local media path and may contend for the Coral. Promote into the existing dev branch only after validation.
 
 ## Install / Instalar
 
@@ -20,7 +24,7 @@ Existing Frigate YAML is preserved except isolated database and MQTT fields. Mod
 
 ## Scope
 
-0.1.3 is a development build, not a validated production release. The original NVR UI, native config editor and detectors are reused. Independent 30-day metadata retention, database maintenance UI, NAS manager, camera discovery and local AI tuning are not implemented yet. No automated destructive maintenance is included.
+0.1.4 is a staging build, not a validated production release. The original NVR UI, native config editor and detectors are reused. Independent 30-day metadata retention, database maintenance UI, automatic NAS scheduling, camera discovery and local AI tuning are not implemented yet. No automated destructive maintenance is included.
 
 Copyright and upstream license: see repository LICENSE and original Frigate notices. ALIEN VISION is an independent project.
 
@@ -29,3 +33,9 @@ Branding: the derived image applies an explicit patch to the pinned upstream web
 ## Replace an existing Frigate integration
 
 Stop the original Frigate and disable its boot and watchdog before enabling `frigate_compatibility` in the ALIEN VISION app Configuration tab. Save and restart ALIEN VISION. Do not run both with the same MQTT identity or Coral. Reconfigure the existing Frigate integration in HA (do not delete it) to use the internal add-on address, for example `http://f247bcfc-alien-vision:5000` on the test installation. The internal hostname is derived from the Supervisor slug and may differ on other installations. Reload the existing integration. Verify existing entity IDs, MQTT and Advanced Camera Card. The host port 5000 is optional and disabled by default because it exposes an unauthenticated API. Prefer the internal URL; do not expose port 5000 to the Internet. This mode assumes the original MQTT prefix and client ID were both frigate. Existing camera names must match. No runtime migration test yet.
+
+## NEXO Performance and NAS archive
+
+Open the Performance link in the NVR or the manual import page. The admin-only Ingress endpoint GET /api/alien-vision/health returns the versioned schema nexo.alien_vision.health.v1; it contains selected stats, not camera credentials or images. NEXO should treat missing or stale statistics as unknown. Do not expose port 5000 or relax auth.
+
+The NAS must already be mounted by HA as media (SMB/NFS), visible as a separate network mount below /av_media. Choose it in Performance Manager. Simulate a batch first; manual copy writes to ALIEN_VISION/recordings, retains the original directory layout, limits each batch to 32 files / 128 MiB and writes at up to 8 MiB/s. It checks free space, pins the mount with directory descriptors, verifies new copies by SHA-256 and publishes without overwriting via a hard link. A NAS that cannot hard-link fails safely. Existing equal-size files are skipped without rehashing; conflicts are not overwritten. No credentials, config or SQLite database are copied. Job state is in-memory and reset on restart. No background schedule or retention deletion. Test real SMB/NFS mount and permissions first; manual batches are not yet a complete backup policy.
