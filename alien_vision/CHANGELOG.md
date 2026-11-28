@@ -1,3 +1,7 @@
+# 0.1.15 — Encaminhamento automático de matrículas
+- Seleção explícita de câmaras e servidor OCR, modo B por defeito, modo A alternativo, local sem envio. Processa eventos de carro concluídos com snapshot limpo e coordenadas válidas. Nunca envia a imagem completa da câmara. Um pedido de cada vez, tentativa limitada e registo privado de candidatos por evento (24 h, máximo 200; sem imagens).
+- Sem escrita automática das matrículas na base de dados do Frigate, sem encaminhamento facial, sem alterações de configuração nativa. Ativação manual necessária. Teste real no HA ainda necessário.
+
 # 0.1.14 — NEXO IA: opções A/B/local
 - Preferência persistente B por defeito, A híbrido ou local. Teste automático com fotografia completa: B no NEXO v0.5.14, A com detetor YOLOv9 local e OCR remoto. Modelo fixado por Git blob, sem transferência cloud de imagens. Local mantém reconhecimento original.
 - Deteção e recorte automáticos em testes manuais, com pré-visualização e latência. Sem despacho de eventos de câmaras, fallback automático ou alterações às configurações do Frigate.

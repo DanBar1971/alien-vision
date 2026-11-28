@@ -39,6 +39,7 @@ from frigate.api.av_performance import start_scheduler as av_start_scheduler
 @router.on_event("startup")
 def alien_vision_scheduler_startup():
     av_start_scheduler()
+    av_dispatch_start()
 from fastapi import Request as AVRequest
 
 
@@ -85,3 +86,22 @@ def alien_vision_agents_test(body: dict = Body(...)):
         return JSONResponse(status_code=400, content={"ok": False, "message": "Guarda uma configuração de servidor válida primeiro."})
     except OSError:
         return JSONResponse(status_code=500, content={"ok": False, "message": "Registo indisponível."})
+
+# Vehicle event dispatcher: opt-in camera allowlist, no facial forwarding.
+from frigate.api.av_dispatch import public as av_dispatch_public, save as av_dispatch_save, start as av_dispatch_start
+
+@router.get("/alien-vision/agents/dispatch", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_dispatch_get(request: AVRequest):
+    try:
+        return JSONResponse(content=av_dispatch_public(request.app.frigate_config.cameras))
+    except (ValueError,OSError):
+        return JSONResponse(status_code=500,content={"message":"Estado do encaminhamento indisponível."})
+
+@router.put("/alien-vision/agents/dispatch", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_dispatch_save(request: AVRequest, body: dict = Body(...)):
+    try:
+        return JSONResponse(content=av_dispatch_save(body,request.app.frigate_config.cameras))
+    except (ValueError,TypeError):
+        return JSONResponse(status_code=400,content={"message":"Seleciona câmaras válidas e servidor OCR registado."})
+    except OSError:
+        return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
