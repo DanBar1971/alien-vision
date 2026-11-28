@@ -12,7 +12,12 @@
     "notifications": "Configuração de Notificações - ALIEN VISION",
     "enrichments": "Definições Avançadas - ALIEN VISION",
     "cameraManagement": "Gerir Câmaras - ALIEN VISION",
-    "cameraReview": "Definições de Revisão de Câmara - ALIEN VISION"
+    "cameraReview": "Definições de Revisão de Câmara - ALIEN VISION",
+    "globalConfig": "Configuração global — ALIEN VISION",
+    "cameraConfig": "Configuração da câmara — ALIEN VISION",
+    "detectorsAndModel": "Detetores e modelo — ALIEN VISION",
+    "maintenance": "Manutenção — ALIEN VISION",
+    "profiles": "Perfis — ALIEN VISION"
   },
   "menu": {
     "ui": "Interface",
@@ -29,7 +34,64 @@
     "cameraManagement": "Gerir câmaras",
     "cameraReview": "Análise",
     "roles": "Permissões",
-    "profiles": "Perfis"
+    "profiles": "Perfis",
+    "general": "Geral",
+    "globalConfig": "Configuração global",
+    "system": "Sistema",
+    "integrations": "Integrações",
+    "uiSettings": "Interface",
+    "globalDetect": "Deteção de objetos",
+    "globalRecording": "Gravação",
+    "globalSnapshots": "Capturas",
+    "globalFfmpeg": "FFmpeg",
+    "globalMotion": "Movimento",
+    "globalObjects": "Objetos",
+    "globalReview": "Análise",
+    "globalAudioEvents": "Deteção de áudio",
+    "globalLivePlayback": "Vídeo em direto",
+    "globalTimestampStyle": "Data e hora",
+    "systemDatabase": "Base de dados",
+    "systemTls": "TLS",
+    "systemAuthentication": "Autenticação",
+    "systemNetworking": "Rede",
+    "systemProxy": "Proxy",
+    "systemUi": "Interface",
+    "systemLogging": "Registos",
+    "systemEnvironmentVariables": "Variáveis de ambiente",
+    "systemTelemetry": "Telemetria",
+    "systemBirdseye": "Vista geral",
+    "systemFfmpeg": "FFmpeg",
+    "systemDetectorsAndModel": "Detetores e modelo",
+    "systemMqtt": "MQTT",
+    "systemGo2rtcStreams": "Streams go2rtc",
+    "integrationSemanticSearch": "Pesquisa semântica",
+    "integrationGenerativeAi": "IA generativa",
+    "integrationFaceRecognition": "Reconhecimento facial",
+    "integrationLpr": "Leitura de matrículas",
+    "integrationObjectClassification": "Classificação de objetos",
+    "integrationAudioTranscription": "Transcrição de áudio",
+    "cameraDetect": "Deteção de objetos",
+    "cameraFfmpeg": "Streams (FFmpeg)",
+    "cameraRecording": "Gravação",
+    "cameraSnapshots": "Capturas",
+    "cameraMotion": "Movimento",
+    "cameraObjects": "Objetos",
+    "cameraConfigReview": "Análise",
+    "cameraAudioEvents": "Deteção de áudio",
+    "cameraAudioTranscription": "Transcrição de áudio",
+    "cameraNotifications": "Notificações",
+    "cameraLivePlayback": "Vídeo em direto",
+    "cameraBirdseye": "Vista geral",
+    "cameraFaceRecognition": "Reconhecimento facial",
+    "cameraLpr": "Leitura de matrículas",
+    "cameraMqttConfig": "MQTT",
+    "cameraOnvif": "ONVIF",
+    "cameraUi": "Interface da câmara",
+    "cameraTimestampStyle": "Data e hora",
+    "cameraMqtt": "MQTT da câmara",
+    "maintenance": "Manutenção",
+    "mediaSync": "Sincronizar multimédia",
+    "regionGrid": "Grelha de regiões"
   },
   "dialog": {
     "unsavedChanges": {
@@ -52,6 +114,12 @@
       "playAlertVideos": {
         "label": "Reproduzir alertas",
         "desc": "Por predefinição, os alertas recentes são reproduzidos em ciclo no painel em direto. Desative para mostrar apenas uma imagem estática neste navegador ou dispositivo."
+      },
+      "displayCameraNames": {
+        "label": "Mostrar sempre os nomes das câmaras"
+      },
+      "liveFallbackTimeout": {
+        "label": "Tempo limite de vídeo em direto"
       }
     },
     "calendar": {
@@ -280,7 +348,10 @@
       },
       "edit": "Editar Máscara de Movimento",
       "documentTitle": "Editar Máscara de Movimento - ALIEN VISION",
-      "add": "Nova Máscara de Movimento"
+      "add": "Nova Máscara de Movimento",
+      "name": {
+        "title": "Nome"
+      }
     },
     "zones": {
       "label": "Zonas",
@@ -334,6 +405,9 @@
       },
       "toast": {
         "success": "A zona ({{zoneName}}) foi guardada. Reinicie o ALIEN VISION para aplicar as alterações."
+      },
+      "enabled": {
+        "title": "Ativada"
       }
     },
     "filter": {
@@ -389,6 +463,9 @@
         },
         "error": {
           "mustBeFinished": "A criação do polígono deve ser concluída antes de guardar."
+        },
+        "revertOverride": {
+          "title": "Repor configuração base"
         }
       },
       "speed": {
@@ -421,11 +498,19 @@
           "title": "{{polygonName}} foi guardado. Reinicie o ALIEN VISION para aplicar as alterações."
         }
       },
-      "context": "As máscaras de filtro de objetos são usadas para filtrar falsos positivos para um determinado tipo de objeto com base na localização."
+      "context": "As máscaras de filtro de objetos são usadas para filtrar falsos positivos para um determinado tipo de objeto com base na localização.",
+      "name": {
+        "title": "Nome"
+      }
     },
     "restart_required": "É necessário reiniciar (máscaras/zonas alteradas)",
     "motionMaskLabel": "Mascara movimento {{number}}",
-    "objectMaskLabel": "Mascara de objecto {{number}} ({{label}})"
+    "objectMaskLabel": "Mascara de objecto {{number}} ({{label}})",
+    "masks": {
+      "enabled": {
+        "title": "Ativada"
+      }
+    }
   },
   "debug": {
     "zones": {
@@ -685,7 +770,10 @@
             "title": "Digite uma senha",
             "placeholder": "Confirme sua senha"
           },
-          "match": "Correspondência de senhas"
+          "match": "Correspondência de senhas",
+          "requirements": {
+            "title": "Requisitos da palavra-passe:"
+          }
         },
         "newPassword": {
           "title": "Nova Senha",
@@ -695,7 +783,10 @@
           }
         },
         "usernameIsRequired": "O nome de utilizador é obrigatório",
-        "passwordIsRequired": "A senha é obrigatória"
+        "passwordIsRequired": "A senha é obrigatória",
+        "currentPassword": {
+          "title": "Palavra-passe atual"
+        }
       },
       "createUser": {
         "title": "Criar novo utilizador",
@@ -844,6 +935,9 @@
     "semanticSearch": {
       "title": "Pesquisa Semântica desativada",
       "desc": "Pesquisa Semântica deve estar ativada para usar os Gatilhos."
+    },
+    "wizard": {
+      "title": "Criar acionador"
     }
   },
   "roles": {
@@ -970,18 +1064,171 @@
       "valid": "Válido",
       "failed": "Falhou",
       "none": "Nenhum",
-      "error": "Erro"
+      "error": "Erro",
+      "rolesPopover": {
+        "title": "Funções do stream"
+      },
+      "featuresPopover": {
+        "title": "Funcionalidades do stream"
+      }
+    },
+    "step4": {
+      "issues": {
+        "title": "Validação de streams"
+      }
     }
   },
   "cameraManagement": {
     "cameraConfig": {
       "enabled": "Ativado",
       "addUrl": "Adicionar URL"
+    },
+    "title": "Gerir câmaras",
+    "deleteCameraDialog": {
+      "title": "Eliminar câmara"
+    },
+    "streams": {
+      "title": "Estado e detalhes da câmara",
+      "label": "Estado da câmara",
+      "details": {
+        "title": "Editar dados da câmara"
+      }
+    },
+    "profiles": {
+      "title": "Definições da câmara por perfil"
+    },
+    "cameraType": {
+      "title": "Tipo de câmara",
+      "label": "Tipo de câmara"
+    },
+    "clone": {
+      "title": "Copiar definições da câmara",
+      "source": {
+        "label": "Câmara de origem"
+      }
     }
   },
   "cameraReview": {
     "review": {
       "title": "Rever"
+    },
+    "title": "Definições de análise",
+    "object_descriptions": {
+      "title": "Descrição de objetos por IA"
+    },
+    "review_descriptions": {
+      "title": "Descrição de eventos por IA"
+    },
+    "reviewClassification": {
+      "title": "Classificação de eventos"
+    }
+  },
+  "button": {
+    "overriddenGlobal": "Valor global substituído",
+    "overriddenGlobalTooltip": "Esta câmara substitui as definições globais desta secção",
+    "overriddenGlobalHeading_one": "Esta câmara substitui {{count}} campo da configuração global:",
+    "overriddenGlobalHeading_other": "Esta câmara substitui {{count}} campos da configuração global:",
+    "overriddenGlobalNoDeltas": "Esta câmara substitui a configuração global, mas os valores são iguais.",
+    "overriddenBaseConfig": "Valor base substituído",
+    "overriddenBaseConfigTooltip": "O perfil {{profile}} substitui as definições desta secção",
+    "overriddenBaseConfigHeading_one": "O perfil {{profile}} substitui {{count}} campo da configuração base:",
+    "overriddenBaseConfigHeading_other": "O perfil {{profile}} substitui {{count}} campos da configuração base:",
+    "overriddenBaseConfigNoDeltas": "O perfil {{profile}} substitui esta secção, mas os valores são iguais.",
+    "overriddenInCameras": {
+      "label_one": "Alterado em {{count}} câmara",
+      "label_other": "Alterado em {{count}} câmaras",
+      "tooltip_one": "{{count}} câmara substitui valores nesta secção. Clique para ver os detalhes.",
+      "tooltip_other": "{{count}} câmaras substituem valores nesta secção. Clique para ver os detalhes.",
+      "heading_one": "Esta secção global tem campos substituídos em {{count}} câmara.",
+      "heading_other": "Esta secção global tem campos substituídos em {{count}} câmaras.",
+      "othersField_one": "Mais {{count}}",
+      "othersField_other": "Mais {{count}}",
+      "profilePrefix": "Perfil {{profile}}: {{fields}}"
+    }
+  },
+  "saveAllPreview": {
+    "title": "Alterações a guardar",
+    "scope": {
+      "label": "Âmbito"
+    },
+    "profile": {
+      "label": "Perfil"
+    },
+    "field": {
+      "label": "Campo"
+    },
+    "value": {
+      "label": "Novo valor"
+    }
+  },
+  "detectorsAndModel": {
+    "title": "Detetores e modelo"
+  },
+  "maintenance": {
+    "title": "Manutenção",
+    "sync": {
+      "title": "Sincronizar multimédia"
+    },
+    "regionGrid": {
+      "title": "Grelha de regiões"
+    }
+  },
+  "configForm": {
+    "global": {
+      "title": "Definições globais"
+    },
+    "camera": {
+      "title": "Definições da câmara"
+    },
+    "detect": {
+      "title": "Deteção"
+    },
+    "detectors": {
+      "title": "Detetores"
+    },
+    "record": {
+      "title": "Gravação"
+    },
+    "snapshots": {
+      "title": "Capturas"
+    },
+    "motion": {
+      "title": "Movimento"
+    },
+    "objects": {
+      "title": "Objetos"
+    },
+    "review": {
+      "title": "Análise"
+    },
+    "audio": {
+      "title": "Áudio"
+    },
+    "notifications": {
+      "title": "Notificações"
+    },
+    "live": {
+      "title": "Vídeo em direto"
+    },
+    "timestamp_style": {
+      "title": "Data e hora"
+    }
+  },
+  "globalConfig": {
+    "title": "Configuração global"
+  },
+  "cameraConfig": {
+    "title": "Configuração da câmara"
+  },
+  "profiles": {
+    "title": "Perfis"
+  },
+  "go2rtcStreams": {
+    "title": "Streams go2rtc"
+  },
+  "birdseye": {
+    "cameraOrder": {
+      "label": "Ordem das câmaras"
     }
   }
 }
