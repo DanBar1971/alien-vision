@@ -1,3 +1,6 @@
+# 0.1.20 — NEXO CLASSIFY
+- Menu Classificação abre o laboratório NEXO de objetos, com acesso à classificação nativa/Estados. Reutiliza registo e chave local existentes. Importação em lote, exemplos múltiplos, treino e teste manual no Acer. Exige autorização de objetos no NEXO v0.5.17; não encaminha automaticamente eventos nesta versão.
+
 # 0.1.19 — Luz branca no PTZ
 - Associação explícita por câmara de entidade Home Assistant `select.*_white_light`, com verificação dos modos suportados. Botão na barra PTZ alterna entre `intelligent` e `keep_open`, sem ativar alarme sonoro ou seguimento. Não altera configuração de iluminação ao guardar; comando manual e restrito a ingress/admin.
 - Mantém as funções e o tema da v0.1.18. NEXO CLASSIFY é um laboratório separado no NEXO v0.5.15.

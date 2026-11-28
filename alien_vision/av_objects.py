@@ -1,0 +1,47 @@
+"""Restricted object-learning proxy to an existing registered LAN NEXO."""
+import http.client
+import json
+try:
+    from frigate.api import av_agent_registry as registry
+except ImportError:
+    import av_agent_registry as registry
+
+def servers():
+    return [{"name":s["name"],"ip":s["ip"]} for s in registry.read()["servers"] if s["key_configured"] and s["port"]==8098]
+
+def request(ip,body=None):
+    if not isinstance(ip,str):raise ValueError("Seleciona um servidor registado.")
+    with registry.LOCK:
+        server=next((s for s in registry._read()["servers"] if s["ip"]==ip and s["port"]==8098 and s["token"]),None)
+    if not server:raise ValueError("Regista primeiro o servidor e a chave no NEXO IA.")
+    if body is not None:
+        if not isinstance(body,dict) or body.get("action") not in ("defaults","seed","seed_all","add","train","test"):
+            raise ValueError("Operação inválida.")
+        action=body["action"]
+        required={"action"} if action in ("defaults","seed_all") else {"action","name"}
+        if action in ("add","test"):required.add("image_b64")
+        if action=="add":required.update(("category","label"))
+        if set(body)!=required:raise ValueError("Campos inválidos.")
+        if action in ("add","test"):registry.manual_image(body)
+        if "name" in body and (not isinstance(body["name"],str) or not 1<=len(body["name"])<=60):raise ValueError("Nome inválido.")
+        if "label" in body and (not isinstance(body["label"],str) or not 1<=len(body["label"])<=60):raise ValueError("Classe inválida.")
+        if "category" in body and body["category"] not in ("car","truck","motorcycle","bicycle","dog","cat","bird","package","other"):raise ValueError("Categoria inválida.")
+    payload=json.dumps(body,ensure_ascii=False).encode() if body is not None else None
+    if payload is not None and len(payload)>720*1024:raise ValueError("Pedido demasiado grande.")
+    conn=http.client.HTTPConnection(server["ip"],8098,timeout=22 if body else 8)
+    try:
+        headers={"Authorization":"Bearer "+server["token"],"Accept":"application/json"}
+        if body is not None:headers["Content-Type"]="application/json"
+        conn.request("POST" if body is not None else "GET","/api/v1/objects",body=payload,headers=headers)
+        res=conn.getresponse()
+        raw=res.read(1024*1024+1)
+        if len(raw)>1024*1024:raise ValueError("Resposta demasiado grande.")
+        if res.status==403:raise ValueError("Acesso recusado. Autoriza objetos no NEXO e guarda as autorizações.")
+        if res.status==404:raise ValueError("Atualiza o NEXO para v0.5.17.")
+        data=json.loads(raw)
+        if res.status!=200:raise ValueError(str(data.get("error","Erro no motor NEXO"))[:200])
+        if not isinstance(data,dict) or not isinstance(data.get("models"),list) or len(data["models"])>16:raise ValueError("Resposta incompatível.")
+        return data
+    except (OSError,http.client.HTTPException,TypeError,AttributeError) as e:
+        raise ValueError("Sem resposta do NEXO. Confirma ligação, porta 8098 e autorizações.") from None
+    finally:conn.close()

@@ -11,23 +11,23 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
     (base / "assets").mkdir()
-    (base / "assets" / "av-sidebar-0119.js").write_bytes((root / "av-sidebar.js").read_bytes())
-    (base / "assets" / "av-theme-0119.js").write_bytes((root / "av-theme.js").read_bytes())
-    (base / "assets" / "av-theme-0119.css").write_bytes((root / "av-theme.css").read_bytes())
-    for name in ("performance", "agents", "settings", "plates"):
+    (base / "assets" / "av-sidebar-0120.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    (base / "assets" / "av-theme-0120.js").write_bytes((root / "av-theme.js").read_bytes())
+    (base / "assets" / "av-theme-0120.css").write_bytes((root / "av-theme.css").read_bytes())
+    for name in ("performance", "agents", "settings", "plates", "objects"):
         (base / f"alien-vision-{name}.html").write_text(
-            '<html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/av-theme-0119.css"><script src="./assets/av-theme-0119.js"></script></head><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
+            '<html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/av-theme-0120.css"><script src="./assets/av-theme-0120.js"></script></head><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
         )
     (base / "index.html").write_text("""<!doctype html><html class="dark" style="--background:0 0% 0%;--foreground:0 0% 100%;--secondary:0 0% 15%;--secondary-foreground:0 0% 42%;--selected:228 89% 63%"><head><meta charset="utf-8"></head><body>
       <div id="root" style="position:relative;height:100vh">
         <aside class="scrollbar-container scrollbar-hidden" style="position:absolute;top:0;bottom:0;left:0;width:52px;z-index:10;display:flex;flex-direction:column;justify-content:space-between;background:#111">
           <span tabindex="0"></span>
-          <div><a href="./"><svg></svg></a><div><button id="native" type="button">Live</button><a id="faces" href="#faces" aria-current="page" style="background:blue">Faces</a></div></div>
+          <div><a href="./"><svg></svg></a><div><button id="native" type="button">Live</button><a id="faces" href="#faces" aria-current="page" style="background:blue">Faces</a><a id="classify" href="./classification">Classify</a></div></div>
           <div><button type="button">Settings</button></div>
         </aside>
         <main id="pageRoot" style="position:absolute;left:52px;top:0;right:0;bottom:32px"><button data-sidebar="menu-button">Frigate+</button><button id="ghost" style="position:absolute;z-index:50;top:150px;left:100px">Face icon</button></main>
       </div>
-      <script src="/ingress/test/assets/av-sidebar-0119.js" defer></script></body></html>""")
+      <script src="/ingress/test/assets/av-sidebar-0120.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -40,6 +40,9 @@ with tempfile.TemporaryDirectory() as tmp:
             page.on("pageerror", lambda e: errors.append(str(e)))
             url = f"http://127.0.0.1:{server.server_port}/ingress/test/"
             page.goto(url)
+            page.locator("#classify").click()
+            page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="objects").wait_for()
+            assert page.url==url
             page.locator(".av-plates-entry").click()
             page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="plates").wait_for()
             assert page.locator(".av-plates-entry").get_attribute("aria-current")=="page"

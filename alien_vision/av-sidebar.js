@@ -3,7 +3,7 @@
   "use strict";
   const root = new URL("../", document.currentScript.src);
   const logo = new URL("alien-vision.svg", root).href;
-  const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html"};
+  const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html",objects:"alien-vision-objects.html"};
   const NS = "http://www.w3.org/2000/svg";
   let active = null, panel = null, frame = null, pending = false, preferredSidebar = null, coveredPage = null, wasInert = false;
   function sidebar() {
@@ -20,6 +20,7 @@
 .av-custom-nav[aria-current="page"]:hover{opacity:.85}
 .av-custom-nav:focus-visible{outline:2px solid hsl(var(--selected,228 89% 63%));outline-offset:2px}
 body[data-av-module] aside.scrollbar-container a[aria-current="page"]{background:hsl(var(--secondary,0 0% 15%))!important;color:hsl(var(--secondary-foreground,0 0% 42%))!important;font-weight:normal!important}
+body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{background:hsl(var(--selected,228 89% 63%))!important;color:white!important;font-weight:bold!important}
 .av-page-covered{visibility:hidden!important;pointer-events:none!important}
 .av-settings-menu{display:block;text-align:left;width:100%;padding:8px;color:hsl(var(--secondary-foreground,0 0% 70%));font-size:14px;cursor:pointer;border-radius:6px}
 .av-settings-menu:hover,.av-settings-menu[aria-current="page"]{background:hsl(var(--secondary,0 0% 15%));color:hsl(var(--foreground,0 0% 100%))}
@@ -48,7 +49,7 @@ body[data-av-module] aside.scrollbar-container a[aria-current="page"]{background
     panel.id = "av-nexo-panel";
     panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:2147483000;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
     frame = document.createElement("iframe");
-    frame.title = kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":"NEXO IA";
+    frame.title = kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":"NEXO IA";
     frame.src = new URL(targets[kind] + "?embedded=1", root).href;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
     panel.append(frame);
@@ -162,6 +163,10 @@ body[data-av-module] aside.scrollbar-container a[aria-current="page"]{background
   }
   document.addEventListener("click", e => {
     if (!(e.target instanceof Element)) return;
+    const native=e.target.closest("aside.scrollbar-container a[href]");
+    if(native&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&new URL(native.href,location.href).pathname.replace(/\/$/,"").endsWith("/classification")){
+      e.preventDefault();e.stopImmediatePropagation();native.classList.add("av-native-classify");showPanel("objects",native.closest("aside"));schedule();return;
+    }
     const a=e.target.closest(".av-performance-entry,.av-agent-entry,.av-settings-entry,.av-settings-menu,.av-plates-entry,[data-av-nexo-agent-menu]");
     if (a) {
       if(e.button!==0) return;

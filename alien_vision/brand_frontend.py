@@ -48,7 +48,7 @@ def brand(root):
         im.resize((size,size),Image.Resampling.LANCZOS).save(root/f"alien-vision-{size}.png")
     im.save(root/"alien-vision.ico",sizes=[(16,16),(32,32),(48,48)])
     for p in root.glob("*.html"):
-        if p.name in ("alien-vision-import.html", "alien-vision-performance.html", "alien-vision-agents.html", "alien-vision-settings.html", "alien-vision-plates.html"):
+        if p.name in ("alien-vision-import.html", "alien-vision-performance.html", "alien-vision-agents.html", "alien-vision-settings.html", "alien-vision-plates.html", "alien-vision-objects.html"):
             continue
         s = p.read_text()
         s = re.sub(r"<title>[^<]*</title>","<title>ALIEN VISION</title>",s,flags=re.I)
@@ -57,7 +57,7 @@ def brand(root):
         tags = '<link rel="icon" type="image/svg+xml" href="/BASE_PATH/alien-vision.svg"><link rel="apple-touch-icon" href="/BASE_PATH/alien-vision-180.png">'
         s = s.replace("</head>",tags+"</head>",1)
         if p.name == "index.html":
-            link = '<script src="/BASE_PATH/assets/av-sidebar-0119.js" defer></script>'
+            link = '<script src="/BASE_PATH/assets/av-sidebar-0120.js" defer></script>'
             if "</body>" not in s:
                 raise RuntimeError("Pinned frontend body not found")
             s = s.replace("</body>", link + "</body>", 1)

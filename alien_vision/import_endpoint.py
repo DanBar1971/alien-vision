@@ -155,3 +155,18 @@ def alien_vision_lights_command(request: AVRequest, body: dict = Body(...)):
     try:return JSONResponse(content=av_lights_command(body,request.app.frigate_config.cameras))
     except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=503,content={"message":"Controlo indisponível."})
+
+# Object learning through the existing authenticated local NEXO agent.
+from frigate.api.av_objects import servers as av_object_servers, request as av_object_request
+
+@router.get("/alien-vision/objects", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_objects_get(ip: str = ""):
+    try:return JSONResponse(content=av_object_request(ip) if ip else {"servers":av_object_servers()})
+    except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.post("/alien-vision/objects", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_objects_post(body: dict = Body(...)):
+    try:
+        if set(body)!={"ip","request"}:raise ValueError("Pedido inválido.")
+        return JSONResponse(content=av_object_request(body["ip"],body["request"]))
+    except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})

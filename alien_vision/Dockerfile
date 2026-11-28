@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.19
+ARG BUILD_VERSION=0.1.20
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
@@ -8,6 +8,8 @@ COPY av_agent_registry.py /opt/frigate/frigate/api/av_agent_registry.py
 COPY av_dispatch.py /opt/frigate/frigate/api/av_dispatch.py
 COPY av_plates.py /opt/frigate/frigate/api/av_plates.py
 COPY av_lights.py /opt/frigate/frigate/api/av_lights.py
+COPY av_objects.py /opt/frigate/frigate/api/av_objects.py
+COPY alien-vision-objects.html /opt/frigate/web/alien-vision-objects.html
 COPY alien-vision-plates.html /opt/frigate/web/alien-vision-plates.html
 COPY av_ptz.py /opt/frigate/frigate/ptz/av_ptz.py
 COPY patch_ptz.py /tmp/patch_ptz.py
@@ -21,9 +23,9 @@ COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
 COPY av-entrypoint.sh /usr/local/bin/av-entrypoint.sh
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0119.js
-COPY av-theme.js /opt/frigate/web/assets/av-theme-0119.js
-COPY av-theme.css /opt/frigate/web/assets/av-theme-0119.css
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0120.js
+COPY av-theme.js /opt/frigate/web/assets/av-theme-0120.js
+COPY av-theme.css /opt/frigate/web/assets/av-theme-0120.css
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg
 COPY brand_frontend.py /tmp/brand_frontend.py
 COPY patch_pt_locale.py pt_pt_overrides.json /tmp/
@@ -38,7 +40,7 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && rm /tmp/patch_nexo_health.py \
     && python3 /tmp/restrict_import.py \
     && rm /tmp/restrict_import.py \
-    && python3 -m py_compile /opt/frigate/frigate/api/app.py /opt/frigate/frigate/api/av_import.py /opt/frigate/frigate/api/av_performance.py /opt/frigate/frigate/api/av_agent_registry.py /opt/frigate/frigate/api/av_dispatch.py /opt/frigate/frigate/api/av_plates.py /opt/frigate/frigate/api/av_lights.py \
+    && python3 -m py_compile /opt/frigate/frigate/api/app.py /opt/frigate/frigate/api/av_import.py /opt/frigate/frigate/api/av_performance.py /opt/frigate/frigate/api/av_agent_registry.py /opt/frigate/frigate/api/av_dispatch.py /opt/frigate/frigate/api/av_plates.py /opt/frigate/frigate/api/av_lights.py /opt/frigate/frigate/api/av_objects.py \
     && rm /tmp/av_import_endpoint.py \
     && python3 /tmp/brand_frontend.py \
     && rm /tmp/brand_frontend.py \
