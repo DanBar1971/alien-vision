@@ -43,7 +43,7 @@ def brand(root):
         im.resize((size,size),Image.Resampling.LANCZOS).save(root/f"alien-vision-{size}.png")
     im.save(root/"alien-vision.ico",sizes=[(16,16),(32,32),(48,48)])
     for p in root.glob("*.html"):
-        if p.name == "alien-vision-import.html":
+        if p.name in ("alien-vision-import.html", "alien-vision-performance.html"):
             continue
         s = p.read_text()
         s = re.sub(r"<title>[^<]*</title>","<title>ALIEN VISION</title>",s,flags=re.I)
@@ -51,6 +51,11 @@ def brand(root):
         s = re.sub(r'<link\b[^>]*\brel=["\'](?:icon|apple-touch-icon|mask-icon)["\'][^>]*>',"",s,flags=re.I)
         tags = '<link rel="icon" type="image/svg+xml" href="/BASE_PATH/alien-vision.svg"><link rel="apple-touch-icon" href="/BASE_PATH/alien-vision-180.png">'
         s = s.replace("</head>",tags+"</head>",1)
+        if p.name == "index.html":
+            link = '<a href="/BASE_PATH/alien-vision-performance.html" style="position:fixed;bottom:12px;right:12px;z-index:1000;background:#122433;color:#56d9ff;border:1px solid #56d9ff;border-radius:8px;padding:8px 12px;font:13px system-ui;text-decoration:none" aria-label="Abrir NEXO Performance Manager">NEXO · Performance</a>'
+            if "</body>" not in s:
+                raise RuntimeError("Pinned frontend body not found")
+            s = s.replace("</body>", link + "</body>", 1)
         p.write_text(s)
     for p in root.rglob("*.webmanifest"):
         data=json.loads(p.read_text())
