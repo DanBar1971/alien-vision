@@ -7,8 +7,8 @@
     "today": "Hoje",
     "last7": "Últimos 7 dias",
     "last14": "Últimos 14 dias",
-    "thisWeek": "Esta Semana",
-    "lastWeek": "Semana Passada",
+    "thisWeek": "Esta semana",
+    "lastWeek": "Semana passada",
     "5minutes": "5 minutos",
     "10minutes": "10 minutos",
     "30minutes": "30 minutos",
@@ -24,8 +24,8 @@
     "day_one": "{{time}} dia",
     "day_many": "{{time}} dias",
     "day_other": "{{time}} dias",
-    "thisMonth": "Este Mês",
-    "lastMonth": "Mês Passado",
+    "thisMonth": "Este mês",
+    "lastMonth": "Mês passado",
     "1hour": "1 hora",
     "hour_one": "{{time}} hora",
     "hour_many": "{{time}} horas",
@@ -37,7 +37,7 @@
     "second_many": "{{time}} segundos",
     "second_other": "{{time}} segundos",
     "untilForTime": "Até {{time}}",
-    "untilForRestart": "Até que o Frigate reinicie.",
+    "untilForRestart": "Até reiniciar o ALIEN VISION.",
     "untilRestart": "Até reiniciar",
     "ago": "há {{timeAgo}}",
     "d": "{{time}}d",
@@ -88,9 +88,9 @@
       "12hour": "d MMM, yyyy",
       "24hour": "d MMM, yyyy"
     },
-    "inProgress": "Em andamento",
-    "invalidStartTime": "Horário de início inválido",
-    "invalidEndTime": "Horário de término inválido",
+    "inProgress": "Em curso",
+    "invalidStartTime": "Hora de início inválida",
+    "invalidEndTime": "Hora de fim inválida",
     "never": "Nunca"
   },
   "unit": {
@@ -114,22 +114,22 @@
   "button": {
     "enabled": "Ativado",
     "enable": "Ativar",
-    "done": "Feito",
-    "reset": "Reiniciar",
+    "done": "Concluído",
+    "reset": "Repor",
     "disabled": "Desativado",
     "saving": "A guardar…",
     "apply": "Aplicar",
     "disable": "Desativar",
-    "save": "Salvar",
+    "save": "Guardar",
     "copy": "Copiar",
     "cancel": "Cancelar",
     "close": "Fechar",
     "history": "Histórico",
     "back": "Voltar",
-    "fullscreen": "Ecrã Completo",
-    "exitFullscreen": "Sair do Ecrã Completo",
-    "twoWayTalk": "Conversa Bidirecional",
-    "cameraAudio": "Áudio da Câmera",
+    "fullscreen": "Ecrã inteiro",
+    "exitFullscreen": "Sair do ecrã inteiro",
+    "twoWayTalk": "Áudio bidirecional",
+    "cameraAudio": "Áudio da câmara",
     "edit": "Editar",
     "off": "DESLIGADO",
     "copyCoordinates": "Copiar coordenadas",
@@ -141,12 +141,12 @@
     "suspended": "Suspenso",
     "yes": "Sim",
     "unselect": "Desselecionar",
-    "unsuspended": "Dessuspender",
-    "deleteNow": "Eliminar Agora",
+    "unsuspended": "Retomar",
+    "deleteNow": "Eliminar agora",
     "export": "Exportar",
     "next": "Seguinte",
-    "play": "Tocar",
-    "pictureInPicture": "Imagem sobre Imagem",
+    "play": "Reproduzir",
+    "pictureInPicture": "Imagem flutuante",
     "continue": "Continuar",
     "add": "Adicionar",
     "applying": "A aplicar…",
@@ -154,17 +154,17 @@
     "copiedToClipboard": "Copiado para a área de transferência",
     "modified": "Modificado",
     "overridden": "Substituído",
-    "resetToGlobal": "Redefinir para o Global",
-    "resetToDefault": "Redefinir para o Padrão",
-    "saveAll": "Gravar Tudo",
-    "savingAll": "A gravar tudo…",
-    "undoAll": "Desfazer Tudo",
-    "retry": "Tente novamente"
+    "resetToGlobal": "Repor valor global",
+    "resetToDefault": "Repor predefinição",
+    "saveAll": "Guardar tudo",
+    "savingAll": "A guardar tudo…",
+    "undoAll": "Desfazer tudo",
+    "retry": "Tentar novamente"
   },
   "label": {
     "back": "Voltar",
     "hide": "Ocultar {{item}}",
-    "show": "Exibir {{item}}",
+    "show": "Mostrar {{item}}",
     "ID": "ID",
     "none": "Nenhum",
     "all": "Todos",
@@ -179,7 +179,7 @@
       "title": "Utilizador",
       "anonymous": "anónimo"
     },
-    "faceLibrary": "Biblioteca de Rostos",
+    "faceLibrary": "Biblioteca de rostos",
     "withSystem": "Sistema",
     "theme": {
       "label": "Tema",
@@ -192,17 +192,17 @@
       "nord": "Nord"
     },
     "system": "Sistema",
-    "systemMetrics": "Métricas do sistema",
+    "systemMetrics": "Desempenho",
     "configuration": "Configuração",
-    "systemLogs": "Registos do sistema",
+    "systemLogs": "Registos",
     "settings": "Definições",
-    "configurationEditor": "Editor de Configuração",
+    "configurationEditor": "Editor YAML",
     "languages": "Idiomas",
     "language": {
       "en": "Inglês (EUA)",
       "zhCN": "简体中文 (Chinês Simplificado)",
       "withSystem": {
-        "label": "Utilizar as definições do sistema para o idioma"
+        "label": "Idioma do sistema"
       },
       "fr": "Francês (França)",
       "es": "Espanhol (Espanha)",
@@ -233,7 +233,7 @@
       "sk": "Eslovaco",
       "th": "Tailandês",
       "ca": "Catalão",
-      "ptBR": "Português (Brazil)",
+      "ptBR": "Português (Brasil)",
       "sr": "Sérvio",
       "sl": "Esloveno",
       "lt": "Lituano",
@@ -249,7 +249,7 @@
     "darkMode": {
       "label": "Modo Escuro",
       "withSystem": {
-        "label": "Utilizar as definições do sistema para o modo claro ou escuro"
+        "label": "Tema do sistema"
       },
       "light": "Claro",
       "dark": "Escuro"
@@ -257,23 +257,23 @@
     "help": "Ajuda",
     "documentation": {
       "title": "Documentação",
-      "label": "Documentação do Frigate"
+      "label": "Documentação (Frigate)"
     },
-    "restart": "Reiniciar Frigate",
+    "restart": "Reiniciar ALIEN VISION",
     "live": {
-      "title": "Ao vivo",
-      "allCameras": "Todas as Câmaras",
+      "title": "Em direto",
+      "allCameras": "Todas as câmaras",
       "cameras": {
         "title": "Câmaras",
-        "count_one": "{{count}} Câmera",
-        "count_many": "{{count}} Câmeras",
-        "count_other": "{{count}} Câmeras"
+        "count_one": "{{count}} câmara",
+        "count_many": "{{count}} câmaras",
+        "count_other": "{{count}} câmaras"
       }
     },
     "export": "Exportar",
     "explore": "Explorar",
-    "review": "Rever",
-    "uiPlayground": "Área de Testes da IU",
+    "review": "Análise",
+    "uiPlayground": "Testes da interface",
     "classification": "Classificação",
     "profiles": "Perfis",
     "actions": "Ações",
@@ -296,7 +296,7 @@
     "admin": "Administrador",
     "viewer": "Visualizador",
     "title": "Função",
-    "desc": "Os administradores têm acesso completo a todas as funcionalidades da IU do Frigate. Os visualizadores estão limitados a visualizar as câmeras, rever itens, e o histórico de gravaçoes na IU."
+    "desc": "Os administradores têm acesso a todas as funcionalidades do ALIEN VISION. Os visualizadores podem consultar câmaras, eventos e o histórico de gravações."
   },
   "toast": {
     "copyUrlToClipboard": "URL copiado para a área de transferência.",
@@ -310,17 +310,17 @@
     }
   },
   "accessDenied": {
-    "documentTitle": "Frigate - Acesso Negado",
-    "title": "Acesso Negado",
+    "documentTitle": "ALIEN VISION — Acesso negado",
+    "title": "Acesso negado",
     "desc": "Não tem permissão para ver esta página."
   },
   "notFound": {
-    "documentTitle": "Frigate - Não Encontrado",
+    "documentTitle": "ALIEN VISION — Página não encontrada",
     "desc": "Página não encontrada",
     "title": "404"
   },
   "selectItem": "Selecionar {{item}}",
-  "readTheDocumentation": "Leia a documentação",
+  "readTheDocumentation": "Consultar documentação",
   "information": {
     "pixels": "{{area}}px"
   },
@@ -331,11 +331,11 @@
   },
   "field": {
     "optional": "Opcional",
-    "internalID": "o Frigate utiliza o ID na configuração e no banco de dados"
+    "internalID": "O ALIEN VISION utiliza o ID na configuração e na base de dados."
   },
   "no_items": "Sem elementos",
   "validation_errors": "Erros de validação",
   "credentialField": {
-    "savedPlaceholder": "Gravado - deixar em branco para manter a atual"
+    "savedPlaceholder": "Guardado — deixe em branco para manter o valor atual"
   }
 }
