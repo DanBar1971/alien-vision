@@ -1,1 +1,34 @@
-{}
+{
+  "face_recognition": {
+    "label": "Reconhecimento facial",
+    "description": "Definições de deteção e reconhecimento facial desta câmara.",
+    "enabled": {
+      "label": "Ativar reconhecimento facial",
+      "description": "Ativa ou desativa o reconhecimento facial nesta câmara."
+    },
+    "min_area": {
+      "label": "Área facial mínima",
+      "description": "Área mínima, em píxeis, do rosto detetado para tentar o reconhecimento."
+    }
+  },
+  "lpr": {
+    "label": "Leitura de matrículas",
+    "description": "Definições de reconhecimento de matrículas, limiares, formatos e matrículas conhecidas.",
+    "enabled": {
+      "label": "Ativar leitura de matrículas",
+      "description": "Ativa ou desativa a leitura de matrículas nesta câmara."
+    },
+    "min_area": {
+      "label": "Área mínima da matrícula",
+      "description": "Área mínima, em píxeis, para tentar reconhecer a matrícula."
+    },
+    "enhancement": {
+      "label": "Melhoria da imagem",
+      "description": "Nível de melhoria (0–10) antes da leitura. Valores superiores a 5 podem ser úteis apenas à noite e devem ser usados com cautela."
+    },
+    "expire_time": {
+      "label": "Tempo de expiração",
+      "description": "Segundos após os quais uma matrícula deixa de ser seguida quando já não é visível (apenas câmaras dedicadas à leitura de matrículas)."
+    }
+  }
+}
