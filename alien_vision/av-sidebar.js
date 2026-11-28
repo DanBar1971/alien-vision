@@ -1,11 +1,15 @@
 /* Keep the original NVR shell and sidebar alive while local NEXO modules are open. */
 (() => {
   "use strict";
-  const root = new URL(".", document.currentScript.src);
+  const root = new URL("../", document.currentScript.src);
   const logo = new URL("alien-vision.svg", root).href;
   const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html"};
   const NS = "http://www.w3.org/2000/svg";
   let active = null, panel = null, frame = null, pending = false;
+  function sidebar() {
+    const candidates = [...document.querySelectorAll("aside.scrollbar-container,[data-sidebar=sidebar]")];
+    return candidates.find(x => x.matches("aside.scrollbar-container") && x.getBoundingClientRect().width > 0) || candidates.find(x => x.getBoundingClientRect().width > 0) || null;
+  }
   const style = document.createElement("style");
   style.textContent = '[data-av-nexo-agent-menu]{font-size:0!important}[data-av-nexo-agent-menu]>*{display:none!important}[data-av-nexo-agent-menu]::after{content:"NEXO IA";font-size:14px;line-height:20px}';
   document.head.append(style);
@@ -19,7 +23,7 @@
     if (!targets[kind]) return;
     if (active === kind && panel?.isConnected) return;
     closePanel();
-    const aside = document.querySelector("aside.scrollbar-container");
+    const aside = sidebar();
     if (!aside) return;
     active = kind;
     panel = document.createElement("div");
@@ -30,13 +34,15 @@
     frame.src = new URL(targets[kind] + "?embedded=1", root).href;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
     panel.append(frame);
-    aside.parentElement.append(panel);
+    document.body.append(panel);
     layout();
   }
   function layout() {
-    const aside = document.querySelector("aside.scrollbar-container");
+    const aside = sidebar();
     if (!aside || !panel) return;
-    panel.style.left = Math.max(0, aside.getBoundingClientRect().right) + "px";
+    const bounds = aside.getBoundingClientRect();
+    panel.style.left = Math.max(0, bounds.right) + "px";
+    panel.style.top = Math.max(0, bounds.top) + "px";
   }
   function createEntry(kind, label, iconPath) {
     const a = document.createElement("button");
@@ -71,7 +77,8 @@
       layout();
       const entry=nav?.querySelector(active==="performance"?".av-performance-entry":".av-agent-entry");
       if(active && entry && !entry.hasAttribute("aria-current")) entry.setAttribute("aria-current","page");
-    } else if (active) closePanel();
+    } else if (active && !sidebar()) closePanel();
+    else if (active) layout();
     // Only the single native settings menu button is replaced, not any
     // external-service API or unrelated image submission buttons.
     for (const b of document.querySelectorAll('[data-sidebar="menu-button"]')) {
@@ -93,7 +100,7 @@
       e.preventDefault();e.stopImmediatePropagation();
       showPanel(a.classList.contains("av-performance-entry")?"performance":"agents");schedule();return;
     }
-    if (active && e.target.closest("aside.scrollbar-container")) closePanel();
+    if (active && e.target.closest("aside.scrollbar-container,[data-sidebar=sidebar]")) closePanel();
   },true);
   window.addEventListener("message",e=>{
     if(frame && e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==="av-close-panel") closePanel();
