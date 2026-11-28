@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.17
+ARG BUILD_VERSION=0.1.18
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
@@ -20,7 +20,9 @@ COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
 COPY av-entrypoint.sh /usr/local/bin/av-entrypoint.sh
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0117.js
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0118.js
+COPY av-theme.js /opt/frigate/web/assets/av-theme-0118.js
+COPY av-theme.css /opt/frigate/web/assets/av-theme-0118.css
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg
 COPY brand_frontend.py /tmp/brand_frontend.py
 COPY patch_pt_locale.py pt_pt_overrides.json /tmp/

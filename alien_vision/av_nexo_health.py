@@ -40,7 +40,7 @@ def envelope(health, interval):
         return v if isinstance(v, str) and v in STATES else None
     mounts = health.get("nas_mounts") or []
     mount = schedule.get("mount")
-    return {"schema": "nexo.alien_vision.health.v1", "version": "0.1.17",
+    return {"schema": "nexo.alien_vision.health.v1", "version": "0.1.18",
             "sample_timestamp": numeric(health.get("sample_timestamp")),
             "interval": numeric(interval), "uptime": numeric(health.get("uptime")),
             "cameras": named(health.get("cameras"), CAM),

@@ -1,0 +1,16 @@
+/* Shared, neutral native look. Applied after each module's original layout CSS. */
+:root{--bg:var(--av-bg,#000);--card:var(--av-card,#1f1f1f);--ink:var(--av-ink,#fff);--muted:var(--av-muted,#aaa);--line:var(--av-line,#525252);--cyan:var(--av-selected,#4c69f5)}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+main{max-width:none;padding:20px 24px}
+header img{width:32px}
+h1{color:var(--ink);font-size:24px;letter-spacing:normal}
+section,.metric{background:var(--card);border-color:var(--line);border-radius:8px}
+button,input,select,a.action{background:var(--av-secondary,#262626);color:var(--ink);border-color:var(--line);border-radius:6px}
+button:hover:not(:disabled),a.action:hover{filter:brightness(1.16)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button.active,button[type=submit],#dispatch-save,#save,#import:not(a){background:var(--cyan);color:#fff;border-color:var(--cyan)}
+input[type=checkbox]{accent-color:var(--cyan)}
+.muted,small,label{color:var(--muted)}
+a{color:var(--cyan)}
+#photo-canvas{background:var(--av-alt,#171717)}
+.plate{color:#111!important;background:#f4f4ef!important}

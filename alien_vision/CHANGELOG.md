@@ -1,3 +1,8 @@
+# 0.1.18 — Interface unificada
+- Paleta partilhada com o tema ativo do NVR (escuro/claro e cor selecionada). Painéis neutros e largura disponível, sem botões Voltar nos módulos principais.
+- Ícones de navegação com dimensões e seleção nativas; limpa destaque anterior, oculta e torna inerte a página anterior enquanto o módulo está aberto, preserva barra de estado.
+- Corrige sobreposição de elementos da biblioteca de rostos. Mantém navegação e motores existentes.
+
 # 0.1.17 — Biblioteca de Matrículas
 - Menu independente com histórico OCR candidato, filtros, registo/edição/remoção de veículos conhecidos e ligação à pesquisa do evento. Histórico existente de 24 h/200 eventos; biblioteca local separada, sem imagens.
 - Inclui PTZ e splash da 0.1.16 não publicada; corrige duplicação do menu Definições na navegação.
