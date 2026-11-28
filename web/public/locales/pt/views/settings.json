@@ -28,7 +28,7 @@
     "debug": "Depuração",
     "users": "Utilizadores",
     "notifications": "Notificações",
-    "frigateplus": "Frigate+",
+    "frigateplus": "NEXO IA",
     "enrichments": "IA avançada",
     "triggers": "Acionadores",
     "cameraManagement": "Gerir câmaras",
@@ -1105,6 +1105,11 @@
       "title": "Copiar definições da câmara",
       "source": {
         "label": "Câmara de origem"
+      },
+      "categories": {
+        "items": {
+          "face_recognition": "Reconhecimento facial"
+        }
       }
     }
   },
@@ -1212,6 +1217,10 @@
     },
     "timestamp_style": {
       "title": "Data e hora"
+    },
+    "advancedSettingsCount": "Definições avançadas ({{count}})",
+    "sections": {
+      "face_recognition": "Reconhecimento facial"
     }
   },
   "globalConfig": {
@@ -1229,6 +1238,17 @@
   "birdseye": {
     "cameraOrder": {
       "label": "Ordem das câmaras"
+    }
+  },
+  "modelSize": {
+    "small": "Pequeno",
+    "large": "Grande"
+  },
+  "configMessages": {
+    "faceRecognition": {
+      "globalDisabled": "Ative o reconhecimento facial global para utilizar esta função na câmara.",
+      "personNotTracked": "O reconhecimento facial requer a deteção do objeto person nesta câmara.",
+      "modelSizeLarge": "O modelo grande requer GPU ou NPU para um desempenho razoável. Utilize o pequeno em sistemas apenas com CPU."
     }
   }
 }
