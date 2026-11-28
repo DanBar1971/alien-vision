@@ -1,3 +1,10 @@
+# 0.1.12 — Correção Ingress e NEXO IA
+- Carrega o script versionado através de /assets/, caminho explicitamente reescrito pelo Nginx Frigate em Ingress. Restaura logótipo, Desempenho e NEXO IA.
+- Mantém a configuração de chave API, teste de ligação e OCR sintético da 0.1.11. Restringe também a rota de teste ao Ingress administrativo.
+- Corrige a abertura de NEXO IA nas definições quando a barra NVR está ausente; mantém os menus existentes.
+- Sem envio de imagens de câmaras para agentes; reconhecimento facial externo ainda não implementado.
+- Requer build ARM64 e teste da transformação de URLs do Ingress antes de publicação.
+
 # 0.1.11 — NEXO IA: ligação autenticada
 - Chave API por servidor, persistência privada, teste de saúde e teste OCR sintético. Sem transferência automática de imagens nem alteração ao reconhecimento local. HTTP exige rede isolada.
 
