@@ -15,7 +15,7 @@ location = """        location = /api/alien-vision/import {
         }
 
 """
-for endpoint, limit in (("health", "4k"), ("archive", "4k"), ("agents", "8k")):
+for endpoint, limit in (("health", "4k"), ("archive", "4k"), ("agents", "8k"), ("agents/test", "4k")):
     # Supervisor direct internal proxy may read health, never write archive.
     extra = "            allow 172.30.32.1;\n            limit_except GET { deny all; }\n" if endpoint == "health" else ""
     location += f"""        location = /api/alien-vision/{endpoint} {{
