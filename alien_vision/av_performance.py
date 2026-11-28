@@ -172,7 +172,7 @@ def health(stats):
                   for name, item in sorted(current_mounts().items())]
     except OSError:
         shares = []
-    return {"schema": "nexo.alien_vision.health.v1", "version": "0.1.8",
+    return {"schema": "nexo.alien_vision.health.v1", "version": "0.1.9",
             "sample_timestamp": service.get("last_updated"), "uptime": service.get("uptime"),
             "camera_count": len(cameras), "cameras": cameras, "detectors": detectors,
             "system": {"cpu_percent": system.get("cpu"), "memory_percent": system.get("mem")},
