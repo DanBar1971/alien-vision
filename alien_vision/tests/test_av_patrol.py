@@ -46,3 +46,29 @@ class PatrolTests(unittest.TestCase):
             p.move("Camera-Norte","2")
             ha.assert_called_once_with("POST","/services/frigate/ptz",{"entity_id":"camera.camera_norte","action":"preset","argument":"2"})
             with self.assertRaises(ValueError):p.move("Camera-Norte","10")
+
+    def test_toggle_persists_and_parks_when_clear(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.object(p.d,"ROOT",Path(tmp)),patch.object(p,"state",return_value="off"),patch.object(p,"move") as move:
+            camera="Camera-Norte"
+            profile={"enabled":True,"presets":["1","2"],"dwell":20,"active":1,"pause":10}
+            p.d.atomic(p.d.ROOT/"av_patrol.json",{camera:{"day":profile,"night":profile}})
+            r=p.toggle({"camera":camera,"enabled":False},[camera])
+            self.assertFalse(r["enabled"])
+            self.assertTrue(r["home_pending"])
+            p.tick()
+            move.assert_called_once_with(camera,"1")
+            self.assertFalse(p.control_public(camera,[camera])["home_pending"])
+            p.tick()
+            self.assertEqual(move.call_count,1)
+            r=p.toggle({"camera":camera,"enabled":True},[camera])
+            self.assertTrue(r["enabled"])
+            self.assertEqual(p.config()[camera]["night"],profile)
+    def test_pending_home_does_not_interrupt_person(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.object(p.d,"ROOT",Path(tmp)),patch.object(p,"state",side_effect=lambda e:"on" if "person" in e else "off"),patch.object(p,"move") as move:
+            camera="Camera-Norte"
+            p.HOME_QUIET.clear()
+            p.toggle({"camera":camera,"enabled":False},[camera])
+            p.tick()
+            move.assert_not_called()
+            self.assertTrue(p.control_public(camera,[camera])["home_pending"])
+            p.HOME_QUIET.clear()

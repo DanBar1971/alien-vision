@@ -120,10 +120,50 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     }
     paintLight();
   }
-  window.addEventListener("hashchange",()=>{lightChecked=0;schedule()});
+  let patrolCamera="",patrolButton=null,patrolState=null,patrolPending=false,patrolChecked=0;
+  async function patrolFetch(camera,body=null){
+    const path=new URL("api/alien-vision/patrol",root);
+    if(!body)path.searchParams.set("camera",camera);
+    const opts={method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(18000)};
+    if(body){opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
+    const res=await fetch(path,opts),d=await res.json();if(!res.ok)throw Error(d.message||"Ronda indisponível.");return d;
+  }
+  function paintPatrol(){
+    if(!patrolButton)return;
+    const s=patrolState;
+    patrolButton.disabled=patrolPending||!s?.configured;
+    patrolButton.setAttribute("aria-pressed",s?.enabled?"true":"false");
+    patrolButton.style.color=s?.home_pending||s?.paused_seconds?"#facc15":s?.enabled?"#4ade80":"hsl(var(--foreground,0 0% 100%))";
+    const title=!s?.configured?"Configura primeiro as rondas":s.enabled?"Desligar ronda":"Ligar ronda";
+    patrolButton.title=title+(s?.status?" · "+s.status:"");patrolButton.setAttribute("aria-label",title);
+  }
+  async function patrolRefresh(camera){
+    if(patrolPending)return;patrolPending=true;patrolChecked=Date.now();
+    try{const d=await patrolFetch(camera);if(patrolCamera===camera)patrolState=d;}
+    catch(e){if(patrolCamera===camera)patrolState=null;}
+    finally{patrolPending=false;schedule();}
+  }
+  function reconcilePatrol(){
+    let camera="";try{if(location.pathname===root.pathname||location.pathname===root.pathname.replace(/\/$/,""))camera=decodeURIComponent(location.hash.slice(1));}catch(e){}
+    const control=!active&&["Camera-Sul","Camera-Norte"].includes(camera)?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")&&el.querySelector("button")):null;
+    if(camera!==patrolCamera){patrolCamera=camera;patrolState=null;patrolChecked=0;patrolButton?.remove();patrolButton=null;}
+    if(!control){patrolButton?.remove();patrolButton=null;return;}
+    if(Date.now()-patrolChecked>5000&&!patrolPending)patrolRefresh(camera);
+    if(!patrolState?.available){patrolButton?.remove();patrolButton=null;return;}
+    if(!patrolButton||!patrolButton.isConnected||patrolButton.parentElement!==control){
+      patrolButton?.remove();
+      const b=document.createElement("button");b.type="button";b.className=control.querySelector("button").className+" av-ptz-patrol";b.style.cssText="min-width:36px;display:inline-flex;justify-content:center;align-items:center";
+      const svg=document.createElementNS(NS,"svg");for(const [k,v] of Object.entries({viewBox:"0 0 24 24",width:"18",height:"18",fill:"none",stroke:"currentColor","stroke-width":"2","stroke-linecap":"round","stroke-linejoin":"round"}))svg.setAttribute(k,v);
+      const path=document.createElementNS(NS,"path");path.setAttribute("d","M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-2l2 6M19 16a8 8 0 0 1-13 2l-2-6");svg.append(path);b.append(svg);
+      b.addEventListener("click",async e=>{e.preventDefault();e.stopPropagation();if(patrolPending||patrolCamera!==camera||!patrolState?.configured)return;const enabled=!patrolState.enabled;patrolPending=true;paintPatrol();try{const d=await patrolFetch(camera,{camera,enabled});if(patrolCamera===camera)patrolState=d;}catch(err){alert(err.message);if(patrolCamera===camera)patrolState=null;}finally{patrolPending=false;patrolChecked=Date.now();schedule();}});
+      patrolButton=b;control.append(b);
+    }
+    paintPatrol();
+  }
+  window.addEventListener("hashchange",()=>{lightChecked=0;patrolChecked=0;schedule()});
   setInterval(()=>{if(!document.hidden)schedule()},5000);
   function reconcile() {
-    reconcileLight();
+    reconcileLight();reconcilePatrol();
     const aside = document.querySelector("aside.scrollbar-container");
     if (aside) {
       const nav = Array.from(aside.children).find(x => x.tagName === "DIV");

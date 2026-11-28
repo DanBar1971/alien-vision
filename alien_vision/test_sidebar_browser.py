@@ -75,6 +75,25 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator("#native").click()
             page.locator("#av-nexo-panel").wait_for(state="detached")
             assert page.url == url
+            patrol_state={"available":True,"configured":True,"enabled":True,"status":"Ronda ativa","home_pending":False}
+            def patrol_route(route):
+                if route.request.method=="POST":
+                    body=route.request.post_data_json
+                    assert body["camera"]=="Camera-Sul"
+                    patrol_state.update(enabled=body["enabled"],home_pending=not body["enabled"])
+                route.fulfill(json=patrol_state)
+            page.route("**/api/alien-vision/patrol**",patrol_route)
+            page.route("**/api/alien-vision/lights**",lambda route:route.fulfill(json={"enabled":False}))
+            page.evaluate("""() => {location.hash='Camera-Sul'; const x=document.createElement('div');x.className='bottom-[10%] select-none';x.innerHTML='<button>PTZ</button>';document.getElementById('pageRoot').append(x);}""")
+            button=page.locator(".av-ptz-patrol")
+            button.wait_for()
+            assert button.get_attribute("aria-pressed")=="true"
+            button.click()
+            page.wait_for_function("document.querySelector('.av-ptz-patrol')?.getAttribute('aria-pressed')==='false'")
+            button.click()
+            page.wait_for_function("document.querySelector('.av-ptz-patrol')?.getAttribute('aria-pressed')==='true'")
+            page.evaluate("location.hash=''")
+            button.wait_for(state="detached")
             # Settings can be fullscreen, with its own sidebar and no NVR aside.
             page.evaluate("""() => { document.querySelector('aside').remove(); const s=document.createElement('div'); s.setAttribute('data-sidebar','sidebar'); s.style.cssText='position:absolute;top:50px;left:0;width:230px;height:700px'; s.append(document.querySelector('[data-sidebar=menu-button]')); document.body.append(s); }""")
             page.locator("[data-av-nexo-agent-menu]").click()

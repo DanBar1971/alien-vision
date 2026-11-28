@@ -173,11 +173,11 @@ def alien_vision_objects_post(body: dict = Body(...)):
     except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 # PTZ patrol, limited to verified exterior HA camera entities.
-from frigate.api.av_patrol import public as av_patrol_public, save as av_patrol_save, pause as av_patrol_pause, start as av_patrol_start
+from frigate.api.av_patrol import public as av_patrol_public, save as av_patrol_save, pause as av_patrol_pause, start as av_patrol_start, control_public as av_patrol_control, toggle as av_patrol_toggle
 
 @router.get("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_patrol_get(request: AVRequest):
-    try:return JSONResponse(content=av_patrol_public(request.app.frigate_config.cameras))
+def alien_vision_patrol_get(request: AVRequest, camera: str | None = None):
+    try:return JSONResponse(content=av_patrol_control(camera,request.app.frigate_config.cameras) if camera else av_patrol_public(request.app.frigate_config.cameras))
     except (ValueError,OSError):return JSONResponse(status_code=503,content={"message":"Rondas indisponíveis."})
 
 @router.put("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
@@ -187,5 +187,5 @@ def alien_vision_patrol_save(request: AVRequest, body: dict = Body(...)):
 
 @router.post("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_patrol_pause(request: AVRequest, body: dict = Body(...)):
-    try:return JSONResponse(content=av_patrol_pause(body,request.app.frigate_config.cameras))
+    try:return JSONResponse(content=(av_patrol_toggle if 'enabled' in body else av_patrol_pause)(body,request.app.frigate_config.cameras))
     except (ValueError,OSError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})

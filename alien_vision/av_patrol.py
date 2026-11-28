@@ -25,6 +25,8 @@ RUNTIME={}
 STATUS={}
 PAUSE={}
 STOP=threading.Event()
+HOME_RETRY={}
+HOME_QUIET={}
 
 def presets(camera):
     if camera not in CAMERAS:raise ValueError("Câmara não associada.")
@@ -41,6 +43,51 @@ def config():
     v=d.read_json(d.ROOT/"av_patrol.json",{})
     if not isinstance(v,dict):raise ValueError("Configuração de rondas inválida.")
     return v
+
+def controls():
+    v=d.read_json(d.ROOT/"av_patrol_control.json",{})
+    if not isinstance(v,dict):raise ValueError("Controlo de ronda inválido.")
+    return v
+
+def control_entry(camera,all_controls=None):
+    v=(controls() if all_controls is None else all_controls).get(camera,{})
+    return {"enabled":v.get("enabled",True) is True,"home_pending":v.get("home_pending",False) is True}
+
+def write_control(camera,**changes):
+    all_controls=controls()
+    entry=control_entry(camera,all_controls)
+    entry.update(changes)
+    all_controls[camera]=entry
+    d.atomic(d.ROOT/"av_patrol_control.json",all_controls)
+    return entry
+
+def control_public(camera,cameras):
+    if camera not in CAMERAS or camera not in cameras:return {"available":False}
+    with LOCK:
+        profiles=config().get(camera,{})
+        c=control_entry(camera)
+        configured=any(p.get("enabled") for p in profiles.values() if isinstance(p,dict))
+        return {"available":True,"configured":configured,"enabled":c["enabled"] and configured,
+                "master_enabled":c["enabled"],"home_pending":c["home_pending"],
+                "status":STATUS.get(camera,"Ronda configurada." if configured else "Configura primeiro os perfis."),
+                "paused_seconds":max(0,int(PAUSE.get(camera,0)-time.monotonic()))}
+
+def toggle(value,cameras):
+    if not isinstance(value,dict) or set(value)!={"camera","enabled"} or type(value["enabled"]) is not bool or not isinstance(value["camera"],str) or value["camera"] not in CAMERAS or value["camera"] not in cameras:raise ValueError("Comando de ronda inválido.")
+    camera=value["camera"]
+    with LOCK:
+        c=control_entry(camera)
+        if value["enabled"]:
+            profiles=config().get(camera,{})
+            if not any(p.get("enabled") for p in profiles.values() if isinstance(p,dict)):raise ValueError("Ativa primeiro um perfil de dia ou noite nas Definições.")
+            write_control(camera,enabled=True)
+            STATUS[camera]="Ronda autorizada; segue o perfil solar."
+        elif c["enabled"]:
+            write_control(camera,enabled=False,home_pending=True)
+            STATUS[camera]="Ronda desligada; regresso à posição 1 pendente."
+        PAUSE.pop(camera,None)
+        RUNTIME.pop(camera,None)
+        return control_public(camera,cameras)
 
 def validate_profile(p,options):
     if not isinstance(p,dict) or set(p)!={"enabled","presets","dwell","active","pause"} or type(p["enabled"]) is not bool:raise ValueError("Perfil inválido.")
@@ -59,7 +106,7 @@ def public(cameras):
         except (ValueError,OSError):opts[camera]=[]
     with LOCK:
         cfg=config()
-        return {"cameras":[{"name":camera,"presets":options,"profiles":cfg.get(camera,{"day":profile_default(options),"night":profile_default(options,True)}),"status":STATUS.get(camera,"Parada — configura os perfis."),"paused_seconds":max(0,int(PAUSE.get(camera,0)-time.monotonic()))} for camera,options in opts.items()]}
+        return {"cameras":[{"name":camera,"presets":options,"profiles":cfg.get(camera,{"day":profile_default(options),"night":profile_default(options,True)}),"control":control_public(camera,cameras),"status":STATUS.get(camera,"Parada — configura os perfis."),"paused_seconds":max(0,int(PAUSE.get(camera,0)-time.monotonic()))} for camera,options in opts.items()]}
 
 def save(value,cameras):
     if not isinstance(value,dict) or set(value)!={"cameras"} or not isinstance(value["cameras"],list) or len(value["cameras"])>len(CAMERAS):raise ValueError("Pedido inválido.")
@@ -74,6 +121,10 @@ def save(value,cameras):
         new[camera]={k:validate_profile(row[k],options) for k in ("day","night")}
     with LOCK:
         old=config()
+        for camera,profiles in new.items():
+            previous=old.get(camera,{})
+            if any(v.get("enabled") for v in previous.values()) and not any(v.get("enabled") for v in profiles.values()) and control_entry(camera)["enabled"]:
+                write_control(camera,home_pending=True)
         old.update(new)
         d.atomic(d.ROOT/"av_patrol.json",old)
         for camera in new:
@@ -86,8 +137,10 @@ def pause(value,cameras):
     with LOCK:
         camera=value["camera"]
         PAUSE[camera]=time.monotonic()+value["minutes"]*60
+        if value["minutes"] and control_entry(camera)["enabled"]:
+            write_control(camera,home_pending=True)
         RUNTIME.pop(camera,None)
-        STATUS[camera]="Pausa manual" if value["minutes"] else "Retoma autorizada"
+        STATUS[camera]="Pausa manual; regresso à posição 1 pendente." if value["minutes"] else "Retoma autorizada"
     return public(cameras)
 
 def state(entity):
@@ -141,10 +194,32 @@ def next_step(camera,profile,key,now):
             current["index"]=1
     else:current["index"]+=1
 
+def park(camera,now):
+    if now<HOME_RETRY.get(camera,0):return
+    mapping=CAMERAS[camera]
+    if (mapping["legacy"] and state(mapping["legacy"])!="off") or state(mapping["motion"])!="off" or state(mapping["person"])!="off":
+        HOME_QUIET[camera]=now+20
+        STATUS[camera]="Ronda parada; posição 1 aguarda fim do movimento."
+        return
+    if now<HOME_QUIET.get(camera,0):return
+    move(camera,"1")
+    write_control(camera,home_pending=False)
+    HOME_RETRY.pop(camera,None)
+    HOME_QUIET.pop(camera,None)
+    RUNTIME.pop(camera,None)
+    STATUS[camera]="Comando de regresso à posição 1 enviado."
+
 def tick():
     with LOCK:
         cfg=config()
-        if not any(p.get("enabled") for profiles in cfg.values() for p in profiles.values() if isinstance(p,dict)):
+        parked=set()
+        for camera in CAMERAS:
+            if control_entry(camera)["home_pending"]:
+                try:park(camera,time.monotonic());parked.add(camera)
+                except (ValueError,OSError,KeyError,IndexError,TypeError):
+                    HOME_RETRY[camera]=time.monotonic()+30
+                    STATUS[camera]="Regresso à posição 1 não confirmado; nova tentativa em 30 s."
+        if not any(control_entry(camera)["enabled"] and any(p.get("enabled") for p in profiles.values() if isinstance(p,dict)) for camera,profiles in cfg.items() if camera in CAMERAS):
             RUNTIME.clear()
             return
     sun=state("sun.sun")
@@ -152,11 +227,18 @@ def tick():
     key="day" if sun=="above_horizon" else "night"
     for camera in CAMERAS:
         with LOCK:
+            ctl=control_entry(camera)
+            if ctl["home_pending"] or camera in parked:continue
+            if not ctl["enabled"]:
+                RUNTIME.pop(camera,None)
+                continue
             profiles=config().get(camera,{})
             p=profiles.get(key)
             if not p or not p.get("enabled"):
-                RUNTIME.pop(camera,None)
-                STATUS[camera]="Perfil "+("dia" if key=="day" else "noite")+" desativado."
+                if RUNTIME.pop(camera,None):
+                    write_control(camera,home_pending=True)
+                    STATUS[camera]="Perfil desativado; regresso à posição 1 pendente."
+                elif camera not in STATUS:STATUS[camera]="Perfil "+("dia" if key=="day" else "noite")+" desativado."
                 continue
             try:next_step(camera,p,key,time.monotonic())
             except (ValueError,OSError,KeyError,IndexError,TypeError):
