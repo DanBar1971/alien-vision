@@ -83,6 +83,8 @@ def options():
         data = json.loads(OPTIONS_PATH.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         data = {}
+    if not isinstance(data, dict):
+        data = {}
     hour = data.get("nas_schedule_time", "03:00")
     if not isinstance(hour, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", hour):
         hour = "03:00"
@@ -134,9 +136,9 @@ def schedule_status():
 
 
 def record_result(name, item, dry_run, scheduled, result):
-    if dry_run:
-        return
     settings = options()
+    if dry_run or name != settings["mount"]:
+        return
     with SCHEDULER_LOCK:
         state = load_state()
         state["last_result"] = {k: result.get(k) for k in ("state", "copied", "bytes", "conflicts", "skipped", "finished")}
@@ -298,6 +300,8 @@ def archive_worker(name, dry_run, scheduled=False):
     max_bytes = DAILY_BYTES if scheduled else MAX_BYTES
     try:
         item = validate_mount(name)
+        if scheduled and load_state().get("armed_signature") != mount_signature(item):
+            raise RuntimeError("NAS identity changed before archive")
         root = item[0]
         root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         def check():
@@ -330,7 +334,7 @@ def archive_worker(name, dry_run, scheduled=False):
                     skipped += 1
                 continue
             free = os.fstatvfs(root_fd)
-            if free.f_bavail * free.f_frsize < max(RESERVE, 5 * 1024**3 if scheduled else RESERVE) + info.st_size:
+            if free.f_bavail * free.f_frsize < max(RESERVE, 5 * 1024**3 if name == options()["mount"] else RESERVE) + info.st_size:
                 raise RuntimeError("Insufficient NAS free space")
             planned += 1
             total += info.st_size
@@ -344,19 +348,20 @@ def archive_worker(name, dry_run, scheduled=False):
                 finally:
                     os.close(directory)
             update_job(copied=copied, bytes=total, conflicts=conflicts, skipped=skipped, planned=planned)
-        update_job(state="partial" if partial else "complete", copied=copied, bytes=total, conflicts=conflicts,
-                   skipped=skipped, planned=planned, finished=int(time.time()))
+        result = dict(state="partial" if partial else "complete", copied=copied, bytes=total, conflicts=conflicts,
+                      skipped=skipped, planned=planned, finished=int(time.time()))
     except Exception:
         # Never return paths, credentials or arbitrary exception text.
-        update_job(state="error", error="Archive interrupted; check NAS mount, permissions, hard-link support and available space.",
-                   finished=int(time.time()))
+        result = dict(state="error", error="Archive interrupted; check NAS mount, permissions, hard-link support and available space.",
+                      copied=copied, bytes=total, conflicts=conflicts, skipped=skipped, planned=planned, finished=int(time.time()))
     finally:
         if root_fd is not None:
             os.close(root_fd)
         try:
-            record_result(name, item, dry_run, scheduled, job_status())
+            record_result(name, item, dry_run, scheduled, result)
         except OSError:
-            pass
+            result.update(state="error", error="Unable to persist archive status")
+        update_job(**result)
 
 
 def start_archive(name, dry_run=True, scheduled=False):
