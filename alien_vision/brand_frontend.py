@@ -48,7 +48,7 @@ def brand(root):
         im.resize((size,size),Image.Resampling.LANCZOS).save(root/f"alien-vision-{size}.png")
     im.save(root/"alien-vision.ico",sizes=[(16,16),(32,32),(48,48)])
     for p in root.glob("*.html"):
-        if p.name in ("alien-vision-import.html", "alien-vision-performance.html"):
+        if p.name in ("alien-vision-import.html", "alien-vision-performance.html", "alien-vision-agents.html"):
             continue
         s = p.read_text()
         s = re.sub(r"<title>[^<]*</title>","<title>ALIEN VISION</title>",s,flags=re.I)
