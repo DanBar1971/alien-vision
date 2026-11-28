@@ -1,0 +1,2424 @@
+{
+  "common.json": [
+    {
+      "keys": [
+        "time",
+        "thisWeek"
+      ],
+      "value": "Esta semana"
+    },
+    {
+      "keys": [
+        "time",
+        "lastWeek"
+      ],
+      "value": "Semana passada"
+    },
+    {
+      "keys": [
+        "time",
+        "thisMonth"
+      ],
+      "value": "Este mês"
+    },
+    {
+      "keys": [
+        "time",
+        "lastMonth"
+      ],
+      "value": "Mês passado"
+    },
+    {
+      "keys": [
+        "time",
+        "untilForRestart"
+      ],
+      "value": "Até reiniciar o ALIEN VISION."
+    },
+    {
+      "keys": [
+        "time",
+        "inProgress"
+      ],
+      "value": "Em curso"
+    },
+    {
+      "keys": [
+        "time",
+        "invalidStartTime"
+      ],
+      "value": "Hora de início inválida"
+    },
+    {
+      "keys": [
+        "time",
+        "invalidEndTime"
+      ],
+      "value": "Hora de fim inválida"
+    },
+    {
+      "keys": [
+        "button",
+        "done"
+      ],
+      "value": "Concluído"
+    },
+    {
+      "keys": [
+        "button",
+        "reset"
+      ],
+      "value": "Repor"
+    },
+    {
+      "keys": [
+        "button",
+        "save"
+      ],
+      "value": "Guardar"
+    },
+    {
+      "keys": [
+        "button",
+        "fullscreen"
+      ],
+      "value": "Ecrã inteiro"
+    },
+    {
+      "keys": [
+        "button",
+        "exitFullscreen"
+      ],
+      "value": "Sair do ecrã inteiro"
+    },
+    {
+      "keys": [
+        "button",
+        "twoWayTalk"
+      ],
+      "value": "Áudio bidirecional"
+    },
+    {
+      "keys": [
+        "button",
+        "cameraAudio"
+      ],
+      "value": "Áudio da câmara"
+    },
+    {
+      "keys": [
+        "button",
+        "unsuspended"
+      ],
+      "value": "Retomar"
+    },
+    {
+      "keys": [
+        "button",
+        "deleteNow"
+      ],
+      "value": "Eliminar agora"
+    },
+    {
+      "keys": [
+        "button",
+        "play"
+      ],
+      "value": "Reproduzir"
+    },
+    {
+      "keys": [
+        "button",
+        "pictureInPicture"
+      ],
+      "value": "Imagem flutuante"
+    },
+    {
+      "keys": [
+        "button",
+        "resetToGlobal"
+      ],
+      "value": "Repor valor global"
+    },
+    {
+      "keys": [
+        "button",
+        "resetToDefault"
+      ],
+      "value": "Repor predefinição"
+    },
+    {
+      "keys": [
+        "button",
+        "saveAll"
+      ],
+      "value": "Guardar tudo"
+    },
+    {
+      "keys": [
+        "button",
+        "savingAll"
+      ],
+      "value": "A guardar tudo…"
+    },
+    {
+      "keys": [
+        "button",
+        "undoAll"
+      ],
+      "value": "Desfazer tudo"
+    },
+    {
+      "keys": [
+        "button",
+        "retry"
+      ],
+      "value": "Tentar novamente"
+    },
+    {
+      "keys": [
+        "label",
+        "show"
+      ],
+      "value": "Mostrar {{item}}"
+    },
+    {
+      "keys": [
+        "menu",
+        "faceLibrary"
+      ],
+      "value": "Biblioteca de rostos"
+    },
+    {
+      "keys": [
+        "menu",
+        "systemMetrics"
+      ],
+      "value": "Desempenho"
+    },
+    {
+      "keys": [
+        "menu",
+        "systemLogs"
+      ],
+      "value": "Registos"
+    },
+    {
+      "keys": [
+        "menu",
+        "configurationEditor"
+      ],
+      "value": "Editor YAML"
+    },
+    {
+      "keys": [
+        "menu",
+        "language",
+        "withSystem",
+        "label"
+      ],
+      "value": "Idioma do sistema"
+    },
+    {
+      "keys": [
+        "menu",
+        "language",
+        "ptBR"
+      ],
+      "value": "Português (Brasil)"
+    },
+    {
+      "keys": [
+        "menu",
+        "darkMode",
+        "withSystem",
+        "label"
+      ],
+      "value": "Tema do sistema"
+    },
+    {
+      "keys": [
+        "menu",
+        "documentation",
+        "label"
+      ],
+      "value": "Documentação (Frigate)"
+    },
+    {
+      "keys": [
+        "menu",
+        "restart"
+      ],
+      "value": "Reiniciar ALIEN VISION"
+    },
+    {
+      "keys": [
+        "menu",
+        "live",
+        "title"
+      ],
+      "value": "Em direto"
+    },
+    {
+      "keys": [
+        "menu",
+        "live",
+        "allCameras"
+      ],
+      "value": "Todas as câmaras"
+    },
+    {
+      "keys": [
+        "menu",
+        "live",
+        "cameras",
+        "count_one"
+      ],
+      "value": "{{count}} câmara"
+    },
+    {
+      "keys": [
+        "menu",
+        "live",
+        "cameras",
+        "count_many"
+      ],
+      "value": "{{count}} câmaras"
+    },
+    {
+      "keys": [
+        "menu",
+        "live",
+        "cameras",
+        "count_other"
+      ],
+      "value": "{{count}} câmaras"
+    },
+    {
+      "keys": [
+        "menu",
+        "review"
+      ],
+      "value": "Análise"
+    },
+    {
+      "keys": [
+        "menu",
+        "uiPlayground"
+      ],
+      "value": "Testes da interface"
+    },
+    {
+      "keys": [
+        "role",
+        "desc"
+      ],
+      "value": "Os administradores têm acesso a todas as funcionalidades do ALIEN VISION. Os visualizadores podem consultar câmaras, eventos e o histórico de gravações."
+    },
+    {
+      "keys": [
+        "accessDenied",
+        "documentTitle"
+      ],
+      "value": "ALIEN VISION — Acesso negado"
+    },
+    {
+      "keys": [
+        "accessDenied",
+        "title"
+      ],
+      "value": "Acesso negado"
+    },
+    {
+      "keys": [
+        "notFound",
+        "documentTitle"
+      ],
+      "value": "ALIEN VISION — Página não encontrada"
+    },
+    {
+      "keys": [
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "field",
+        "internalID"
+      ],
+      "value": "O ALIEN VISION utiliza o ID na configuração e na base de dados."
+    },
+    {
+      "keys": [
+        "credentialField",
+        "savedPlaceholder"
+      ],
+      "value": "Guardado — deixe em branco para manter o valor atual"
+    }
+  ],
+  "components/dialog.json": [
+    {
+      "keys": [
+        "restart",
+        "restarting",
+        "title"
+      ],
+      "value": "ALIEN VISION a reiniciar"
+    },
+    {
+      "keys": [
+        "restart",
+        "restarting",
+        "content"
+      ],
+      "value": "A página será atualizada dentro de {{countdown}} segundos."
+    },
+    {
+      "keys": [
+        "restart",
+        "restarting",
+        "button"
+      ],
+      "value": "Atualizar agora"
+    },
+    {
+      "keys": [
+        "restart",
+        "title"
+      ],
+      "value": "Reiniciar o ALIEN VISION?"
+    },
+    {
+      "keys": [
+        "restart",
+        "description"
+      ],
+      "value": "A gravação e a deteção serão interrompidas brevemente durante o reinício."
+    },
+    {
+      "keys": [
+        "explore",
+        "plus",
+        "submitToPlus",
+        "label"
+      ],
+      "value": "Enviar para Frigate+"
+    },
+    {
+      "keys": [
+        "explore",
+        "plus",
+        "review",
+        "true",
+        "label"
+      ],
+      "value": "Confirmar etiqueta no Frigate+"
+    },
+    {
+      "keys": [
+        "explore",
+        "plus",
+        "review",
+        "false",
+        "label"
+      ],
+      "value": "Rejeitar etiqueta no Frigate+"
+    },
+    {
+      "keys": [
+        "explore",
+        "plus",
+        "review",
+        "question",
+        "label"
+      ],
+      "value": "Confirmar esta etiqueta no Frigate+?"
+    },
+    {
+      "keys": [
+        "explore",
+        "plus",
+        "review",
+        "toast",
+        "error"
+      ],
+      "value": "Não foi possível enviar para Frigate+. Verifique a ligação e tente novamente."
+    },
+    {
+      "keys": [
+        "streaming",
+        "restreaming",
+        "desc",
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "imagePicker",
+        "noImages"
+      ],
+      "value": "Nenhuma miniatura encontrada para esta câmara"
+    }
+  ],
+  "views/settings.json": [
+    {
+      "keys": [
+        "documentTitle",
+        "camera"
+      ],
+      "value": "Definições da câmara - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "classification"
+      ],
+      "value": "Definições de classificação - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "masksAndZones"
+      ],
+      "value": "Editor de máscara e zona - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "motionTuner"
+      ],
+      "value": "Ajuste de movimento - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "object"
+      ],
+      "value": "Depuração - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "authentication"
+      ],
+      "value": "Definições de autenticação - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "general"
+      ],
+      "value": "Definições gerais - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "default"
+      ],
+      "value": "Definições - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "notifications"
+      ],
+      "value": "Configuração de Notificações - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "enrichments"
+      ],
+      "value": "Definições Avançadas - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "cameraManagement"
+      ],
+      "value": "Gerir Câmaras - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "cameraReview"
+      ],
+      "value": "Definições de Revisão de Câmara - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "menu",
+        "ui"
+      ],
+      "value": "Interface"
+    },
+    {
+      "keys": [
+        "menu",
+        "masksAndZones"
+      ],
+      "value": "Máscaras e zonas"
+    },
+    {
+      "keys": [
+        "menu",
+        "cameras"
+      ],
+      "value": "Câmaras"
+    },
+    {
+      "keys": [
+        "menu",
+        "motionTuner"
+      ],
+      "value": "Movimento"
+    },
+    {
+      "keys": [
+        "menu",
+        "enrichments"
+      ],
+      "value": "IA avançada"
+    },
+    {
+      "keys": [
+        "menu",
+        "triggers"
+      ],
+      "value": "Acionadores"
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraManagement"
+      ],
+      "value": "Gerir câmaras"
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraReview"
+      ],
+      "value": "Análise"
+    },
+    {
+      "keys": [
+        "menu",
+        "roles"
+      ],
+      "value": "Permissões"
+    },
+    {
+      "keys": [
+        "dialog",
+        "unsavedChanges",
+        "title"
+      ],
+      "value": "Alterações por guardar"
+    },
+    {
+      "keys": [
+        "dialog",
+        "unsavedChanges",
+        "desc"
+      ],
+      "value": "Guardar as alterações antes de continuar?"
+    },
+    {
+      "keys": [
+        "general",
+        "title"
+      ],
+      "value": "Definições gerais"
+    },
+    {
+      "keys": [
+        "general",
+        "liveDashboard",
+        "title"
+      ],
+      "value": "Painel em direto"
+    },
+    {
+      "keys": [
+        "general",
+        "liveDashboard",
+        "automaticLiveView",
+        "label"
+      ],
+      "value": "Vídeo automático"
+    },
+    {
+      "keys": [
+        "general",
+        "liveDashboard",
+        "automaticLiveView",
+        "desc"
+      ],
+      "value": "Muda automaticamente para vídeo em direto quando é detetada atividade. Se desativar esta opção, as imagens estáticas do painel em direto serão atualizadas apenas uma vez por minuto."
+    },
+    {
+      "keys": [
+        "general",
+        "liveDashboard",
+        "playAlertVideos",
+        "label"
+      ],
+      "value": "Reproduzir alertas"
+    },
+    {
+      "keys": [
+        "general",
+        "liveDashboard",
+        "playAlertVideos",
+        "desc"
+      ],
+      "value": "Por predefinição, os alertas recentes são reproduzidos em ciclo no painel em direto. Desative para mostrar apenas uma imagem estática neste navegador ou dispositivo."
+    },
+    {
+      "keys": [
+        "general",
+        "storedLayouts",
+        "title"
+      ],
+      "value": "Disposições guardadas"
+    },
+    {
+      "keys": [
+        "general",
+        "storedLayouts",
+        "desc"
+      ],
+      "value": "Pode arrastar e redimensionar as câmaras de um grupo. As posições são guardadas localmente no navegador."
+    },
+    {
+      "keys": [
+        "general",
+        "storedLayouts",
+        "clearAll"
+      ],
+      "value": "Limpar disposições"
+    },
+    {
+      "keys": [
+        "general",
+        "recordingsViewer",
+        "defaultPlaybackRate",
+        "label"
+      ],
+      "value": "Velocidade predefinida"
+    },
+    {
+      "keys": [
+        "general",
+        "recordingsViewer",
+        "defaultPlaybackRate",
+        "desc"
+      ],
+      "value": "Velocidade de reprodução predefinida das gravações."
+    },
+    {
+      "keys": [
+        "general",
+        "recordingsViewer",
+        "title"
+      ],
+      "value": "Reprodução de gravações"
+    },
+    {
+      "keys": [
+        "general",
+        "cameraGroupStreaming",
+        "desc"
+      ],
+      "value": "As definições de transmissão dos grupos de câmaras são guardadas localmente no navegador."
+    },
+    {
+      "keys": [
+        "general",
+        "cameraGroupStreaming",
+        "title"
+      ],
+      "value": "Streams dos grupos"
+    },
+    {
+      "keys": [
+        "general",
+        "cameraGroupStreaming",
+        "clearAll"
+      ],
+      "value": "Limpar definições de transmissão"
+    },
+    {
+      "keys": [
+        "general",
+        "toast",
+        "success",
+        "clearStreamingSettings"
+      ],
+      "value": "Definições de transmissão para todos os grupos de câmaras limpas."
+    },
+    {
+      "keys": [
+        "general",
+        "toast",
+        "error",
+        "clearStreamingSettingsFailed"
+      ],
+      "value": "Falha ao limpar as definições de transmissão: {{errorMessage}}"
+    },
+    {
+      "keys": [
+        "classification",
+        "faceRecognition",
+        "modelSize",
+        "small",
+        "title"
+      ],
+      "value": "Pequeno"
+    },
+    {
+      "keys": [
+        "classification",
+        "faceRecognition",
+        "modelSize",
+        "small",
+        "desc"
+      ],
+      "value": "O modelo FaceNet <em>pequeno</em> calcula características faciais e é otimizado para execução no CPU."
+    },
+    {
+      "keys": [
+        "classification",
+        "faceRecognition",
+        "modelSize",
+        "large",
+        "title"
+      ],
+      "value": "Grande"
+    },
+    {
+      "keys": [
+        "classification",
+        "faceRecognition",
+        "modelSize",
+        "large",
+        "desc"
+      ],
+      "value": "O modelo ArcFace <em>grande</em> privilegia a precisão e utiliza aceleração GPU quando disponível."
+    },
+    {
+      "keys": [
+        "classification",
+        "faceRecognition",
+        "modelSize",
+        "desc"
+      ],
+      "value": "Modelo utilizado para reconhecer rostos."
+    },
+    {
+      "keys": [
+        "classification",
+        "faceRecognition",
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "classification",
+        "faceRecognition",
+        "desc"
+      ],
+      "value": "O reconhecimento facial associa rostos conhecidos a nomes. Quando reconhece uma pessoa, o ALIEN VISION acrescenta o nome como subetiqueta, disponível na interface, nos filtros e nas notificações."
+    },
+    {
+      "keys": [
+        "classification",
+        "licensePlateRecognition",
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "classification",
+        "licensePlateRecognition",
+        "title"
+      ],
+      "value": "Leitura de matrículas"
+    },
+    {
+      "keys": [
+        "classification",
+        "licensePlateRecognition",
+        "desc"
+      ],
+      "value": "O ALIEN VISION pode ler matrículas de veículos e registar os caracteres no campo recognized_license_plate ou associar um nome conhecido como subetiqueta. É útil para identificar veículos que entram numa garagem ou passam numa rua."
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "reindexNow",
+        "desc"
+      ],
+      "value": "A reindexação volta a gerar representações de todos os objetos seguidos. Decorre em segundo plano, mas pode aumentar a carga do CPU e demorar consoante o número de objetos."
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "reindexNow",
+        "confirmDesc"
+      ],
+      "value": "Reindexar todos os objetos seguidos? Esta operação pode aumentar a carga do CPU e demorar. Acompanhe o progresso em Explorar."
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "reindexNow",
+        "alreadyInProgress"
+      ],
+      "value": "A reindexação já está em curso."
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "modelSize",
+        "desc"
+      ],
+      "value": "Modelo utilizado para gerar representações da pesquisa semântica."
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "modelSize",
+        "small",
+        "title"
+      ],
+      "value": "Pequeno"
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "modelSize",
+        "small",
+        "desc"
+      ],
+      "value": "O modelo <em>pequeno</em> utiliza quantização para reduzir o consumo de RAM e acelerar o CPU, com pequena perda de qualidade."
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "modelSize",
+        "large",
+        "title"
+      ],
+      "value": "Grande"
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "modelSize",
+        "large",
+        "desc"
+      ],
+      "value": "O modelo Jina <em>grande</em> utiliza a GPU quando disponível."
+    },
+    {
+      "keys": [
+        "classification",
+        "semanticSearch",
+        "desc"
+      ],
+      "value": "Permite procurar objetos seguidos nos eventos de análise por imagem, descrição introduzida pelo utilizador ou descrição gerada automaticamente."
+    },
+    {
+      "keys": [
+        "classification",
+        "title"
+      ],
+      "value": "Classificação"
+    },
+    {
+      "keys": [
+        "classification",
+        "toast",
+        "success"
+      ],
+      "value": "Definições de classificação guardadas. Reinicie o ALIEN VISION para aplicar as alterações."
+    },
+    {
+      "keys": [
+        "classification",
+        "toast",
+        "error"
+      ],
+      "value": "Não foi possível guardar as definições: {{errorMessage}}"
+    },
+    {
+      "keys": [
+        "classification",
+        "birdClassification",
+        "title"
+      ],
+      "value": "Classificação de aves"
+    },
+    {
+      "keys": [
+        "classification",
+        "birdClassification",
+        "desc"
+      ],
+      "value": "Identifica espécies conhecidas através de um modelo TensorFlow quantizado. Quando uma ave é reconhecida, o nome comum é acrescentado como subetiqueta na interface, nos filtros e nas notificações."
+    },
+    {
+      "keys": [
+        "classification",
+        "restart_required"
+      ],
+      "value": "Reinício necessário (classificação alterada)"
+    },
+    {
+      "keys": [
+        "classification",
+        "unsavedChanges"
+      ],
+      "value": "Alterações de classificação por guardar"
+    },
+    {
+      "keys": [
+        "notification",
+        "globalSettings",
+        "title"
+      ],
+      "value": "Definições globais"
+    },
+    {
+      "keys": [
+        "notification",
+        "notificationSettings",
+        "documentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "notification",
+        "notificationSettings",
+        "title"
+      ],
+      "value": "Definições de notificação"
+    },
+    {
+      "keys": [
+        "notification",
+        "notificationSettings",
+        "desc"
+      ],
+      "value": "O ALIEN VISION pode enviar notificações push para o seu dispositivo quando está a ser executado no browser ou instalado como um PWA."
+    },
+    {
+      "keys": [
+        "notification",
+        "notificationUnavailable",
+        "documentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "notification",
+        "deviceSpecific"
+      ],
+      "value": "Definições específicas do dispositivo"
+    },
+    {
+      "keys": [
+        "notification",
+        "toast",
+        "success",
+        "registered"
+      ],
+      "value": "Registo para notificações concluído com sucesso. É necessário reiniciar o ALIEN VISION antes que qualquer notificação (incluindo uma notificação de teste) possa ser enviada."
+    },
+    {
+      "keys": [
+        "notification",
+        "toast",
+        "success",
+        "settingSaved"
+      ],
+      "value": "As definições de notificação foram guardadas."
+    },
+    {
+      "keys": [
+        "notification",
+        "unsavedRegistrations"
+      ],
+      "value": "Registros de notificação não guardados"
+    },
+    {
+      "keys": [
+        "notification",
+        "unsavedChanges"
+      ],
+      "value": "Registros de notificação não guardados"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "snapshotConfig",
+        "documentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "snapshotConfig",
+        "table",
+        "snapshots"
+      ],
+      "value": "Capturas"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "snapshotConfig",
+        "table",
+        "cleanCopySnapshots"
+      ],
+      "value": "Capturas limpas (<code>clean_copy</code>)"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "snapshotConfig",
+        "title"
+      ],
+      "value": "Capturas de imagem"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "snapshotConfig",
+        "desc"
+      ],
+      "value": "Para enviar imagens para o Frigate+, é necessário ativar as capturas e as cópias limpas (<code>clean_copy</code>) na configuração."
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "snapshotConfig",
+        "cleanCopyWarning"
+      ],
+      "value": "Algumas câmaras têm capturas ativas, mas sem cópia limpa. Ative <code>clean_copy</code> para enviar imagens dessas câmaras para o Frigate+."
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "title"
+      ],
+      "value": "Informação do modelo"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "error"
+      ],
+      "value": "Não foi possível carregar a informação do modelo"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "availableModels"
+      ],
+      "value": "Modelos disponíveis"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "baseModel"
+      ],
+      "value": "Modelo base"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "plusModelType",
+        "userModel"
+      ],
+      "value": "Modelo ajustado"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "plusModelType",
+        "baseModel"
+      ],
+      "value": "Modelo base"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "supportedDetectors"
+      ],
+      "value": "Detetores compatíveis"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "loading"
+      ],
+      "value": "A carregar informação do modelo…"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "loadingAvailableModels"
+      ],
+      "value": "A carregar modelos disponíveis…"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "modelInfo",
+        "modelSelect"
+      ],
+      "value": "Selecione um modelo Frigate+ compatível com o detetor configurado."
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "title"
+      ],
+      "value": "Frigate+ — Serviço externo"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "apiKey",
+        "validated"
+      ],
+      "value": "Chave API Frigate+ validada"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "apiKey",
+        "notValidated"
+      ],
+      "value": "Chave API Frigate+ em falta ou inválida"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "apiKey",
+        "desc"
+      ],
+      "value": "A chave API permite comunicar com o serviço externo Frigate+ para obter modelos e enviar imagens selecionadas para treino."
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "apiKey",
+        "plusLink"
+      ],
+      "value": "Saber mais sobre Frigate+"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "apiKey",
+        "title"
+      ],
+      "value": "Chave API Frigate+"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "restart_required"
+      ],
+      "value": "Reinício necessário (modelo Frigate+ alterado)"
+    },
+    {
+      "keys": [
+        "frigatePlus",
+        "unsavedChanges"
+      ],
+      "value": "Alterações do Frigate+ por guardar"
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "context",
+        "documentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "context",
+        "title"
+      ],
+      "value": "As máscaras de movimento são usadas para impedir que tipos indesejados de movimento acionem a deteção (exemplo: galhos de árvores, carimbos de data/hora da câmara). As máscaras de movimento devem ser usadas <em>com moderação</em>, o uso excessivo de máscaras dificultará o rastreamento de objetos."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "polygonAreaTooLarge",
+        "documentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "polygonAreaTooLarge",
+        "tips"
+      ],
+      "value": "As máscaras de movimento não impedem que objetos sejam detetados. Você deve usar uma zona obrigatória em vez disso."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "desc",
+        "title"
+      ],
+      "value": "As máscaras de movimento são usadas para impedir que tipos indesejados de movimento acionem a deteção. O uso excessivo de máscaras dificultará o rastreamento de objetos."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "toast",
+        "success",
+        "noName"
+      ],
+      "value": "O filtro de movimento foi guardado. Reinicie o ALIEN VISION para aplicar as alterações."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "toast",
+        "success",
+        "title"
+      ],
+      "value": "{{polygonName}} foi guardado. Reinicie o ALIEN VISION para aplicar as alterações."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "documentTitle"
+      ],
+      "value": "Editar Máscara de Movimento - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "zones",
+        "documentTitle"
+      ],
+      "value": "Editar Zona - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "zones",
+        "toast",
+        "success"
+      ],
+      "value": "A zona ({{zoneName}}) foi guardada. Reinicie o ALIEN VISION para aplicar as alterações."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "form",
+        "polygonDrawing",
+        "delete",
+        "success"
+      ],
+      "value": "{{name}} foi eliminado."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "form",
+        "polygonDrawing",
+        "delete",
+        "desc"
+      ],
+      "value": "Você tem certeza de que deseja eliminar o {{type}} <em>{{name}}</em>?"
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "form",
+        "polygonDrawing",
+        "error",
+        "mustBeFinished"
+      ],
+      "value": "A criação do polígono deve ser concluída antes de guardar."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "objectMasks",
+        "documentTitle"
+      ],
+      "value": "Editar filtro de movimento - ALIEN VISION"
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "objectMasks",
+        "toast",
+        "success",
+        "noName"
+      ],
+      "value": "A máscara de objeto foi guardada. Reinicie o ALIEN VISION para aplicar as alterações."
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "objectMasks",
+        "toast",
+        "success",
+        "title"
+      ],
+      "value": "{{polygonName}} foi guardado. Reinicie o ALIEN VISION para aplicar as alterações."
+    },
+    {
+      "keys": [
+        "debug",
+        "detectorDesc"
+      ],
+      "value": "O ALIEN VISION utiliza os seus detetores ({{detectors}}) para detetar objetos no fluxo de vídeo da sua câmara."
+    },
+    {
+      "keys": [
+        "debug",
+        "desc"
+      ],
+      "value": "A vista de depuração apresenta uma vista em tempo real dos objetos localizados e das respectivas estatísticas. A lista de objetos apresenta um resumo dos objetos detetados em tempo real."
+    },
+    {
+      "keys": [
+        "debug",
+        "boundingBoxes",
+        "colors",
+        "info"
+      ],
+      "value": "<li>Na inicialização, cores diferentes serão atribuídas a cada rótulo de objeto</li><li>Uma linha fina azul escura indica que o objeto não foi detetado neste momento</li><li>Uma linha fina cinza indica que o objeto foi detetado como estacionário</li><li>Uma linha grossa indica que o objeto está sujeito ao rastreamento automático (quando ativado)</li>"
+    },
+    {
+      "keys": [
+        "debug",
+        "objectShapeFilterDrawing",
+        "document"
+      ],
+      "value": "Consultar documentação "
+    },
+    {
+      "keys": [
+        "debug",
+        "regions",
+        "desc"
+      ],
+      "value": "Mostrar uma caixa da região de interesse enviada ao detetor de objetos"
+    },
+    {
+      "keys": [
+        "debug",
+        "regions",
+        "tips"
+      ],
+      "value": "<p><strong>Caixas de região</strong></p><br><p>Caixas verdes brilhantes serão sobrepostas em áreas de interesse no quadro que estão sendo enviadas ao detetor de objetos.</p>"
+    },
+    {
+      "keys": [
+        "debug",
+        "motion",
+        "tips"
+      ],
+      "value": "<p><strong>Caixas de movimento</strong></p><br><p>Caixas vermelhas serão sobrepostas em áreas do quadro onde o movimento está sendo detetado</p>"
+    },
+    {
+      "keys": [
+        "debug",
+        "motion",
+        "desc"
+      ],
+      "value": "Mostrar caixas ao redor das áreas onde o movimento é detetado"
+    },
+    {
+      "keys": [
+        "debug",
+        "audio",
+        "noAudioDetections"
+      ],
+      "value": "Nenhuma deteção de áudio"
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "zoneObjectDetectionsTips",
+        "text"
+      ],
+      "value": "Todos os objetos {{detectionsLabels}} não categorizados na zona {{zone}} na câmara {{cameraName}} serão exibidos como Deteções."
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "zoneObjectDetectionsTips",
+        "regardlessOfZoneObjectDetectionsTips"
+      ],
+      "value": "Todos os objetos {{detectionsLabels}} não categorizados na câmara {{cameraName}} serão exibidos como Deteções, independentemente da zona em que se encontram."
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "zoneObjectDetectionsTips",
+        "notSelectDetections"
+      ],
+      "value": "Todos os objetos {{detectionsLabels}} detetados na zona {{zone}} na câmara {{cameraName}} que não forem categorizados como Alertas serão exibidos como Deteções, independentemente da zona em que se encontram."
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "selectDetectionsZones"
+      ],
+      "value": "Selecionar zonas para Deteções"
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "limitDetections"
+      ],
+      "value": "Limitar deteções a zonas específicas"
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "desc"
+      ],
+      "value": "O ALIEN VISION categoriza os itens de análise como Alertas e Deteções. Por predefinição, todos os objetos do tipo <em>pessoa</em> e <em>carro</em> são considerados Alertas. Você pode refinar a categorização dos seus itens de análise configurando as zonas necessárias para eles."
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "objectDetectionsTips"
+      ],
+      "value": "Todos os objetos {{detectionsLabels}} não categorizados na câmara {{cameraName}} serão exibidos como Deteções, independentemente da zona em que se encontram."
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "zoneObjectAlertsTips"
+      ],
+      "value": "Todos os objetos {{alertsLabels}} detetados na zona {{zone}} na câmara {{cameraName}} serão exibidos como Alertas."
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "toast",
+        "success"
+      ],
+      "value": "A configuração de Classificação de análise foi guardada. Reinicie o ALIEN VISION para aplicar as alterações."
+    },
+    {
+      "keys": [
+        "camera",
+        "reviewClassification",
+        "unsavedChanges"
+      ],
+      "value": "Definições de classificação de análises não guardadas para {{camera}}"
+    },
+    {
+      "keys": [
+        "camera",
+        "title"
+      ],
+      "value": "Definições da câmara"
+    },
+    {
+      "keys": [
+        "camera",
+        "streams",
+        "desc"
+      ],
+      "value": "Desativar uma câmara interrompe completamente o processamento das transmissões dessa câmara pelo ALIEN VISION. Deteção, gravação e depuração ficarão indisponíveis.<br /><em>Observação: Isso não desativa as retransmissões do go2rtc.</em>"
+    },
+    {
+      "keys": [
+        "camera",
+        "review",
+        "desc"
+      ],
+      "value": "Ative ou desative alertas e deteções para esta câmara. Quando desativado, nenhum novo item de análise será gerado. "
+    },
+    {
+      "keys": [
+        "camera",
+        "review",
+        "detections"
+      ],
+      "value": "Deteções "
+    },
+    {
+      "keys": [
+        "camera",
+        "object_descriptions",
+        "desc"
+      ],
+      "value": "Ative/desative temporariamente as descrições de objetos de IA generativa para esta câmara. Quando desativadas, as descrições geradas por IA não serão solicitadas para objetos seguidos nesta câmara."
+    },
+    {
+      "keys": [
+        "camera",
+        "review_descriptions",
+        "desc"
+      ],
+      "value": "Ative/desative temporariamente as descrições de avaliação geradas por IA para esta câmara. Quando desativadas, as descrições geradas por IA não serão solicitadas para itens de avaliação nesta câmara."
+    },
+    {
+      "keys": [
+        "camera",
+        "addCamera"
+      ],
+      "value": "Adicionar Nova Câmara"
+    },
+    {
+      "keys": [
+        "camera",
+        "editCamera"
+      ],
+      "value": "Editar Câmara:"
+    },
+    {
+      "keys": [
+        "camera",
+        "selectCamera"
+      ],
+      "value": "Selecione uma Câmara"
+    },
+    {
+      "keys": [
+        "camera",
+        "backToSettings"
+      ],
+      "value": "Voltar para as Definições da Câmara"
+    },
+    {
+      "keys": [
+        "camera",
+        "cameraConfig",
+        "add"
+      ],
+      "value": "Adicionar Câmara"
+    },
+    {
+      "keys": [
+        "camera",
+        "cameraConfig",
+        "edit"
+      ],
+      "value": "Editar Câmara"
+    },
+    {
+      "keys": [
+        "camera",
+        "cameraConfig",
+        "description"
+      ],
+      "value": "Configure as definições da câmara, incluindo entradas de transmissão e funções."
+    },
+    {
+      "keys": [
+        "camera",
+        "cameraConfig",
+        "name"
+      ],
+      "value": "Nome da Câmara"
+    },
+    {
+      "keys": [
+        "camera",
+        "cameraConfig",
+        "nameRequired"
+      ],
+      "value": "O nome da câmara é obrigatório"
+    },
+    {
+      "keys": [
+        "camera",
+        "cameraConfig",
+        "nameInvalid"
+      ],
+      "value": "O nome da câmara deve conter apenas letras, números, sublinhados ou hifens"
+    },
+    {
+      "keys": [
+        "camera",
+        "cameraConfig",
+        "ffmpeg",
+        "rolesUnique"
+      ],
+      "value": "Cada função (áudio, deteção, gravação) só pode ser atribuída a uma stream"
+    },
+    {
+      "keys": [
+        "camera",
+        "cameraConfig",
+        "toast",
+        "success"
+      ],
+      "value": "Câmara {{cameraName}} guardada com sucesso"
+    },
+    {
+      "keys": [
+        "motionDetectionTuner",
+        "desc",
+        "title"
+      ],
+      "value": "O ALIEN VISION utiliza a deteção de movimento como uma primeira verificação para ver se há algo acontecendo no quadro que valha a pena ser verificado com a deteção de objetos."
+    },
+    {
+      "keys": [
+        "motionDetectionTuner",
+        "title"
+      ],
+      "value": "Ajustador de Deteção de Movimento"
+    },
+    {
+      "keys": [
+        "motionDetectionTuner",
+        "toast",
+        "success"
+      ],
+      "value": "Definições para Movimento foram guardadas."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "faceRecognition",
+        "desc"
+      ],
+      "value": "O reconhecimento facial associa rostos conhecidos a nomes. Quando reconhece uma pessoa, o ALIEN VISION acrescenta o nome como subetiqueta, disponível na interface, nos filtros e nas notificações."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "faceRecognition",
+        "modelSize",
+        "small",
+        "desc"
+      ],
+      "value": "O modelo FaceNet <em>pequeno</em> calcula características faciais e é otimizado para execução no CPU."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "faceRecognition",
+        "modelSize",
+        "small",
+        "title"
+      ],
+      "value": "Pequeno"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "faceRecognition",
+        "modelSize",
+        "large",
+        "desc"
+      ],
+      "value": "O modelo ArcFace <em>grande</em> privilegia a precisão e utiliza aceleração GPU quando disponível."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "faceRecognition",
+        "modelSize",
+        "large",
+        "title"
+      ],
+      "value": "Grande"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "faceRecognition",
+        "modelSize",
+        "desc"
+      ],
+      "value": "Modelo utilizado para reconhecer rostos."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "faceRecognition",
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "modelSize",
+        "small",
+        "desc"
+      ],
+      "value": "O modelo <em>pequeno</em> utiliza quantização para reduzir o consumo de RAM e acelerar o CPU, com pequena perda de qualidade."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "modelSize",
+        "small",
+        "title"
+      ],
+      "value": "Pequeno"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "modelSize",
+        "desc"
+      ],
+      "value": "Modelo utilizado para gerar representações da pesquisa semântica."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "modelSize",
+        "large",
+        "title"
+      ],
+      "value": "Grande"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "modelSize",
+        "large",
+        "desc"
+      ],
+      "value": "O modelo Jina <em>grande</em> utiliza a GPU quando disponível."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "reindexNow",
+        "desc"
+      ],
+      "value": "A reindexação volta a gerar representações de todos os objetos seguidos. Decorre em segundo plano, mas pode aumentar a carga do CPU e demorar consoante o número de objetos."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "reindexNow",
+        "confirmDesc"
+      ],
+      "value": "Reindexar todos os objetos seguidos? Esta operação pode aumentar a carga do CPU e demorar. Acompanhe o progresso em Explorar."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "reindexNow",
+        "alreadyInProgress"
+      ],
+      "value": "A reindexação já está em curso."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "desc"
+      ],
+      "value": "Permite procurar objetos seguidos nos eventos de análise por imagem, descrição introduzida pelo utilizador ou descrição gerada automaticamente."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "semanticSearch",
+        "title"
+      ],
+      "value": "Pesquisa semântica"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "licensePlateRecognition",
+        "desc"
+      ],
+      "value": "O ALIEN VISION pode ler matrículas de veículos e registar os caracteres no campo recognized_license_plate ou associar um nome conhecido como subetiqueta. É útil para identificar veículos que entram numa garagem ou passam numa rua."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "licensePlateRecognition",
+        "title"
+      ],
+      "value": "Leitura de matrículas"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "licensePlateRecognition",
+        "readTheDocumentation"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "birdClassification",
+        "desc"
+      ],
+      "value": "Identifica espécies conhecidas através de um modelo TensorFlow quantizado. Quando uma ave é reconhecida, o nome comum é acrescentado como subetiqueta na interface, nos filtros e nas notificações."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "unsavedChanges"
+      ],
+      "value": "Alterações de IA avançada por guardar"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "title"
+      ],
+      "value": "IA avançada"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "restart_required"
+      ],
+      "value": "Reinício necessário (IA avançada alterada)"
+    },
+    {
+      "keys": [
+        "enrichments",
+        "toast",
+        "success"
+      ],
+      "value": "Definições guardadas. Reinicie o ALIEN VISION para aplicar as alterações."
+    },
+    {
+      "keys": [
+        "enrichments",
+        "toast",
+        "error"
+      ],
+      "value": "Não foi possível guardar as definições: {{errorMessage}}"
+    },
+    {
+      "keys": [
+        "users",
+        "dialog",
+        "deleteUser",
+        "title"
+      ],
+      "value": "Eliminar utilizador"
+    },
+    {
+      "keys": [
+        "users",
+        "dialog",
+        "deleteUser",
+        "desc"
+      ],
+      "value": "Esta ação não pode ser desfeita. Isso eliminará permanentemente a conta do utilizador e removerá todos os dados associados."
+    },
+    {
+      "keys": [
+        "users",
+        "dialog",
+        "deleteUser",
+        "warn"
+      ],
+      "value": "Tem certeza de que deseja eliminar <strong>{{username}}</strong>?"
+    },
+    {
+      "keys": [
+        "users",
+        "dialog",
+        "createUser",
+        "desc"
+      ],
+      "value": "Adicione uma nova conta de utilizador e especifique uma função para acesso a áreas da interface do utilizador do ALIEN VISION."
+    },
+    {
+      "keys": [
+        "users",
+        "management",
+        "desc"
+      ],
+      "value": "Gestão de utilizadores desta instância do ALIEN VISION."
+    },
+    {
+      "keys": [
+        "users",
+        "table",
+        "deleteUser"
+      ],
+      "value": "Eliminar utilizador"
+    },
+    {
+      "keys": [
+        "users",
+        "toast",
+        "success",
+        "deleteUser"
+      ],
+      "value": "Utilizador {{user}} eliminado com sucesso"
+    },
+    {
+      "keys": [
+        "users",
+        "toast",
+        "error",
+        "setPasswordFailed"
+      ],
+      "value": "Falha ao guardar a senha: {{errorMessage}}"
+    },
+    {
+      "keys": [
+        "users",
+        "toast",
+        "error",
+        "deleteUserFailed"
+      ],
+      "value": "Falha ao eliminar o utilizador: {{errorMessage}}"
+    },
+    {
+      "keys": [
+        "triggers",
+        "table",
+        "noTriggers"
+      ],
+      "value": "Nenhum trigger configurado para esta câmara."
+    },
+    {
+      "keys": [
+        "triggers",
+        "dialog",
+        "createTrigger",
+        "desc"
+      ],
+      "value": "Crie um trigger para a câmara {{camera}}"
+    },
+    {
+      "keys": [
+        "triggers",
+        "dialog",
+        "editTrigger",
+        "desc"
+      ],
+      "value": "Editar as definições do trigger na câmara {{camera}}"
+    },
+    {
+      "keys": [
+        "triggers",
+        "dialog",
+        "form",
+        "name",
+        "error",
+        "alreadyExists"
+      ],
+      "value": "Já existe um trigger com este nome para esta câmara."
+    },
+    {
+      "keys": [
+        "triggers",
+        "dialog",
+        "form",
+        "content",
+        "imageDesc"
+      ],
+      "value": "Selecione uma imagem para acionar esta ação quando uma imagem semelhante for detetada."
+    },
+    {
+      "keys": [
+        "triggers",
+        "dialog",
+        "form",
+        "content",
+        "textDesc"
+      ],
+      "value": "Insira um texto para acionar esta ação quando uma descrição de objeto rastreado semelhante for detetada."
+    },
+    {
+      "keys": [
+        "triggers",
+        "dialog",
+        "form",
+        "actions",
+        "desc"
+      ],
+      "value": "Por predefinição, o ALIEN VISION envia uma mensagem MQTT para todos os triggers. Escolha uma ação adicional a ser executada quando este trigger for disparado."
+    },
+    {
+      "keys": [
+        "roles",
+        "management",
+        "desc"
+      ],
+      "value": "Gerir papéis de visualizador customizados e as suas permissões de acesso para esta instância do ALIEN VISION."
+    },
+    {
+      "keys": [
+        "cameraWizard",
+        "description"
+      ],
+      "value": "Siga os passos abaixo para adicionar uma câmara nova no seu ALIEN VISION."
+    }
+  ],
+  "views/faceLibrary.json": [
+    {
+      "keys": [
+        "details",
+        "faceDesc"
+      ],
+      "value": "Detalhes do objeto que originou este rosto"
+    },
+    {
+      "keys": [
+        "details",
+        "timestamp"
+      ],
+      "value": "Data e hora"
+    },
+    {
+      "keys": [
+        "details",
+        "scoreInfo"
+      ],
+      "value": "A pontuação da subetiqueta é a média ponderada da confiança dos rostos reconhecidos e pode diferir da pontuação da captura."
+    },
+    {
+      "keys": [
+        "details",
+        "subLabelScore"
+      ],
+      "value": "Confiança da subetiqueta"
+    },
+    {
+      "keys": [
+        "documentTitle"
+      ],
+      "value": "Biblioteca de rostos — ALIEN VISION"
+    },
+    {
+      "keys": [
+        "createFaceLibrary",
+        "new"
+      ],
+      "value": "Adicionar pessoa"
+    },
+    {
+      "keys": [
+        "createFaceLibrary",
+        "nextSteps"
+      ],
+      "value": "Para obter uma boa base de treino:<li>Use o separador Treinar para selecionar imagens de cada pessoa detetada.</li><li>Privilegie imagens frontais e evite rostos de perfil.</li></ul>"
+    },
+    {
+      "keys": [
+        "train",
+        "title"
+      ],
+      "value": "Reconhecimentos recentes"
+    },
+    {
+      "keys": [
+        "train",
+        "empty"
+      ],
+      "value": "Sem tentativas recentes de reconhecimento facial"
+    },
+    {
+      "keys": [
+        "deleteFaceLibrary",
+        "title"
+      ],
+      "value": "Eliminar coleção"
+    },
+    {
+      "keys": [
+        "deleteFaceLibrary",
+        "desc"
+      ],
+      "value": "Eliminar a coleção {{name}}? Todos os rostos associados serão eliminados permanentemente."
+    },
+    {
+      "keys": [
+        "button",
+        "deleteFaceAttempts"
+      ],
+      "value": "Eliminar rostos"
+    },
+    {
+      "keys": [
+        "button",
+        "reprocessFace"
+      ],
+      "value": "Reprocessar rosto"
+    },
+    {
+      "keys": [
+        "button",
+        "renameFace"
+      ],
+      "value": "Alterar nome"
+    },
+    {
+      "keys": [
+        "button",
+        "deleteFace"
+      ],
+      "value": "Eliminar rosto"
+    },
+    {
+      "keys": [
+        "imageEntry",
+        "validation",
+        "selectImage"
+      ],
+      "value": "Selecione um ficheiro de imagem."
+    },
+    {
+      "keys": [
+        "imageEntry",
+        "dropActive"
+      ],
+      "value": "Largue a imagem aqui…"
+    },
+    {
+      "keys": [
+        "imageEntry",
+        "dropInstructions"
+      ],
+      "value": "Arraste uma imagem para aqui ou clique para selecionar"
+    },
+    {
+      "keys": [
+        "toast",
+        "success",
+        "deletedFace_one"
+      ],
+      "value": "{{count}} rosto eliminado com sucesso."
+    },
+    {
+      "keys": [
+        "toast",
+        "success",
+        "deletedFace_many"
+      ],
+      "value": "{{count}} rostos eliminados com sucesso."
+    },
+    {
+      "keys": [
+        "toast",
+        "success",
+        "deletedFace_other"
+      ],
+      "value": "{{count}} rostos eliminados com sucesso."
+    },
+    {
+      "keys": [
+        "toast",
+        "success",
+        "deletedName_one"
+      ],
+      "value": "{{count}} rosto foi eliminado com sucesso."
+    },
+    {
+      "keys": [
+        "toast",
+        "success",
+        "deletedName_many"
+      ],
+      "value": "{{count}} rostos foram eliminados com sucesso."
+    },
+    {
+      "keys": [
+        "toast",
+        "success",
+        "deletedName_other"
+      ],
+      "value": "{{count}} rostos foram eliminados com sucesso."
+    },
+    {
+      "keys": [
+        "toast",
+        "error",
+        "deleteFaceFailed"
+      ],
+      "value": "Falha ao eliminar: {{errorMessage}}"
+    },
+    {
+      "keys": [
+        "toast",
+        "error",
+        "deleteNameFailed"
+      ],
+      "value": "Falha ao eliminar nome: {{errorMessage}}"
+    },
+    {
+      "keys": [
+        "readTheDocs"
+      ],
+      "value": "Consultar documentação"
+    },
+    {
+      "keys": [
+        "steps",
+        "faceName"
+      ],
+      "value": "Introduza o nome da pessoa"
+    },
+    {
+      "keys": [
+        "renameFace",
+        "desc"
+      ],
+      "value": "Introduza um novo nome para {{name}}"
+    },
+    {
+      "keys": [
+        "renameFace",
+        "title"
+      ],
+      "value": "Alterar nome"
+    },
+    {
+      "keys": [
+        "deleteFaceAttempts",
+        "title"
+      ],
+      "value": "Eliminar rostos"
+    },
+    {
+      "keys": [
+        "deleteFaceAttempts",
+        "desc_one"
+      ],
+      "value": "Eliminar {{count}} rosto? Esta ação não pode ser anulada."
+    },
+    {
+      "keys": [
+        "deleteFaceAttempts",
+        "desc_many"
+      ],
+      "value": "Eliminar {{count}} rostos? Esta ação não pode ser anulada."
+    },
+    {
+      "keys": [
+        "deleteFaceAttempts",
+        "desc_other"
+      ],
+      "value": "Eliminar {{count}} rostos? Esta ação não pode ser anulada."
+    },
+    {
+      "keys": [
+        "nofaces"
+      ],
+      "value": "Sem rostos disponíveis"
+    }
+  ],
+  "views/events.json": [
+    {
+      "keys": [
+        "empty",
+        "detection"
+      ],
+      "value": "Não há deteções para análise"
+    },
+    {
+      "keys": [
+        "documentTitle"
+      ],
+      "value": "Análise — ALIEN VISION"
+    },
+    {
+      "keys": [
+        "recordings",
+        "documentTitle"
+      ],
+      "value": "Gravações — ALIEN VISION"
+    }
+  ]
+}
