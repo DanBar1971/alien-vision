@@ -30,18 +30,15 @@ for endpoint, limit in (("health", "4k"), ("archive", "4k"), ("agents", "8k")):
 """
 p.write_text(s.replace(anchor, location + anchor, 1))
 
-# Locale JSON is not content-hashed. Revalidate it after add-on updates.
+# Locale JSON is not content-hashed. Support both upstream variants.
+import re
 s = p.read_text()
-old = """            location /locales/ {
-                access_log off;
-                expires 1y;
-                add_header Cache-Control "public";
-            }"""
-new = """            location /locales/ {
-                access_log off;
-                expires off;
-                add_header Cache-Control "no-store" always;
-            }"""
-if s.count(old) != 1:
-    raise SystemExit("Unexpected upstream locale cache config; refusing patch")
-p.write_text(s.replace(old, new, 1))
+pattern = r'(?m)^([ \t]*)location /locales/ \{\n([^{}]*?)^\1\}'
+def patch_locales(match):
+    indent, body = match.groups()
+    body = re.sub(r'(?m)^[ \t]*(?:expires\s+[^;]+|add_header\s+Cache-Control\s+[^;]+);[ \t]*\n', '', body)
+    return indent + 'location /locales/ {\n' + body + indent + '    expires off;\n' + indent + '    add_header Cache-Control "no-store" always;\n' + indent + '}'
+s, count = re.subn(pattern, patch_locales, s)
+if count != 1:
+    raise SystemExit("Unexpected upstream locale location; refusing patch")
+p.write_text(s)
