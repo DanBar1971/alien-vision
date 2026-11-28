@@ -1,3 +1,11 @@
+# 0.1.5 — NAS & Identity
+- Original Alien Vision iris mark and NEXO Performance entry inside the desktop sidebar; removes floating shortcut.
+- NAS Manager: dedicated HA media mount ALIENVISIONBACKUP, pointing to existing BACKUP share without changing HA backup configuration.
+- Persistent daily schedule, default 03:00 Europe/Lisbon. Arms after verified manual copy to designated mount; rechecks identity before scheduled copy. Bounded archive job, no overwrite or removal.
+- 7-day retention preference recorded; deletion intentionally not enabled pending real NAS validation. No database or config archive yet.
+- Internal Supervisor read-only NEXO health endpoint; write routes retain Ingress restriction.
+- Browser, actual NAS and runtime validation required.
+
 # 0.1.4 — NEXO Performance (staging)
 - Read-only Performance Manager: camera FPS, interruptions, FFmpeg CPU, Coral latency, global CPU/RAM, storage and SQLite file size.
 - Admin-only, HA Ingress-only JSON contract `nexo.alien_vision.health.v1`.
