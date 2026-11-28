@@ -1,4 +1,4 @@
-# ALIEN VISION 0.1.2 — experimental
+# ALIEN VISION 0.1.3 — experimental
 
 Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are declared; runtime testing is still required. Uses the pinned upstream container as its engine, with a small local extension for safe YAML import. The original source is maintained in this fork.
 
@@ -6,7 +6,7 @@ Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are decl
 
 Add the repository URL with branch: https://github.com/DanBar1971/alien-vision#alien-vision-dev in Settings > Apps > App store > Repositories. Install ALIEN VISION. Supervisor builds a small derived image locally (requires downloading the upstream image). Leave watchdog and boot disabled until testing. Start with no cameras, open the Web UI, stop the original Frigate, then select your private YAML on the import page. Restart ALIEN VISION via Supervisor. Once the API reports configured cameras, the entry page redirects to the native NVR. For manual reimport, open the app ingress URL ending in /alien-vision-import.html?import=1. The native YAML editor remains available. Do not start both apps with the same Coral.
 
-The config lives in the app's own /addon_configs/<repository>_alien_vision. The database is /config/frigate.db inside the container. Host media is /media/alien_vision, distinct from /media/frigate. Imported MQTT topic prefix and client ID are alien_vision. HA integration must be configured separately; existing entities are not migrated automatically. No host ports are exposed by default. Ingress provides the UI; optional ports can be mapped to distinct host values.
+The config lives in the app's own /addon_configs/<repository>_alien_vision. The database is /config/frigate.db inside the container. Host media is /media/alien_vision, distinct from /media/frigate. By default imported MQTT topic prefix and client ID are alien_vision. The HA app option frigate_compatibility changes both to frigate at startup and import, without changing media or database paths. HA integration must be configured separately; existing entities are not migrated automatically. No host ports are exposed by default. Ingress provides the UI; optional ports can be mapped to distinct host values.
 
 Existing Frigate YAML is preserved except isolated database and MQTT fields. Models/certificates referenced by local paths and environment variables must be provisioned separately. Import validates with upstream Frigate schema and go2rtc restrictions. Existing Alien Vision config is backed up before replacement. The original config, DB and recordings are not imported or migrated. Backup copies are sensitive; do not share or commit them.
 
@@ -20,8 +20,12 @@ Existing Frigate YAML is preserved except isolated database and MQTT fields. Mod
 
 ## Scope
 
-0.1.2 is a development build, not a validated production release. The original NVR UI, native config editor and detectors are reused. Independent 30-day metadata retention, database maintenance UI, NAS manager, camera discovery and local AI tuning are not implemented yet. No automated destructive maintenance is included.
+0.1.3 is a development build, not a validated production release. The original NVR UI, native config editor and detectors are reused. Independent 30-day metadata retention, database maintenance UI, NAS manager, camera discovery and local AI tuning are not implemented yet. No automated destructive maintenance is included.
 
 Copyright and upstream license: see repository LICENSE and original Frigate notices. ALIEN VISION is an independent project.
 
 Branding: the derived image applies an explicit patch to the pinned upstream web bundle, replacing the shared bird icon with an original eye mark and setting application titles and launcher icons. Upstream license, technical API and Frigate+ service references remain intact. Clear cached web assets if the previous icon remains after upgrade. No video or Coral performance change in this release.
+
+## Replace an existing Frigate integration
+
+Stop the original Frigate and disable its boot and watchdog before enabling `frigate_compatibility` in the ALIEN VISION app Configuration tab. Save and restart ALIEN VISION. Do not run both with the same MQTT identity or Coral. Reconfigure the existing Frigate integration in HA (do not delete it) to use the internal add-on address, for example `http://f247bcfc-alien-vision:5000` on the test installation. The internal hostname is derived from the Supervisor slug and may differ on other installations. Reload the existing integration. Verify existing entity IDs, MQTT and Advanced Camera Card. The host port 5000 is optional and disabled by default because it exposes an unauthenticated API. Prefer the internal URL; do not expose port 5000 to the Internet. This mode assumes the original MQTT prefix and client ID were both frigate. Existing camera names must match. No runtime migration test yet.
