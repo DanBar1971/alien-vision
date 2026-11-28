@@ -1,0 +1,32 @@
+name: Alien Vision checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruamel.yaml
+      - run: python -m unittest discover -s alien_vision/tests -v
+      - run: bash -n alien_vision/av-entrypoint.sh
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - platform: linux/arm64
+            arch: aarch64
+          - platform: linux/amd64
+            arch: amd64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build experimental image (no push)
+        run: docker buildx build --platform ${{ matrix.platform }} --build-arg BUILD_ARCH=${{ matrix.arch }} --build-arg BUILD_VERSION=0.1.0 --output type=cacheonly alien_vision
