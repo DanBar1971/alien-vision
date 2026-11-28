@@ -1,5 +1,5 @@
 name: ALIEN VISION
-version: "0.1.1"
+version: "0.1.2"
 slug: alien_vision
 description: Experimental local NVR based on Frigate 0.18.3 with isolated YAML import
 url: https://github.com/DanBar1971/alien-vision/tree/alien-vision-dev/alien_vision
@@ -14,7 +14,7 @@ timeout: 120
 ingress: true
 ingress_port: 5000
 ingress_entry: /alien-vision-import.html
-panel_icon: mdi:cctv
+panel_icon: mdi:eye
 panel_title: ALIEN VISION
 panel_admin: true
 hassio_api: true
