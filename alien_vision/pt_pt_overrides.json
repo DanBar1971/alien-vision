@@ -3376,14 +3376,6 @@
       ],
       "value": "Reconhecimento facial",
       "add_missing": true
-    },
-    {
-      "keys": [
-        "menu",
-        "frigateplus"
-      ],
-      "value": "NEXO IA",
-      "add_missing": false
     }
   ],
   "views/faceLibrary.json": [
@@ -4335,7 +4327,7 @@
         "description"
       ],
       "value": "Definições de deteção e reconhecimento facial desta câmara.",
-      "add_missing": false
+      "add_missing": true
     },
     {
       "keys": [
@@ -4344,7 +4336,7 @@
         "description"
       ],
       "value": "Ativa ou desativa o reconhecimento facial nesta câmara.",
-      "add_missing": false
+      "add_missing": true
     },
     {
       "keys": [
@@ -4353,7 +4345,7 @@
         "description"
       ],
       "value": "Ativa ou desativa a leitura de matrículas nesta câmara.",
-      "add_missing": false
+      "add_missing": true
     }
   ]
 }
