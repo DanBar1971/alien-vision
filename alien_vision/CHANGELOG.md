@@ -1,3 +1,9 @@
+# 0.1.3 — Frigate compatibility mode
+- Optional `frigate_compatibility` app configuration restores MQTT client ID and prefix `frigate` at startup and import.
+- Keep separate database and recordings; default remains isolated.
+- Optional host port 5000 remains disabled by default; prefer internal Supervisor hostname.
+- Existing HA integration can be reconfigured instead of deleted. Runtime validation pending.
+
 # 0.1.2 — Alien Vision identity
 - Original cyan eye logo in the NVR and import screen; browser and launcher icons and document titles updated.
 - Retain Frigate+ service name and upstream license notices.
