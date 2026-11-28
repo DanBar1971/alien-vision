@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.6
+ARG BUILD_VERSION=0.1.7
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
@@ -15,6 +15,7 @@ COPY restrict_import.py /tmp/restrict_import.py
 COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar.js
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg
 COPY brand_frontend.py /tmp/brand_frontend.py
+COPY patch_pt_locale.py pt_pt_overrides.json /tmp/
 RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_response' /opt/frigate/frigate/api/app.py \
     && printf '\n\n' >> /opt/frigate/frigate/api/app.py \
     && cat /tmp/av_import_endpoint.py >> /opt/frigate/frigate/api/app.py \
@@ -27,5 +28,7 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && rm /tmp/av_import_endpoint.py \
     && python3 /tmp/brand_frontend.py \
     && rm /tmp/brand_frontend.py \
+    && python3 /tmp/patch_pt_locale.py \
+    && rm /tmp/patch_pt_locale.py /tmp/pt_pt_overrides.json \
     && chmod 0755 /usr/local/bin/av-entrypoint.sh
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]
