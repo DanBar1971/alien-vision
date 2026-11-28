@@ -1,3 +1,8 @@
+# 0.1.6 — NEXO Health bridge
+- Optional bounded read-only MQTT telemetry on <prefix>/nexo/health at the existing stats interval; no new ports or credentials, no media or NAS paths.
+- Enabled by default for the existing configured broker; opt out via nexo_health_enabled. No changes to camera, archive or retention behavior.
+- ARM64 runtime validation required.
+
 # 0.1.5 — NAS & Identity
 - Original Alien Vision iris mark and NEXO Performance entry inside the desktop sidebar; removes floating shortcut.
 - NAS Manager: dedicated HA media mount ALIENVISIONBACKUP, pointing to existing BACKUP share without changing HA backup configuration.

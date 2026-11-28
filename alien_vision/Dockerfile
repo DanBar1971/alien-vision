@@ -1,10 +1,12 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.5
+ARG BUILD_VERSION=0.1.6
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
 COPY av_performance.py /opt/frigate/frigate/api/av_performance.py
+COPY av_nexo_health.py /opt/frigate/frigate/api/av_nexo_health.py
+COPY patch_nexo_health.py /tmp/patch_nexo_health.py
 COPY alien-vision-performance.html /opt/frigate/web/alien-vision-performance.html
 COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
@@ -16,6 +18,9 @@ COPY brand_frontend.py /tmp/brand_frontend.py
 RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_response' /opt/frigate/frigate/api/app.py \
     && printf '\n\n' >> /opt/frigate/frigate/api/app.py \
     && cat /tmp/av_import_endpoint.py >> /opt/frigate/frigate/api/app.py \
+    && python3 /tmp/patch_nexo_health.py \
+    && python3 -m py_compile /opt/frigate/frigate/stats/emitter.py /opt/frigate/frigate/api/av_nexo_health.py \
+    && rm /tmp/patch_nexo_health.py \
     && python3 /tmp/restrict_import.py \
     && rm /tmp/restrict_import.py \
     && python3 -m py_compile /opt/frigate/frigate/api/app.py /opt/frigate/frigate/api/av_import.py /opt/frigate/frigate/api/av_performance.py \
