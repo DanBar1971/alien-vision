@@ -76,7 +76,53 @@ body[data-av-module] aside.scrollbar-container a[aria-current="page"]{background
     path.setAttribute("d",iconPath);svg.append(path);a.append(svg);
     return a;
   }
+  let lightCamera="", lightButton=null, lightState=null, lightPending=false, lightChecked=0;
+  function paintLight(){
+    if(!lightButton)return;
+    const mode=lightState?.mode;
+    const available=!!lightState?.available&&!lightPending;
+    lightButton.disabled=!available;
+    lightButton.setAttribute("aria-pressed",mode==="keep_open"?"true":"false");
+    lightButton.style.color=mode==="keep_open"?"#facc15":"hsl(var(--foreground,0 0% 100%))";
+    const title=mode==="keep_open"?"Restaurar luz por movimento":mode==="intelligent"?"Ligar luz branca":"Luz indisponível ou modo diferente";
+    lightButton.title=title;lightButton.setAttribute("aria-label",title);
+  }
+  async function lightFetch(camera,method="GET",body=null){
+    const path=new URL("api/alien-vision/lights",root);
+    if(method==="GET")path.searchParams.set("camera",camera);
+    const opts={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(18000)};
+    if(body){opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
+    const res=await fetch(path,opts),d=await res.json();
+    if(!res.ok)throw Error(d.message||"Luz indisponível.");return d;
+  }
+  async function lightRefresh(camera){
+    if(lightPending)return;lightPending=true;lightChecked=Date.now();
+    try{const d=await lightFetch(camera);if(lightCamera===camera)lightState=d;}
+    catch(e){if(lightCamera===camera)lightState=null;}
+    finally{lightPending=false;schedule();}
+  }
+  function reconcileLight(){
+    let camera="";try{if(location.pathname===root.pathname||location.pathname===root.pathname.replace(/\/$/,""))camera=decodeURIComponent(location.hash.slice(1));}catch(e){}
+    const control=!active&&camera?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")&&el.querySelector("button")):null;
+    if(camera!==lightCamera){lightCamera=camera;lightState=null;lightChecked=0;lightButton?.remove();lightButton=null;}
+    if(!control||!camera){lightButton?.remove();lightButton=null;return;}
+    if(Date.now()-lightChecked>15000&&!lightPending)lightRefresh(camera);
+    if(!lightState?.enabled){lightButton?.remove();lightButton=null;return;}
+    if(!lightButton||!lightButton.isConnected||lightButton.parentElement!==control){
+      lightButton?.remove();
+      const b=document.createElement("button");b.type="button";b.className="av-ptz-light";
+      const sibling=control.querySelector("button");b.className=sibling.className+" av-ptz-light";b.style.cssText="min-width:36px;display:inline-flex;justify-content:center;align-items:center";
+      const svg=document.createElementNS(NS,"svg");for(const [k,v] of Object.entries({viewBox:"0 0 24 24",width:"18",height:"18",fill:"none",stroke:"currentColor","stroke-width":"2","stroke-linecap":"round","stroke-linejoin":"round"}))svg.setAttribute(k,v);
+      const path=document.createElementNS(NS,"path");path.setAttribute("d","M12 2v2m-7 1 1 1M2 12h2m16 0h2m-3-7-1 1M9 18h6m-5 4h4m-5-7a6 6 0 1 1 6 0l-1 2h-4z");svg.append(path);b.append(svg);
+      b.addEventListener("click",async e=>{e.preventDefault();e.stopPropagation();if(lightPending||lightCamera!==camera||!lightState?.available)return;const expected=lightState.mode,mode=expected==="keep_open"?"intelligent":"keep_open";lightPending=true;paintLight();try{const d=await lightFetch(camera,"POST",{camera,expected,mode});if(lightCamera===camera)lightState=d;}catch(err){alert(err.message);if(lightCamera===camera)lightState=null;}finally{lightPending=false;lightChecked=0;schedule();}});
+      lightButton=b;control.append(b);
+    }
+    paintLight();
+  }
+  window.addEventListener("hashchange",()=>{lightChecked=0;schedule()});
+  setInterval(()=>{if(!document.hidden)schedule()},5000);
   function reconcile() {
+    reconcileLight();
     const aside = document.querySelector("aside.scrollbar-container");
     if (aside) {
       const nav = Array.from(aside.children).find(x => x.tagName === "DIV");

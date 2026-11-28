@@ -135,3 +135,23 @@ def alien_vision_plates_save(body: dict = Body(...)):
     try:return JSONResponse(content=av_plates_change(body))
     except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
+
+# Explicitly mapped HA white-light modes, no alarm or arbitrary service proxy.
+from frigate.api.av_lights import public as av_lights_public, save as av_lights_save, command as av_lights_command
+
+@router.get("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lights_get(request: AVRequest, camera: str | None = None):
+    try:return JSONResponse(content=av_lights_public(request.app.frigate_config.cameras,camera))
+    except (ValueError,OSError):return JSONResponse(status_code=503,content={"message":"Controlo de luz indisponível."})
+
+@router.put("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lights_save(request: AVRequest, body: dict = Body(...)):
+    try:return JSONResponse(content=av_lights_save(body,request.app.frigate_config.cameras))
+    except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    except OSError:return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
+
+@router.post("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lights_command(request: AVRequest, body: dict = Body(...)):
+    try:return JSONResponse(content=av_lights_command(body,request.app.frigate_config.cameras))
+    except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    except OSError:return JSONResponse(status_code=503,content={"message":"Controlo indisponível."})

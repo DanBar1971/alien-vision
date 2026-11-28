@@ -1,3 +1,7 @@
+# 0.1.19 — Luz branca no PTZ
+- Associação explícita por câmara de entidade Home Assistant `select.*_white_light`, com verificação dos modos suportados. Botão na barra PTZ alterna entre `intelligent` e `keep_open`, sem ativar alarme sonoro ou seguimento. Não altera configuração de iluminação ao guardar; comando manual e restrito a ingress/admin.
+- Mantém as funções e o tema da v0.1.18. NEXO CLASSIFY é um laboratório separado no NEXO v0.5.15.
+
 # 0.1.18 — Interface unificada
 - Paleta partilhada com o tema ativo do NVR (escuro/claro e cor selecionada). Painéis neutros e largura disponível, sem botões Voltar nos módulos principais.
 - Ícones de navegação com dimensões e seleção nativas; limpa destaque anterior, oculta e torna inerte a página anterior enquanto o módulo está aberto, preserva barra de estado.
