@@ -45,7 +45,8 @@ def config():
 def validate_profile(p,options):
     if not isinstance(p,dict) or set(p)!={"enabled","presets","dwell","active","pause"} or type(p["enabled"]) is not bool:raise ValueError("Perfil inválido.")
     seq=p["presets"]
-    if not isinstance(seq,list) or len(seq)>10 or any(not isinstance(x,str) or x not in options for x in seq) or len(set(seq))!=len(seq):raise ValueError("Seleciona apenas presets existentes, sem duplicados (máximo 10).")
+    if not isinstance(seq,list) or len(seq)>10 or any(not isinstance(x,str) or x not in tuple(str(i) for i in range(1,11)) for x in seq) or len(set(seq))!=len(seq):raise ValueError("Seleciona posições de 1 a 10, sem duplicados.")
+    if p["enabled"] and any(x not in options for x in seq):raise ValueError("Seleciona apenas presets existentes.")
     if p["enabled"] and (len(seq)<2 or "1" not in options or seq[0]!="1"):raise ValueError("A ronda tem de começar na posição 1 e ter pelo menos duas posições.")
     if any(type(p[k]) is not int or not a<=p[k]<=b for k,a,b in (("dwell",15,180),("active",1,120),("pause",1,180))):raise ValueError("Tempos fora dos limites.")
     return {"enabled":p["enabled"],"presets":list(seq),"dwell":p["dwell"],"active":p["active"],"pause":p["pause"]}
@@ -66,7 +67,10 @@ def save(value,cameras):
     for row in value["cameras"]:
         if not isinstance(row,dict) or set(row)!={"name","day","night"} or not isinstance(row["name"],str) or row["name"] not in CAMERAS or row["name"] not in cameras or row["name"] in new:raise ValueError("Câmara inválida.")
         camera=row["name"]
-        options=presets(camera)
+        try:options=presets(camera)
+        except (ValueError,OSError):
+            if any(not isinstance(row[k],dict) or row[k].get("enabled") is not False for k in ("day","night")):raise ValueError("Presets indisponíveis; desativa os dois perfis para guardar.")
+            options=[]
         new[camera]={k:validate_profile(row[k],options) for k in ("day","night")}
     with LOCK:
         old=config()
@@ -92,7 +96,7 @@ def state(entity):
     return s.get("state")
 
 def move(camera,preset):
-    if preset not in presets(camera):raise ValueError("Preset deixou de estar disponível.")
+    if preset not in tuple(str(i) for i in range(1,11)) or preset not in presets(camera):raise ValueError("Preset deixou de estar disponível.")
     # Existing HA Frigate integration targets its registered camera entity.
     ha("POST","/services/frigate/ptz",{"entity_id":CAMERAS[camera]["entity"],"action":"preset","argument":preset})
 

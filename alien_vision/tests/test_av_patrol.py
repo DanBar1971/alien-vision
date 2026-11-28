@@ -14,6 +14,8 @@ class PatrolTests(unittest.TestCase):
         profile={"enabled":True,"presets":["1","2","3"],"dwell":20,"active":3,"pause":10}
         self.assertEqual(p.validate_profile(profile,["1","2","3"]),profile)
         with self.assertRaises(ValueError):p.validate_profile(profile,["1","2"])
+        with self.assertRaises(ValueError):p.validate_profile({**profile,"presets":["1","100"]},["1","100"])
+        self.assertFalse(p.validate_profile({**profile,"enabled":False},[])["enabled"])
         with self.assertRaises(ValueError):p.validate_profile({**profile,"presets":["2","1"]},["1","2"])
     def test_moves_and_rest(self):
         profile={"enabled":True,"presets":["1","2"],"dwell":20,"active":1,"pause":10}
