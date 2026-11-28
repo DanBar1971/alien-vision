@@ -20,6 +20,17 @@ jobs:
       - run: bash -n alien_vision/av-entrypoint.sh
       - run: python -m py_compile alien_vision/av_agent_registry.py alien_vision/patch_pt_locale.py
       - run: node --check alien_vision/av-sidebar.js
+      - run: |
+          python - <<'PY'
+          import re, subprocess, tempfile
+          from pathlib import Path
+          for file in ('alien-vision-agents.html','alien-vision-performance.html'):
+              text = (Path('alien_vision') / file).read_text()
+              for script in re.findall(r'<script>(.*?)</script>', text, re.S):
+                  with tempfile.NamedTemporaryFile(suffix='.js', mode='w') as f:
+                      f.write(script); f.flush()
+                      subprocess.run(['node','--check',f.name], check=True)
+          PY
       - run: python alien_vision/patch_pt_locale.py web/public/locales/pt alien_vision/pt_pt_overrides.json
       - run: git diff --exit-code -- web/public/locales/pt
   build:
