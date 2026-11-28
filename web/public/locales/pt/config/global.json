@@ -1,1 +1,112 @@
-{}
+{
+  "face_recognition": {
+    "label": "Reconhecimento facial",
+    "description": "Definições de deteção e reconhecimento de rostos para todas as câmaras. Podem ser alteradas por câmara.",
+    "enabled": {
+      "label": "Ativar reconhecimento facial",
+      "description": "Ativa ou desativa o reconhecimento facial. Pode ser alterado por câmara."
+    },
+    "model_size": {
+      "label": "Tamanho do modelo",
+      "description": "Modelo de representação facial (pequeno ou grande). O maior pode exigir GPU."
+    },
+    "unknown_score": {
+      "label": "Limiar de rosto desconhecido",
+      "description": "Limiar para considerar um rosto como possível correspondência. Valores superiores são mais exigentes."
+    },
+    "detection_threshold": {
+      "label": "Limiar de deteção",
+      "description": "Confiança mínima para aceitar a deteção de um rosto."
+    },
+    "recognition_threshold": {
+      "label": "Limiar de reconhecimento",
+      "description": "Limiar de correspondência entre representações faciais."
+    },
+    "min_area": {
+      "label": "Área facial mínima",
+      "description": "Área mínima, em píxeis, do rosto detetado para tentar o reconhecimento."
+    },
+    "min_faces": {
+      "label": "Reconhecimentos mínimos",
+      "description": "Número mínimo de reconhecimentos antes de associar uma subetiqueta à pessoa."
+    },
+    "save_attempts": {
+      "label": "Tentativas guardadas",
+      "description": "Número de tentativas a conservar na lista de reconhecimentos recentes."
+    },
+    "blur_confidence_filter": {
+      "label": "Filtro de desfocagem",
+      "description": "Ajusta a confiança conforme a nitidez da imagem para reduzir falsos positivos."
+    },
+    "device": {
+      "label": "Dispositivo",
+      "description": "Permite selecionar um dispositivo específico. Consulte https://onnxruntime.ai/docs/execution-providers/ para mais informações."
+    }
+  },
+  "lpr": {
+    "label": "Leitura de matrículas",
+    "description": "Definições de reconhecimento de matrículas, limiares, formatos e matrículas conhecidas.",
+    "enabled": {
+      "label": "Ativar leitura de matrículas",
+      "description": "Ativa ou desativa a leitura de matrículas. Pode ser alterada por câmara."
+    },
+    "model_size": {
+      "label": "Tamanho do modelo",
+      "description": "Modelo de deteção e leitura de texto. O modelo pequeno é recomendado na maioria dos casos."
+    },
+    "detection_threshold": {
+      "label": "Limiar de deteção",
+      "description": "Confiança mínima para iniciar a leitura de caracteres de uma possível matrícula."
+    },
+    "min_area": {
+      "label": "Área mínima da matrícula",
+      "description": "Área mínima, em píxeis, para tentar reconhecer a matrícula."
+    },
+    "recognition_threshold": {
+      "label": "Limiar de reconhecimento",
+      "description": "Confiança mínima para associar a matrícula reconhecida como subetiqueta."
+    },
+    "min_plate_length": {
+      "label": "Comprimento mínimo",
+      "description": "Número mínimo de caracteres para considerar a matrícula válida."
+    },
+    "format": {
+      "label": "Formato da matrícula (regex)",
+      "description": "Expressão regular opcional para validar o formato das matrículas."
+    },
+    "match_distance": {
+      "label": "Distância de correspondência",
+      "description": "Número de caracteres diferentes permitido ao comparar matrículas detetadas com matrículas conhecidas."
+    },
+    "known_plates": {
+      "label": "Matrículas conhecidas",
+      "description": "Lista de matrículas ou expressões regulares para acompanhamento ou alertas específicos."
+    },
+    "enhancement": {
+      "label": "Melhoria da imagem",
+      "description": "Nível de melhoria (0–10) antes da leitura. Valores superiores a 5 podem ser úteis apenas à noite e devem ser usados com cautela."
+    },
+    "debug_save_plates": {
+      "label": "Guardar imagens de diagnóstico",
+      "description": "Guarda recortes de matrículas para diagnosticar o desempenho da leitura."
+    },
+    "device": {
+      "label": "Dispositivo",
+      "description": "Permite selecionar um dispositivo específico. Consulte https://onnxruntime.ai/docs/execution-providers/ para mais informações."
+    },
+    "replace_rules": {
+      "label": "Regras de substituição",
+      "description": "Regras de expressões regulares para normalizar matrículas antes da comparação.",
+      "pattern": {
+        "label": "Expressão regular"
+      },
+      "replacement": {
+        "label": "Texto de substituição"
+      }
+    },
+    "expire_time": {
+      "label": "Tempo de expiração",
+      "description": "Segundos após os quais uma matrícula deixa de ser seguida quando já não é visível (apenas câmaras dedicadas à leitura de matrículas)."
+    }
+  }
+}
