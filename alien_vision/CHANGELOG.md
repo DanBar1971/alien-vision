@@ -1,3 +1,9 @@
+# 0.1.2 — Alien Vision identity
+- Original cyan eye logo in the NVR and import screen; browser and launcher icons and document titles updated.
+- Retain Frigate+ service name and upstream license notices.
+- No changes to the video engine, detectors, YAML, database or retention.
+- Container build and browser verification pending.
+
 # 0.1.1 — Automatic NVR entry
 - Open the native NVR automatically when the running API reports configured cameras.
 - Keep first-run import and explicit manual reimport (?import=1).
