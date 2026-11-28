@@ -1,5 +1,5 @@
 # 0.1.8 — NEXO IA & unified desktop shell
-- Translate the actual global and per-camera face/LPR configuration forms and selected advanced controls. Additional unrelated untranslated fields remain.
+- Translate all 609 missing field labels in global and per-camera forms, complete face/LPR forms and selected advanced controls. Total 1,133 reviewed or inserted PT-PT entries across seven namespaces; unrelated field descriptions and other namespaces remain incomplete.
 - Embed Desempenho and NEXO IA in the existing desktop NVR shell, retaining native navigation. Replace the exact Frigate+ settings menu action with NEXO IA when matched; retain upstream compatibility APIs.
 - Persistent authenticated private-LAN IPv4 agent registry, up to 8 endpoints, configurable face/plate roles. Registration only: no external calls, credential storage, image dispatch or inference.
 - NAS archive remains manual-first and MP4-only; no biometric export or retention deletion.
