@@ -355,6 +355,15 @@
         "savedPlaceholder"
       ],
       "value": "Guardado — deixe em branco para manter o valor atual"
+    },
+    {
+      "keys": [
+        "menu",
+        "language",
+        "be"
+      ],
+      "value": "Bielorrusso",
+      "add_missing": true
     }
   ],
   "components/dialog.json": [
@@ -2144,6 +2153,1158 @@
         "description"
       ],
       "value": "Siga os passos abaixo para adicionar uma câmara nova no seu ALIEN VISION."
+    },
+    {
+      "keys": [
+        "menu",
+        "general"
+      ],
+      "value": "Geral",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalConfig"
+      ],
+      "value": "Configuração global",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "system"
+      ],
+      "value": "Sistema",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "integrations"
+      ],
+      "value": "Integrações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "uiSettings"
+      ],
+      "value": "Interface",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalDetect"
+      ],
+      "value": "Deteção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalRecording"
+      ],
+      "value": "Gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalSnapshots"
+      ],
+      "value": "Capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalFfmpeg"
+      ],
+      "value": "FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalMotion"
+      ],
+      "value": "Movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalObjects"
+      ],
+      "value": "Objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalReview"
+      ],
+      "value": "Análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalAudioEvents"
+      ],
+      "value": "Deteção de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalLivePlayback"
+      ],
+      "value": "Vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "globalTimestampStyle"
+      ],
+      "value": "Data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemDatabase"
+      ],
+      "value": "Base de dados",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemTls"
+      ],
+      "value": "TLS",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemAuthentication"
+      ],
+      "value": "Autenticação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemNetworking"
+      ],
+      "value": "Rede",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemProxy"
+      ],
+      "value": "Proxy",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemUi"
+      ],
+      "value": "Interface",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemLogging"
+      ],
+      "value": "Registos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemEnvironmentVariables"
+      ],
+      "value": "Variáveis de ambiente",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemTelemetry"
+      ],
+      "value": "Telemetria",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemBirdseye"
+      ],
+      "value": "Vista geral",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemFfmpeg"
+      ],
+      "value": "FFmpeg",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemDetectorsAndModel"
+      ],
+      "value": "Detetores e modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemMqtt"
+      ],
+      "value": "MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "systemGo2rtcStreams"
+      ],
+      "value": "Streams go2rtc",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "integrationSemanticSearch"
+      ],
+      "value": "Pesquisa semântica",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "integrationGenerativeAi"
+      ],
+      "value": "IA generativa",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "integrationFaceRecognition"
+      ],
+      "value": "Reconhecimento facial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "integrationLpr"
+      ],
+      "value": "Leitura de matrículas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "integrationObjectClassification"
+      ],
+      "value": "Classificação de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "integrationAudioTranscription"
+      ],
+      "value": "Transcrição de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraDetect"
+      ],
+      "value": "Deteção de objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraFfmpeg"
+      ],
+      "value": "Streams (FFmpeg)",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraRecording"
+      ],
+      "value": "Gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraSnapshots"
+      ],
+      "value": "Capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraMotion"
+      ],
+      "value": "Movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraObjects"
+      ],
+      "value": "Objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraConfigReview"
+      ],
+      "value": "Análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraAudioEvents"
+      ],
+      "value": "Deteção de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraAudioTranscription"
+      ],
+      "value": "Transcrição de áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraNotifications"
+      ],
+      "value": "Notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraLivePlayback"
+      ],
+      "value": "Vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraBirdseye"
+      ],
+      "value": "Vista geral",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraFaceRecognition"
+      ],
+      "value": "Reconhecimento facial",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraLpr"
+      ],
+      "value": "Leitura de matrículas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraMqttConfig"
+      ],
+      "value": "MQTT",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraOnvif"
+      ],
+      "value": "ONVIF",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraUi"
+      ],
+      "value": "Interface da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraTimestampStyle"
+      ],
+      "value": "Data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "cameraMqtt"
+      ],
+      "value": "MQTT da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "maintenance"
+      ],
+      "value": "Manutenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "mediaSync"
+      ],
+      "value": "Sincronizar multimédia",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "menu",
+        "regionGrid"
+      ],
+      "value": "Grelha de regiões",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "globalConfig"
+      ],
+      "value": "Configuração global — ALIEN VISION",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "cameraConfig"
+      ],
+      "value": "Configuração da câmara — ALIEN VISION",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "detectorsAndModel"
+      ],
+      "value": "Detetores e modelo — ALIEN VISION",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "maintenance"
+      ],
+      "value": "Manutenção — ALIEN VISION",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "documentTitle",
+        "profiles"
+      ],
+      "value": "Perfis — ALIEN VISION",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenGlobal"
+      ],
+      "value": "Valor global substituído",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenGlobalTooltip"
+      ],
+      "value": "Esta câmara substitui as definições globais desta secção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenGlobalHeading_one"
+      ],
+      "value": "Esta câmara substitui {{count}} campo da configuração global:",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenGlobalHeading_other"
+      ],
+      "value": "Esta câmara substitui {{count}} campos da configuração global:",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenGlobalNoDeltas"
+      ],
+      "value": "Esta câmara substitui a configuração global, mas os valores são iguais.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenBaseConfig"
+      ],
+      "value": "Valor base substituído",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenBaseConfigTooltip"
+      ],
+      "value": "O perfil {{profile}} substitui as definições desta secção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenBaseConfigHeading_one"
+      ],
+      "value": "O perfil {{profile}} substitui {{count}} campo da configuração base:",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenBaseConfigHeading_other"
+      ],
+      "value": "O perfil {{profile}} substitui {{count}} campos da configuração base:",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenBaseConfigNoDeltas"
+      ],
+      "value": "O perfil {{profile}} substitui esta secção, mas os valores são iguais.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "label_one"
+      ],
+      "value": "Alterado em {{count}} câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "label_other"
+      ],
+      "value": "Alterado em {{count}} câmaras",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "tooltip_one"
+      ],
+      "value": "{{count}} câmara substitui valores nesta secção. Clique para ver os detalhes.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "tooltip_other"
+      ],
+      "value": "{{count}} câmaras substituem valores nesta secção. Clique para ver os detalhes.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "heading_one"
+      ],
+      "value": "Esta secção global tem campos substituídos em {{count}} câmara.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "heading_other"
+      ],
+      "value": "Esta secção global tem campos substituídos em {{count}} câmaras.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "othersField_one"
+      ],
+      "value": "Mais {{count}}",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "othersField_other"
+      ],
+      "value": "Mais {{count}}",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "button",
+        "overriddenInCameras",
+        "profilePrefix"
+      ],
+      "value": "Perfil {{profile}}: {{fields}}",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "saveAllPreview",
+        "title"
+      ],
+      "value": "Alterações a guardar",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "saveAllPreview",
+        "scope",
+        "label"
+      ],
+      "value": "Âmbito",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "saveAllPreview",
+        "profile",
+        "label"
+      ],
+      "value": "Perfil",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "saveAllPreview",
+        "field",
+        "label"
+      ],
+      "value": "Campo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "saveAllPreview",
+        "value",
+        "label"
+      ],
+      "value": "Novo valor",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "general",
+        "liveDashboard",
+        "displayCameraNames",
+        "label"
+      ],
+      "value": "Mostrar sempre os nomes das câmaras",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "general",
+        "liveDashboard",
+        "liveFallbackTimeout",
+        "label"
+      ],
+      "value": "Tempo limite de vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraWizard",
+        "step3",
+        "rolesPopover",
+        "title"
+      ],
+      "value": "Funções do stream",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraWizard",
+        "step3",
+        "featuresPopover",
+        "title"
+      ],
+      "value": "Funcionalidades do stream",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraWizard",
+        "step4",
+        "issues",
+        "title"
+      ],
+      "value": "Validação de streams",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "title"
+      ],
+      "value": "Gerir câmaras",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "deleteCameraDialog",
+        "title"
+      ],
+      "value": "Eliminar câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "streams",
+        "title"
+      ],
+      "value": "Estado e detalhes da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "streams",
+        "label"
+      ],
+      "value": "Estado da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "streams",
+        "details",
+        "title"
+      ],
+      "value": "Editar dados da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "profiles",
+        "title"
+      ],
+      "value": "Definições da câmara por perfil",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "cameraType",
+        "title"
+      ],
+      "value": "Tipo de câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "cameraType",
+        "label"
+      ],
+      "value": "Tipo de câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "clone",
+        "title"
+      ],
+      "value": "Copiar definições da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraManagement",
+        "clone",
+        "source",
+        "label"
+      ],
+      "value": "Câmara de origem",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraReview",
+        "title"
+      ],
+      "value": "Definições de análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraReview",
+        "object_descriptions",
+        "title"
+      ],
+      "value": "Descrição de objetos por IA",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraReview",
+        "review_descriptions",
+        "title"
+      ],
+      "value": "Descrição de eventos por IA",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraReview",
+        "reviewClassification",
+        "title"
+      ],
+      "value": "Classificação de eventos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "form",
+        "polygonDrawing",
+        "revertOverride",
+        "title"
+      ],
+      "value": "Repor configuração base",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "zones",
+        "enabled",
+        "title"
+      ],
+      "value": "Ativada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "motionMasks",
+        "name",
+        "title"
+      ],
+      "value": "Nome",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "objectMasks",
+        "name",
+        "title"
+      ],
+      "value": "Nome",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "masksAndZones",
+        "masks",
+        "enabled",
+        "title"
+      ],
+      "value": "Ativada",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "users",
+        "dialog",
+        "form",
+        "password",
+        "requirements",
+        "title"
+      ],
+      "value": "Requisitos da palavra-passe:",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "users",
+        "dialog",
+        "form",
+        "currentPassword",
+        "title"
+      ],
+      "value": "Palavra-passe atual",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "detectorsAndModel",
+        "title"
+      ],
+      "value": "Detetores e modelo",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "triggers",
+        "wizard",
+        "title"
+      ],
+      "value": "Criar acionador",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "maintenance",
+        "title"
+      ],
+      "value": "Manutenção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "maintenance",
+        "sync",
+        "title"
+      ],
+      "value": "Sincronizar multimédia",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "maintenance",
+        "regionGrid",
+        "title"
+      ],
+      "value": "Grelha de regiões",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "global",
+        "title"
+      ],
+      "value": "Definições globais",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "camera",
+        "title"
+      ],
+      "value": "Definições da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "detect",
+        "title"
+      ],
+      "value": "Deteção",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "detectors",
+        "title"
+      ],
+      "value": "Detetores",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "record",
+        "title"
+      ],
+      "value": "Gravação",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "snapshots",
+        "title"
+      ],
+      "value": "Capturas",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "motion",
+        "title"
+      ],
+      "value": "Movimento",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "objects",
+        "title"
+      ],
+      "value": "Objetos",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "review",
+        "title"
+      ],
+      "value": "Análise",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "audio",
+        "title"
+      ],
+      "value": "Áudio",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "notifications",
+        "title"
+      ],
+      "value": "Notificações",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "live",
+        "title"
+      ],
+      "value": "Vídeo em direto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "configForm",
+        "timestamp_style",
+        "title"
+      ],
+      "value": "Data e hora",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "globalConfig",
+        "title"
+      ],
+      "value": "Configuração global",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "cameraConfig",
+        "title"
+      ],
+      "value": "Configuração da câmara",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "profiles",
+        "title"
+      ],
+      "value": "Perfis",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "go2rtcStreams",
+        "title"
+      ],
+      "value": "Streams go2rtc",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "birdseye",
+        "cameraOrder",
+        "label"
+      ],
+      "value": "Ordem das câmaras",
+      "add_missing": true
     }
   ],
   "views/faceLibrary.json": [
@@ -2397,6 +3558,73 @@
         "nofaces"
       ],
       "value": "Sem rostos disponíveis"
+    },
+    {
+      "keys": [
+        "train",
+        "titleShort"
+      ],
+      "value": "Recentes",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "train",
+        "emptyNoLibrary",
+        "title"
+      ],
+      "value": "Carregar um rosto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "train",
+        "emptyNoLibrary",
+        "description"
+      ],
+      "value": "Adicione pelo menos um rosto à biblioteca para utilizar o reconhecimento facial.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "reclassifyFaceAs"
+      ],
+      "value": "Reclassificar rosto como:",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "reclassifyFace"
+      ],
+      "value": "Reclassificar rosto",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "toast",
+        "success",
+        "deletedName_zero"
+      ],
+      "value": "Coleção vazia eliminada com sucesso.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "toast",
+        "success",
+        "reclassifiedFace"
+      ],
+      "value": "Rosto reclassificado com sucesso.",
+      "add_missing": true
+    },
+    {
+      "keys": [
+        "toast",
+        "error",
+        "reclassifyFailed"
+      ],
+      "value": "Não foi possível reclassificar o rosto: {{errorMessage}}",
+      "add_missing": true
     }
   ],
   "views/events.json": [
