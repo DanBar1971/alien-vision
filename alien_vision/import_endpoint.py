@@ -33,6 +33,12 @@ def alien_vision_import(body: Any = Body(media_type="text/plain")):
 # Performance Manager: explicit allowlist, no camera credentials or media.
 from frigate.api.av_performance import health as av_health
 from frigate.api.av_performance import start_archive as av_start_archive
+from frigate.api.av_performance import start_scheduler as av_start_scheduler
+
+
+@router.on_event("startup")
+def alien_vision_scheduler_startup():
+    av_start_scheduler()
 from fastapi import Request as AVRequest
 
 
