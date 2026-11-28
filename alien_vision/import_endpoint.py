@@ -40,6 +40,7 @@ from frigate.api.av_performance import start_scheduler as av_start_scheduler
 def alien_vision_scheduler_startup():
     av_start_scheduler()
     av_dispatch_start()
+    av_patrol_start()
 from fastapi import Request as AVRequest
 
 
@@ -170,3 +171,21 @@ def alien_vision_objects_post(body: dict = Body(...)):
         if set(body)!={"ip","request"}:raise ValueError("Pedido inválido.")
         return JSONResponse(content=av_object_request(body["ip"],body["request"]))
     except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+# PTZ patrol, limited to verified exterior HA camera entities.
+from frigate.api.av_patrol import public as av_patrol_public, save as av_patrol_save, pause as av_patrol_pause, start as av_patrol_start
+
+@router.get("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_patrol_get(request: AVRequest):
+    try:return JSONResponse(content=av_patrol_public(request.app.frigate_config.cameras))
+    except (ValueError,OSError):return JSONResponse(status_code=503,content={"message":"Rondas indisponíveis."})
+
+@router.put("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_patrol_save(request: AVRequest, body: dict = Body(...)):
+    try:return JSONResponse(content=av_patrol_save(body,request.app.frigate_config.cameras))
+    except (ValueError,OSError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.post("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_patrol_pause(request: AVRequest, body: dict = Body(...)):
+    try:return JSONResponse(content=av_patrol_pause(body,request.app.frigate_config.cameras))
+    except (ValueError,OSError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})

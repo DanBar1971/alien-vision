@@ -1,3 +1,7 @@
+# 0.1.21 — Rondas PTZ de dia e de noite
+- Perfis independentes por Camera-Sul/Norte, presets lidos do ONVIF, ida e volta à posição 1, tempo por posição, duração mínima de ronda e pausa configuráveis. Perfil solar via HA. Inicialmente desligados. Pausa manual temporária, aguarda movimento e ronda legada da Sul. Não altera autotracking. Teste físico de cada preset necessário.
+- Preserva iluminação PTZ, matrículas, NEXO CLASSIFY e configuração existente.
+
 # 0.1.20 — NEXO CLASSIFY
 - Menu Classificação abre o laboratório NEXO de objetos, com acesso à classificação nativa/Estados. Reutiliza registo e chave local existentes. Importação em lote, exemplos múltiplos, treino e teste manual no Acer. Exige autorização de objetos no NEXO v0.5.17; não encaminha automaticamente eventos nesta versão.
 
