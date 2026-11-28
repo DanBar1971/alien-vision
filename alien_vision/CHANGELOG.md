@@ -1,3 +1,10 @@
+# 0.1.4 — NEXO Performance (staging)
+- Read-only Performance Manager: camera FPS, interruptions, FFmpeg CPU, Coral latency, global CPU/RAM, storage and SQLite file size.
+- Admin-only, HA Ingress-only JSON contract `nexo.alien_vision.health.v1`.
+- Experimental NAS archive: explicit dry run or bounded manual copy of stable MP4 recordings to mounted SMB/NFS media. Verify SHA-256 for new copies, never overwrite or delete originals, no local fallback on mount loss. NAS must support hard-link publication. Existing equal-size files are skipped, not reverified.
+- No automatic archive, database backup, retention or codec changes. Existing stream tuning preserved.
+- Staging only; container build, NAS real mount and HA runtime tests required.
+
 # 0.1.3 — Frigate compatibility mode
 - Optional `frigate_compatibility` app configuration restores MQTT client ID and prefix `frigate` at startup and import.
 - Keep separate database and recordings; default remains isolated.
