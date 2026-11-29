@@ -58,7 +58,7 @@ console.log("Seeking stall recovery respects pause");
   const mutedVideo={...video,muted:false,seeking:false,play(){attempts++;return attempts===1?Promise.reject({name:"NotAllowedError"}):Promise.resolve();}};
   context.__avWaitAndPlay(mutedVideo);
   for(const fn of [...events.get("seeked")])fn();
-  await Promise.resolve();await Promise.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(attempts,2);assert(mutedVideo.muted);
   console.log("Autoplay mute fallback restored");
 })().catch(e=>{console.error(e);process.exitCode=1;});
