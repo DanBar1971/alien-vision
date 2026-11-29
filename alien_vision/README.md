@@ -59,3 +59,7 @@ The desktop sidebar opens same-origin embedded local panels. The Frigate+ settin
 ## 0.1.12 Ingress recovery
 
 The new sidebar JS is at /assets/av-sidebar-0112.js, matching the actual upstream nginx Ingress sub_filter. The image build runs an isolated localhost nginx smoke test with the real substitution rules and built index. The test verifies both Ingress and direct URLs, script MIME type and both pages. Browser tests still use a fixture of the desktop and settings shell; the real HA browser must be checked after installation. NEXO agent registration, API key and manual health/synthetic OCR tests from 0.1.11 are retained. The Acer's OCR engine must be installed locally; external facial recognition is not implemented. No camera imagery is dispatched. NAS settings are unchanged.
+
+## 0.1.24 Performance & Stability
+
+Recording history and VOD metadata queries use a two-task worker limiter and thread-local database connections; underlying query semantics and auth are unchanged. The Performance panel reports API latency (not browser playback), rolling resource history from stats emission and kernel disk counters. Samples are temporary and expire after one hour. No synthetic disk workload, no automatic camera changes, no DB migration. The ONVIF OSD button only reads existing camera profiles/overlays using the existing authenticated controller with a bounded timeout. It does not set OSD or prove support for SetOSD. Actual camera stream loss and browser playback require on-device validation.
