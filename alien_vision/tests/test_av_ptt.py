@@ -26,6 +26,7 @@ class PTTTests(unittest.TestCase):
     def test_rejected_claim_no_start(self):
         from unittest.mock import Mock
         session=Mock()
+        session.session=1
         session.exchange.return_value={"Ret":103}
         with patch.object(p,"send_raw") as raw:
             with self.assertRaises(ValueError):p.send_packets(session,b"\xd5"*320)
