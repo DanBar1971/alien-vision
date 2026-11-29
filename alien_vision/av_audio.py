@@ -8,6 +8,7 @@ import os
 import re
 import threading
 from urllib.parse import quote
+from pathlib import Path
 try:
     from frigate.api import av_dispatch as store
 except ImportError:
@@ -17,6 +18,23 @@ LOCK=threading.RLock()
 FIELDS={"speaker":r"media_player\.[a-z0-9_]{1,120}_speaker","speaker_volume":r"number\.[a-z0-9_]{1,120}_speaker_volume","microphone_volume":r"number\.[a-z0-9_]{1,120}_microphone_volume","siren":r"siren\.[a-z0-9_]{1,120}"}
 PATH=store.ROOT/"av_audio.json"
 MAX=128*1024
+SOUND_ROOT=Path('/av_media/ALIEN_AUDIO')
+SOUND_EXT={'.wav','.mp3','.ogg','.flac'}
+SOUND_MAX=5*1024*1024
+
+def sound_library():
+    # No recursion, symlinks, external URLs or automatic audio playback.
+    result=[]
+    try:
+        if SOUND_ROOT.is_symlink():return result
+        for item in SOUND_ROOT.iterdir():
+            if len(result)>=100:break
+            if item.is_symlink() or not item.is_file() or item.suffix.lower() not in SOUND_EXT:continue
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 _.-]{0,119}',item.name):continue
+            size=item.stat().st_size
+            if 0<size<=SOUND_MAX:result.append({'name':item.name,'bytes':size})
+    except OSError:return []
+    return sorted(result,key=lambda x:x['name'].casefold())
 
 def ha(method,path,body=None):
     token=os.environ.get("SUPERVISOR_TOKEN")
@@ -55,6 +73,11 @@ def entity_state(entity):
         for k in ("min","max","step"):
             x=attrs.get(k)
             if type(x) in (int,float) and math.isfinite(x):result[k]=x
+    if entity.startswith("siren."):
+        features=attrs.get("supported_features",0)
+        if type(features) is not int:features=0
+        result["timed"]=available and (features&19)==19
+        result["stop"]=available and bool(features&2)
     if entity.startswith("media_player."):
         features=attrs.get("supported_features",0)
         result["play_media"]=available and type(features) is int and bool(features&512)
@@ -117,7 +140,7 @@ def status(cameras,camera):
             except ValueError:result[field]={"entity":entity,"available":False,"state":"unavailable","associated":True}
         try:piper=entity_state("tts.piper")["available"]
         except ValueError:piper=False
-        return {"camera":camera,"entities":result,"piper":piper,"siren_control":False,"detected":detected}
+        return {"camera":camera,"entities":result,"piper":piper,"siren_control":bool(result.get("siren",{}).get("timed")),"detected":detected,"sounds":sound_library()}
 
 def command(cameras,body):
     if not isinstance(body,dict) or set(body)!={"camera","action","value","confirmed"} or body["confirmed"] is not True:raise ValueError("Confirma o comando manual.")
@@ -137,6 +160,29 @@ def command(cameras,body):
                 raise ValueError("Volume fora dos limites da entidade.")
             ha("POST","/services/number/set_value",{"entity_id":entity,"value":value})
             return {"status":"requested","entity":entity_state(entity)}
+        if action in ("siren_test","siren_stop"):
+            entity=validate_entity("siren",row.get("siren",""))
+            if not entity:raise ValueError("Associa primeiro a sirene da câmara.")
+            s=entity_state(entity)
+            if action=="siren_test":
+                if not s.get("timed") or s.get("state")!="off" or type(value) is not int or not 1<=value<=5:
+                    raise ValueError("Só são permitidos testes de 1–5 segundos em sirenes desligadas com duração e paragem nativas.")
+                ha("POST","/services/siren/turn_on",{"entity_id":entity,"duration":value})
+            else:
+                if value is not None or not s.get("stop"):raise ValueError("Paragem indisponível.")
+                ha("POST","/services/siren/turn_off",{"entity_id":entity})
+            return {"status":"requested","physical_confirmation":False}
+        if action=="play_sound":
+            entity=validate_entity("speaker",row.get("speaker",""))
+            if not entity:raise ValueError("Associa primeiro o altifalante.")
+            s=entity_state(entity)
+            if not s.get("play_media") or not s.get("stop") or s.get("state")!="idle":
+                raise ValueError("Altifalante ocupado, indisponível ou sem paragem.")
+            if not isinstance(value,str) or value not in {x["name"] for x in sound_library()}:
+                raise ValueError("Seleciona um ficheiro da biblioteca local.")
+            # HA resolves a local media source ID; no arbitrary URL from the browser.
+            ha("POST","/services/media_player/play_media",{"entity_id":entity,"media_content_id":"media-source://media_source/local/ALIEN_AUDIO/"+quote(value,safe=""),"media_content_type":"music"})
+            return {"status":"requested","physical_confirmation":False}
         if action in ("speak","stop"):
             entity=validate_entity("speaker",row.get("speaker",""))
             if not entity:raise ValueError("Associa primeiro o altifalante.")

@@ -53,3 +53,22 @@ class AudioTests(unittest.TestCase):
             result=m.status(self.cameras,"Camera-Sul")
             self.assertTrue(result["entities"]["microphone_volume"]["associated"])
             self.assertEqual(result["detected"],{})
+
+
+    def test_timed_siren_requires_features_and_confirmation(self):
+        mapping={**self.mapping,"siren":"siren.test"}
+        body={"camera":"Camera-Sul","action":"siren_test","value":3,"confirmed":True}
+        with patch.object(m,"read",return_value={"Camera-Sul":mapping}),patch.object(m,"entity_state",return_value={"available":True,"timed":False,"state":"off"}) as state,patch.object(m,"ha") as ha:
+            with self.assertRaises(ValueError):m.command(self.cameras,body)
+            ha.assert_not_called()
+            state.return_value={"available":True,"timed":True,"stop":True,"state":"off"}
+            with self.assertRaises(ValueError):m.command(self.cameras,dict(body,value=6))
+            m.command(self.cameras,body)
+            ha.assert_called_once_with("POST","/services/siren/turn_on",{"entity_id":"siren.test","duration":3})
+    def test_sound_library_only(self):
+        with patch.object(m,"read",return_value={"Camera-Sul":self.mapping}),patch.object(m,"entity_state",return_value={"play_media":True,"stop":True,"state":"idle"}),patch.object(m,"sound_library",return_value=[{"name":"Test.mp3","bytes":123}]),patch.object(m,"ha") as ha:
+            body={"camera":"Camera-Sul","action":"play_sound","value":"https://external.test/a.mp3","confirmed":True}
+            with self.assertRaises(ValueError):m.command(self.cameras,body)
+            ha.assert_not_called()
+            m.command(self.cameras,dict(body,value="Test.mp3"))
+            ha.assert_called_once_with("POST","/services/media_player/play_media",{"entity_id":"media_player.test_speaker","media_content_id":"media-source://media_source/local/ALIEN_AUDIO/Test.mp3","media_content_type":"music"})

@@ -2,6 +2,7 @@
 
 - Correct native menu GitHub link and restart label.
 - Scanner displays existing local ARP MAC entries when available; no additional network probe.
+- Manual local sound library through HA media source; bounded native-duration siren test and stop; unsupported devices remain disabled.
 - Consolidated release acceptance roadmap; no intermediate promotion.
 
 ## 0.1.35 (development)
