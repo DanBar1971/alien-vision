@@ -1,3 +1,10 @@
+## 0.1.30 (development)
+
+- Dedicated ALIEN SCANNER PRO sidebar module, responsive device list and video preview.
+- Show configured camera inventory before scanning; retain existing NVR controls.
+- Restrict camera-management and scanner routes to Supervisor ingress; version sidebar asset to avoid stale cache.
+- Network traffic inventory and ONVIF discovery remain roadmap items.
+
 ## 0.1.29 (development)
 
 - Temporary scanner video preview: known cameras through Frigate; newly discovered RTSP candidates via bounded FFmpeg preview with explicitly supplied path/credentials.

@@ -35,7 +35,7 @@ def networks(cameras):
     return sorted({str(ipaddress.ip_network(ip+"/24",strict=False)) for ip in known(cameras)})
 
 def inventory(cameras):
-    return {"networks":networks(cameras),"ports":PORTS,"max_hosts":254,"automatic":False}
+    return {"networks":networks(cameras),"ports":PORTS,"max_hosts":254,"automatic":False,"known_cameras":[{"ip":ip,"names":names} for ip,names in sorted(known(cameras).items())]}
 
 def probe_host(ip):
     opened=[]

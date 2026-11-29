@@ -11,10 +11,10 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
     (base / "assets").mkdir()
-    (base / "assets" / "av-sidebar-0124.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    (base / "assets" / "av-sidebar-0130.js").write_bytes((root / "av-sidebar.js").read_bytes())
     (base / "assets" / "av-theme-0124.js").write_bytes((root / "av-theme.js").read_bytes())
     (base / "assets" / "av-theme-0124.css").write_bytes((root / "av-theme.css").read_bytes())
-    for name in ("performance", "agents", "settings", "plates", "objects"):
+    for name in ("performance", "agents", "settings", "plates", "objects", "scanner"):
         (base / f"alien-vision-{name}.html").write_text(
             '<html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/av-theme-0124.css"><script src="./assets/av-theme-0124.js"></script></head><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
         )
@@ -37,7 +37,7 @@ function openNativeMenu(){
   document.getElementById('popup-settings').onclick=e=>{e.preventDefault();history.pushState({},'','./settings');wrap.remove();};
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('#native-popup')?.remove();document.querySelector('#native-dialog')?.remove();}});
-</script><script src="/ingress/test/assets/av-sidebar-0124.js" defer></script></body></html>""")
+</script><script src="/ingress/test/assets/av-sidebar-0130.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -55,7 +55,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             assert page.url==url
             # Reproduce the actual bug: native settings dropdown portals to body
             # at z-50 and extends horizontally over the embedded module.
-            for selector in (".av-plates-entry", ".av-performance-entry", ".av-agent-entry", ".av-settings-entry", "#classify"):
+            for selector in (".av-plates-entry", ".av-performance-entry", ".av-agent-entry", ".av-settings-entry", ".av-scanner-entry", "#classify"):
                 page.locator(selector).click()
                 page.locator("#av-nexo-panel iframe").wait_for()
                 page.locator("#native-settings").click()
@@ -74,6 +74,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
                 page.locator("#popup-settings").click()
                 page.locator("#av-nexo-panel").wait_for(state="detached")
                 page.evaluate("history.replaceState({},'', './')")
+            page.locator(".av-scanner-entry").click()
+            page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="scanner").wait_for()
+            assert page.locator(".av-scanner-entry").get_attribute("aria-current")=="page"
             page.locator(".av-plates-entry").click()
             page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="plates").wait_for()
             assert page.locator(".av-plates-entry").get_attribute("aria-current")=="page"

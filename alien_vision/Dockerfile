@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.29
+ARG BUILD_VERSION=0.1.30
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
@@ -17,6 +17,7 @@ COPY alien-vision-plates.html /opt/frigate/web/alien-vision-plates.html
 COPY av_ptz.py /opt/frigate/frigate/ptz/av_ptz.py
 COPY patch_ptz.py /tmp/patch_ptz.py
 COPY alien-vision-settings.html /opt/frigate/web/alien-vision-settings.html
+COPY alien-vision-scanner.html /opt/frigate/web/alien-vision-scanner.html
 COPY av_monitor.py av_record_worker.py av_osd.py av_camera_manager.py av_camera_scanner.py av_camera_preview.py /opt/frigate/frigate/api/
 COPY patch_record_worker.py /tmp/patch_record_worker.py
 COPY av_performance.py /opt/frigate/frigate/api/av_performance.py
@@ -28,7 +29,7 @@ COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
 COPY av-entrypoint.sh /usr/local/bin/av-entrypoint.sh
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0124.js
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0130.js
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0124.js
 COPY av-theme.css /opt/frigate/web/assets/av-theme-0124.css
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg

@@ -83,6 +83,7 @@ def frames(executable,url):
         if process is not None:
             if process.poll() is None:
                 process.kill()
-            process.wait(timeout=3)
-            process.stdout.close()
+            try:process.wait(timeout=3)
+            except subprocess.TimeoutExpired:pass
+            finally:process.stdout.close()
         LOCK.release()
