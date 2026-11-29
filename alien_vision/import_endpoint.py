@@ -204,3 +204,18 @@ def alien_vision_osd(request: AVRequest, camera: str):
         return JSONResponse(status_code=400,content={"status":"not_configured","profiles":[]})
     from frigate.api.av_osd import probe
     return JSONResponse(content=probe(request.app.onvif, camera))
+
+
+# Camera Manager: explicit, read-only DVRIP diagnostic.
+from frigate.api.av_camera_manager import inventory as av_camera_inventory, discover as av_camera_discover
+
+@router.get("/alien-vision/camera-manager", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_camera_manager(request: AVRequest):
+    return JSONResponse(content=av_camera_inventory(request.app.frigate_config.cameras))
+
+@router.post("/alien-vision/camera-manager/probe", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_camera_manager_probe(request: AVRequest, body: dict = Body(...)):
+    if set(body)!={"camera"} or not isinstance(body["camera"],str):
+        return JSONResponse(status_code=400,content={"message":"Pedido inválido."})
+    try:return JSONResponse(content=av_camera_discover(request.app.frigate_config.cameras,body["camera"]))
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})

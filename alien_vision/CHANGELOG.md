@@ -1,3 +1,9 @@
+## 0.1.25 (development; not released)
+
+- Manual read-only DVRIP diagnostic in Camera Manager.
+- No stream or camera configuration changes.
+- Plain DVRIP only; encrypted login and write operations pending.
+
 # 0.1.24 — Performance & Stability
 - Processa quatro consultas de histórico/VOD fora do ciclo assíncrono da API, com limite de duas simultâneas e ligações SQLite por thread. Mantém consultas, permissões e respostas originais. Não elimina nem altera a base de dados.
 - Desempenho: amostras de CPU/RAM durante uma hora, média e máximo, latência/ocupação I/O dos discos observáveis no kernel, tempos de execução do histórico, avisos por câmara.

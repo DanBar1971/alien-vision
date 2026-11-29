@@ -1,0 +1,5 @@
+# ALIEN CAMERA Manager
+
+0.1.25: opt-in diagnostics on configured private ONVIF IP, plain DVRIP capabilities and title readout. Unknown is not unsupported. No configuration writes. Test Camera-Sul first. Compare RTSP/DVRIP separately before changing recording.
+
+Next: encrypted DVRIP, read-back verified OSD edits with rollback, native light/PTZ, manual timed siren, authenticated push-to-talk via go2rtc or native OPTalk, Piper TTS and local sounds, SD playback, capability registry, NEXO authorization and audit. No automatic actions or internet dependency by default. Camera credentials never returned to UI. Sources: OpenIPC/python-dvr, dbuezas/icsee-ptz, hiago-santos/icsee-playback, aleksandarhorvat/icsee-client-app, AlexxIT/go2rtc, LucaCraft89/xm-cam-talk, Xiongmai Camera Bridge. Verify licenses before copying code. 
