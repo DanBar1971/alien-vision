@@ -7,6 +7,7 @@ import math
 import os
 import re
 import threading
+import subprocess
 from urllib.parse import quote
 from pathlib import Path
 try:
@@ -149,6 +150,13 @@ def command(cameras,body):
     value=body["value"]
     with LOCK:
         row=read().get(camera,{})
+        if action=="restore_sounds":
+            if value is not None:raise ValueError("Pedido inválido.")
+            try:
+                p=subprocess.run(["python3","/opt/frigate/av_seed_sounds.py","install"],capture_output=True,timeout=10)
+                if p.returncode:raise ValueError("Não foi possível instalar os sons locais.")
+            except (OSError,subprocess.TimeoutExpired):raise ValueError("Instalação dos sons indisponível.") from None
+            return {"status":"restored","sounds":sound_library()}
         if action in ("speaker_volume","microphone_volume"):
             entity=validate_entity(action,row.get(action,""))
             if not entity:raise ValueError("Associa primeiro a entidade.")

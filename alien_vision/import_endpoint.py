@@ -305,3 +305,22 @@ def alien_vision_sd_index(request: AVRequest, body: dict = Body(...)):
     try:return JSONResponse(content=query(request.app.frigate_config.cameras,body),
         headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+
+@router.post("/alien-vision/sd-download", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_sd_download(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_sd_transfer import download
+    from fastapi.responses import StreamingResponse
+    try:f,size=download(request.app.frigate_config.cameras,body)
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    def chunks():
+        try:
+            while data:=f.read(65536):yield data
+        finally:f.close()
+    return StreamingResponse(chunks(),media_type="application/octet-stream",headers={"Content-Length":str(size),"Cache-Control":"no-store","Content-Disposition":'attachment; filename="recording.dvrip"'})
+
+@router.post("/alien-vision/sd-storage", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_sd_storage(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_sd_transfer import storage
+    try:return JSONResponse(content=storage(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})

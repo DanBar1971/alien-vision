@@ -1,10 +1,11 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.37
+ARG BUILD_VERSION=0.1.38
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
 COPY LICENSE.icsee-ptz /opt/frigate/LICENSE.icsee-ptz
+COPY LICENSE.icsee-playback /opt/frigate/LICENSE.icsee-playback
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
 COPY av_agent_registry.py /opt/frigate/frigate/api/av_agent_registry.py
 COPY av_dispatch.py /opt/frigate/frigate/api/av_dispatch.py
@@ -21,6 +22,7 @@ COPY alien-vision-scanner.html /opt/frigate/web/alien-vision-scanner.html
 COPY alien-vision-audio.html /opt/frigate/web/alien-vision-audio.html
 COPY alien-vision-sd.html /opt/frigate/web/alien-vision-sd.html
 COPY av_sd_index.py /opt/frigate/frigate/api/av_sd_index.py
+COPY av_sd_transfer.py /opt/frigate/frigate/api/av_sd_transfer.py
 COPY av_audio.py /opt/frigate/frigate/api/av_audio.py
 COPY av_talk.py /opt/frigate/frigate/api/av_talk.py
 COPY av_ptt.py /opt/frigate/frigate/api/av_ptt.py
@@ -38,7 +40,7 @@ COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
 COPY SOUNDS.md /opt/frigate/av-sound-credits.md
 RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0137.js
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0138.js
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0124.js
 COPY av-theme.css /opt/frigate/web/assets/av-theme-0124.css
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg

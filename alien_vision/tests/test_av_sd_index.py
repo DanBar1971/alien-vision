@@ -23,7 +23,12 @@ class SDIndexTests(unittest.TestCase):
             q.exchange.return_value={"Ret":100,"OPFileQuery":[{"BeginTime":"2026-11-29 01:00:00","EndTime":"2026-11-29 01:05:00","FileName":"private"}]}
             result=s.query(self.cameras,self.body)
             self.assertEqual(result["status"],"complete")
-            self.assertEqual(result["recordings"],[{"start":"2026-11-29 01:00:00","end":"2026-11-29 01:05:00"}])
+            self.assertEqual(len(result["recordings"]),1)
+            row=result["recordings"][0]
+            self.assertEqual(row["start"],"2026-11-29 01:00:00")
+            self.assertEqual(row["end"],"2026-11-29 01:05:00")
+            self.assertEqual(s.resolve("Sul",row["download_id"])["FileName"],"private")
+            with self.assertRaises(ValueError):s.resolve("other",row["download_id"])
             self.assertEqual(q.exchange.call_args.args[0],1440)
             q.exchange.assert_called_once()
     def test_auth_failure(self):

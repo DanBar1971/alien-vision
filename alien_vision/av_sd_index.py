@@ -4,10 +4,34 @@ Only explicitly selected, configured local cameras and credentials.
 """
 from datetime import datetime,timedelta
 import socket
+import secrets
+import time
+import threading
 try:
     from frigate.api import av_camera_manager as cm
 except ImportError:
     import av_camera_manager as cm
+
+TOKENS={}
+TOKEN_LOCK=threading.Lock()
+def ticket(camera,item):
+    name=item.get("FileName")
+    if not isinstance(name,str) or not name or len(name)>512 or not all(c.isprintable() for c in name):return None
+    now=time.monotonic()
+    with TOKEN_LOCK:
+        for k,v in list(TOKENS.items()):
+            if v[0]<=now:TOKENS.pop(k,None)
+        while len(TOKENS)>=512:TOKENS.pop(next(iter(TOKENS)))
+        key=secrets.token_urlsafe(24)
+        TOKENS[key]=(now+900,camera,{"FileName":name,"BeginTime":item["BeginTime"],"EndTime":item["EndTime"],"Channel":0})
+        return key
+
+def resolve(camera,key):
+    if not isinstance(key,str) or len(key)>64:raise ValueError("Referência inválida.")
+    with TOKEN_LOCK:
+        v=TOKENS.get(key)
+        if not v or v[0]<=time.monotonic() or v[1]!=camera:raise ValueError("Repete a consulta SD para renovar a referência.")
+        return dict(v[2])
 
 def interval(start,end):
     try:
@@ -53,7 +77,7 @@ def query(cameras,body):
                 a,b=clean_time(item.get("BeginTime")),clean_time(item.get("EndTime"))
                 if not a or not b or b<a:continue
                 # Do not expose device paths or accept them back as user inputs.
-                rows.append({"start":a,"end":b})
+                rows.append({"start":a,"end":b,"download_id":ticket(name,item)})
             return {"status":"complete","recordings":rows,"possibly_truncated":len(raw)>=64,
                     "invalid_entries":min(len(raw),64)-len(rows)}
     except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError):

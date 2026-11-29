@@ -203,8 +203,9 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     if(camera!==controlsCamera){controlsCamera=camera;settingsButton?.remove();soundButton?.remove();settingsButton=soundButton=null;}
     if(!control||!camera){settingsButton?.remove();soundButton?.remove();settingsButton=soundButton=null;return;}
     const make=(label,cls,caption,fn)=>{const b=document.createElement("button");b.type="button";b.className=(control.querySelector("button")?.className||"")+" "+cls;b.classList.remove("av-control-hidden");b.setAttribute("aria-label",label);b.title=label;b.textContent=caption;b.style.cssText="min-width:36px;padding:8px";b.onclick=e=>{e.preventDefault();e.stopPropagation();fn(camera);};control.append(b);return b;};
-    if(!settingsButton?.isConnected||settingsButton.parentElement!==control){settingsButton?.remove();settingsButton=make("Escolher botões da câmara","av-control-settings","⚙",openControlSettings);}
+    if(!settingsButton?.isConnected||settingsButton.parentElement!==control){settingsButton?.remove();settingsButton=make("Escolher botões da câmara","av-control-settings","☰",openControlSettings);}
     if(!soundButton?.isConnected||soundButton.parentElement!==control){soundButton?.remove();soundButton=make("Sons rápidos","av-quick-sound","♫",openSounds);}
+    settingsButton.style.order="9999";if(control.lastElementChild!==settingsButton)control.append(settingsButton);
     const p=preferences(camera);for(const b of control.querySelectorAll("button")){const kind=controlKind(b);if(kind)b.classList.toggle("av-control-hidden",!p[kind]);}
   }
   let sessionBanner=null,sessionBusy=false,lastSessionCheck=0;

@@ -1,3 +1,10 @@
+## 0.1.38 (development)
+
+- Always place camera control selection menu last, with hamburger icon.
+- Restore bundled sound library on demand; never overwrite existing files.
+- Experimental bounded native DVRIP SD download, with server-side expiring references, and read-only StorageInfo maintenance.
+- No formatting, deletion, MP4 conversion, or hardware compatibility claims.
+
 ## 0.1.37 (development)
 
 - Mobile module launcher for all custom modules; preserve native navigation.
