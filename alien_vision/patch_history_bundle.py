@@ -106,9 +106,46 @@ def patch_grid_aspect(root):
     p.write_text(s[:m.start()]+replacement+s[m.end():])
     print("ALIEN VISION: default live grid aspect preference patched",p.name)
 
+
+def verify_native_history(root):
+    # Fail the build if the original recording configuration or controller
+    # disappeared, or if any of our prior playback hooks remain in native JS.
+    native=[p for p in (root/"assets").rglob("*.js") if not p.name.startswith("av-")]
+    buffers=controllers=0
+    for p in native:
+        s=p.read_text()
+        buffers+=len(list(ANCHOR.finditer(s)))
+        if "waitAndPlay()" in s and "seekToTimelineItem(" in s and "ManagedMediaSource" in s:
+            controllers+=1
+        if any(x in s for x in ("__avBindHistoryHls","__avWaitAndPlay","__avCancelSeekPlay","__avHistorySource")):
+            raise RuntimeError("Unexpected custom recording playback hook in "+p.name)
+    if buffers!=1 or controllers!=1:
+        raise RuntimeError(f"Native recording verification failed: buffers={buffers}, controllers={controllers}")
+    print("ALIEN VISION: original Frigate HLS and seek controller verified")
+
+def version_native_assets(root):
+    # The upstream hashed filenames do not change when our build patches
+    # their contents. Give the entire native JS graph a new namespace
+    # so cached imports from 0.1.39–0.1.46 cannot be reused.
+    files=[p for p in (root/"assets").rglob("*.js") if not p.name.startswith("av-")]
+    names={p.name:p.stem+"-av0147.js" for p in files}
+    if not files or len(names)!=len(files):
+        raise RuntimeError("Missing or duplicate native asset basename")
+    pattern=re.compile(r'(?<![A-Za-z0-9_.-])(?:'+"|".join(re.escape(n) for n in sorted(names,key=len,reverse=True))+r')(?![A-Za-z0-9_.-])')
+    for p in root.rglob("*"):
+        if not p.is_file() or p.suffix not in (".js",".html",".json",".webmanifest",".css",".mjs"):continue
+        if p.name.startswith("av-"):continue
+        s=p.read_text()
+        updated=pattern.sub(lambda m:names[m.group()],s)
+        if updated!=s:p.write_text(updated)
+    for p in files:
+        p.rename(p.with_name(names[p.name]))
+    print("ALIEN VISION: versioned",len(files),"native JS assets")
+
 if __name__=="__main__":
     root=Path("/opt/frigate/web")
-    patch(root)
-    patch_seek_controller(root)
+    # Leave pinned Frigate recording playback and seek controller untouched.
     patch_live_aspect(root)
     patch_grid_aspect(root)
+    verify_native_history(root)
+    version_native_assets(root)

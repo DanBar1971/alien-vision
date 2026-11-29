@@ -1,3 +1,9 @@
+## 0.1.47 (development)
+
+- Isolate recurring recording playback regression: restore original Frigate HLS buffer, seek controller, playlist selection and playback behavior. Remove custom history runtime from the image. Preserve live aspect patches and all other modules.
+- Version native JavaScript asset graph to prevent browser reuse of previously modified bundles. Build verifies original player anchors and absence of custom history hooks.
+- No changes to recordings, motion previews, camera settings or audio library. Physical playback validation required.
+
 ## 0.1.46 (development)
 
 - Individual recording HLS: optional native discontinuity-aware VOD route, automatic preference for Norte/Sul, normal mode remains selectable. Browser-local choice and explicit reload. No transcoding or recording changes.

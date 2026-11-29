@@ -60,9 +60,14 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'window.baseUrl="' + prefix + '/"' in html
         direct, _ = fetch("/", ingress=False)
         assert 'src="' + asset + '"' in direct, "Direct URL not rewritten"
-        assert 'src="' + prefix + '/assets/av-history-0146.js"' in html
-        history, mime = fetch("/assets/av-history-0146.js")
-        assert "__avBindHistoryHls" in history and mime == "application/javascript"
+        assert "av-history-" not in html, "Custom history runtime must not load"
+        native = re.search(r'<script\b[^>]*src="([^"]+-av0147\.js)"', html)
+        assert native, "Versioned native entry missing"
+        entry = native.group(1)
+        assert entry.startswith(prefix+"/assets/"), entry
+        script_native, mime = fetch(entry[len(prefix):])
+        assert script_native and mime=="application/javascript"
+        assert not any((root/"assets").rglob("av-history-*.js")), "Old recording hooks still installed"
         script, mime = fetch(asset)
         assert mime == "application/javascript"
         assert "av-performance-entry" in script and "av-agent-entry" in script and "av-scanner-entry" in script and "av-audio-entry" in script and "av-sd-entry" in script

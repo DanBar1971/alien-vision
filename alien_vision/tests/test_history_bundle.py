@@ -53,3 +53,19 @@ class HistoryBundleTests(unittest.TestCase):
             f.write_text('const r=c.detect.width/c.detect.height;let x=r>2?`${g&&"col-span-2"} aspect-wide`:r<1?`${g&&"row-span-2 h-full"} aspect-tall`:"aspect-video";const a=c.live.streams||{};')
             p.patch_grid_aspect(root)
             self.assertIn('globalThis.__avLiveAspect?.(c.name,',f.read_text())
+
+
+    def test_native_history_and_cache_namespace(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);assets=root/"assets";assets.mkdir()
+            src='const a={maxBufferLength:10,maxBufferSize:2e7,startPosition:b.startPosition};class C{waitAndPlay(){return new Promise(e=>{if("ManagedMediaSource"in window)e()})}seekToTimelineItem(t){}}'
+            (assets/"player-abc.js").write_text(src)
+            (assets/"index-def.js").write_text('import("./player-abc.js");')
+            (root/"index.html").write_text('<script type="module" src="/BASE_PATH/assets/index-def.js"></script>')
+            p.verify_native_history(root)
+            p.version_native_assets(root)
+            self.assertEqual((assets/"player-abc-av0147.js").read_text(),src)
+            self.assertIn("./player-abc-av0147.js",(assets/"index-def-av0147.js").read_text())
+            self.assertIn("index-def-av0147.js",(root/"index.html").read_text())
+            self.assertFalse((assets/"player-abc.js").exists())
+            p.verify_native_history(root)
