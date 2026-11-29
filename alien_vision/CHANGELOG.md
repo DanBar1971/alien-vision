@@ -1,3 +1,8 @@
+## 0.1.33 (development)
+
+- ALIEN TALK first stage: manual five-second microphone sample via configured loopback go2rtc restream, playback in browser, no persistent audio files or background capture.
+- Existing manual local Piper speaker announcements retained; live push-to-talk not yet implemented.
+
 ## 0.1.32 (development)
 
 - Dedicated ALIEN AUDIO module: explicit HA camera audio mappings, manual volume controls, local Piper announcements and stop when supported.

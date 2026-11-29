@@ -11,3 +11,5 @@ Next: encrypted DVRIP, read-back verified OSD edits with rollback, native light/
 0.1.29 Scanner Preview added before ALIEN AUDIO: short video test of discovered candidates, with future ONVIF GetProfiles/GetStreamUri and model-based path selection. No password brute force.
 
 0.1.32 ALIEN AUDIO first stage: explicitly mapped HA speakers and volume controls, Piper announcements and read-only siren status. Next native siren, media playback, TALK, ARCHIVE and VOICE BRIDGE after hardware checks.
+
+0.1.33 ALIEN TALK microphone diagnostic; next live listen/push-to-talk, native siren and media playback, archive and Assist satellite bridge.
