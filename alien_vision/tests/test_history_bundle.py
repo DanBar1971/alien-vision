@@ -64,8 +64,39 @@ class HistoryBundleTests(unittest.TestCase):
             (root/"index.html").write_text('<script type="module" src="/BASE_PATH/assets/index-def.js"></script>')
             p.verify_native_history(root)
             p.version_native_assets(root)
-            self.assertEqual((assets/"player-abc-av0147.js").read_text(),src)
-            self.assertIn("./player-abc-av0147.js",(assets/"index-def-av0147.js").read_text())
-            self.assertIn("index-def-av0147.js",(root/"index.html").read_text())
+            self.assertEqual((assets/"player-abc-av0149.js").read_text(),src)
+            self.assertIn("./player-abc-av0149.js",(assets/"index-def-av0149.js").read_text())
+            self.assertIn("index-def-av0149.js",(root/"index.html").read_text())
             self.assertFalse((assets/"player-abc.js").exists())
             p.verify_native_history(root)
+
+
+    def test_manual_history_pinned_anchors(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);assets=root/"assets";assets.mkdir()
+            c=assets/"controller.js"
+            c.write_text('class C{play(){this.playerController.play()}seekToTimestamp(t,p=!1){if(t<this.timeRange.after)return;let n=calc(t);if(n===void 0)return;n!=0&&(this.playerController.currentTime=n,p?this.waitAndPlay():this.playerController.pause())}waitAndPlay(){return new Promise(e=>{if("ManagedMediaSource"in window)e()})}seekToTimelineItem(t){}}')
+            dyn=assets/"dynamic.js"
+            dyn.write_text('function D(){setTimer(setTimeout(()=>setLoad(!0),1e3));v.current.autoplay=!s;setTimer(setTimeout(()=>setLoad(!0),1e3));c.seekToTimestamp(t,!0)}')
+            h=assets/"hls.js"
+            h.write_text('function H(){let a={maxBufferLength:10,maxBufferSize:2e7,startPosition:b.startPosition};const [is,set]=r.useState(!0),[m,sm]=u("hlsPlayerMuted",!0);return jsx("video",{preload:"auto",autoPlay:!0}),jsx(C,{isPlaying:is,show:visible&&(hover||open)})}')
+            other=assets/"motion.js";other.write_text('function motion(){return jsx("video",{autoPlay:!0})}')
+            p.patch_manual_history(root)
+            self.assertIn("this.playerController.pause();p=false",c.read_text())
+            self.assertIn("||n!=0",c.read_text())
+            self.assertIn("autoplay=!(",dyn.read_text())
+            self.assertIn('setLoad(!(',dyn.read_text())
+            self.assertIn('autoPlay:!(',h.read_text())
+            self.assertIn('maxBufferLength:10,maxBufferSize:2e7',h.read_text())
+            self.assertIn('&&!is',h.read_text())
+            self.assertEqual(other.read_text(),'function motion(){return jsx("video",{autoPlay:!0})}')
+            import subprocess
+            for file in (c,dyn,h):
+                subprocess.run(["node","--check",str(file)],check=True)
+
+    def test_manual_history_missing_anchor_leaves_original(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);assets=root/"assets";assets.mkdir()
+            f=assets/"motion.js";s='const video={autoPlay:true};';f.write_text(s)
+            with self.assertRaises(RuntimeError):p.patch_manual_history(root)
+            self.assertEqual(f.read_text(),s)

@@ -1,3 +1,9 @@
+## 0.1.49 (development)
+
+- Manual individual History playback: open paused, timeline seeks pause and require explicit Play, including position zero. Keep native HLS and speed controls, visible when paused.
+- Disable automatic controller Play and recording autoplay only in Review; preserve motion previews, live streams and recordings. Next recording interval also opens paused. Previous selected speed remains available; no forced speed reset.
+- Separate branch based on 0.1.47; audio mono optimization remains separately validated in 0.1.48. Real browser and hardware playback validation required.
+
 ## 0.1.47 (development)
 
 - Isolate recurring recording playback regression: restore original Frigate HLS buffer, seek controller, playlist selection and playback behavior. Remove custom history runtime from the image. Preserve live aspect patches and all other modules.

@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
         direct, _ = fetch("/", ingress=False)
         assert 'src="' + asset + '"' in direct, "Direct URL not rewritten"
         assert "av-history-" not in html, "Custom history runtime must not load"
-        native = re.search(r'<script\b[^>]*src="([^"]+-av0147\.js)"', html)
+        native = re.search(r'<script\b[^>]*src="([^"]+-av0149\.js)"', html)
         assert native, "Versioned native entry missing"
         entry = native.group(1)
         assert entry.startswith(prefix+"/assets/"), entry

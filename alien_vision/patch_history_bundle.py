@@ -128,7 +128,7 @@ def version_native_assets(root):
     # their contents. Give the entire native JS graph a new namespace
     # so cached imports from 0.1.39–0.1.46 cannot be reused.
     files=[p for p in (root/"assets").rglob("*.js") if not p.name.startswith("av-")]
-    names={p.name:p.stem+"-av0147.js" for p in files}
+    names={p.name:p.stem+"-av0149.js" for p in files}
     if not files or len(names)!=len(files):
         raise RuntimeError("Missing or duplicate native asset basename")
     pattern=re.compile(r'(?<![A-Za-z0-9_.-])(?:'+"|".join(re.escape(n) for n in sorted(names,key=len,reverse=True))+r')(?![A-Za-z0-9_.-])')
@@ -141,6 +141,108 @@ def version_native_assets(root):
     for p in files:
         p.rename(p.with_name(names[p.name]))
     print("ALIEN VISION: versioned",len(files),"native JS assets")
+
+
+# Manual playback applies exclusively to the single-camera recording VOD
+# in the Review route. Motion preview players and all live players are unchanged.
+MANUAL_ROUTE=r'(/(?:^|\/)review\/?$/.test(location.pathname))'
+
+def exactly(pattern, source, label):
+    hits=list(re.finditer(pattern,source))
+    if len(hits)!=1:
+        raise RuntimeError(f"Manual history: expected one {label}, found {len(hits)}")
+    return hits[0]
+
+def replace_match(source, match, replacement):
+    return source[:match.start()]+replacement+source[match.end():]
+
+def patch_manual_history(root):
+    native=[p for p in (root/"assets").rglob("*.js") if not p.name.startswith("av-")]
+    # Validate all anchors before writing anything. This must fail closed if
+    # a different upstream Frigate build changes its compiled implementation.
+    sources={p:p.read_text() for p in native}
+    def unique_file(pattern,label):
+        hits=[p for p,s in sources.items() if re.search(pattern,s)]
+        if len(hits)!=1:
+            raise RuntimeError(f"Manual history: expected one {label} bundle, found {len(hits)}")
+        return hits[0]
+
+    # The controller is the one native DynamicVideoController, not the
+    # preview controller. Explicit Play in VideoControls calls video.play()
+    # directly, not this automatic controller method.
+    controller=unique_file(r'seekToTimestamp\([^)]{1,100}\)\s*\{(?=[\s\S]{0,500}this\.timeRange)',"recording controller")
+    s=sources[controller]
+    seek=exactly(r'seekToTimestamp\((?P<time>[\w$]+)\s*,\s*(?P<play>[\w$]+)\s*=\s*(?:!1|false)\)\s*\{(?=[\s\S]{0,500}this\.timeRange)',s,"seek entry")
+    guard=f'if({MANUAL_ROUTE}){{this.playerController.autoplay=false;this.playerController.pause();{seek.group("play")}=false;}}'
+    s=s[:seek.end()]+guard+s[seek.end():]
+    # The original skips a seek to position zero. Respect the user's
+    # requested beginning of the interval when in manual mode.
+    start=seek.end()+len(guard)
+    end=s.index("waitAndPlay(){",start) if "waitAndPlay(){" in s[start:] else s.index("waitAndPlay() {",start)
+    body=s[start:end]
+    zero=exactly(r'(?P<pos>[\w$]+)\s*(?:!==|!=)\s*0(?=\s*(?:\)|&&|\?))',body,"zero-position seek")
+    body=replace_match(body,zero,f'({MANUAL_ROUTE}||{zero.group("pos")}!=0)')
+    s=s[:start]+body+s[end:]
+    play=exactly(r'play\(\)\s*\{\s*this\.playerController\.play\(\)\s*;?\s*\}',s,"automatic play method")
+    s=replace_match(s,play,f'play(){{if(!{MANUAL_ROUTE})this.playerController.play()}}')
+    sources[controller]=s
+
+    # Native DynamicVideoPlayer sets autoplay again on recordings changes.
+    # Disable that assignment on review and keep its controls reachable
+    # while paused (the preview loading timer otherwise hides the player).
+    dynamic=unique_file(r'\.current\.autoplay\s*=\s*![\w$]+',"recording dynamic player")
+    s=sources[dynamic]
+    auto=exactly(r'(?P<ref>[\w$]+\.current)\.autoplay\s*=\s*!(?P<scrub>[\w$]+)',s,"recording autoplay assignment")
+    s=replace_match(s,auto,f'{auto.group("ref")}.autoplay=!{MANUAL_ROUTE}&&!{auto.group("scrub")}')
+    # Identify both native isLoading timers by the common state setter.
+    timer_pattern=r'setTimeout\(\s*(?:[\w$]+\(\s*)?\(\)\s*=>\s*(?P<setter>[\w$]+)\((?:!0|true)\)(?:\s*,\s*["\'][^"\']*["\']\))?\s*,\s*(?:1e3|1000)\s*\)'
+    timers=list(re.finditer(timer_pattern,s))
+    groups={}
+    for hit in timers:
+        groups.setdefault(hit.group("setter"),[]).append(hit)
+    paired=[v for v in groups.values() if len(v)==2 and abs(v[1].start()-v[0].start())<18000 and abs(v[0].start()-auto.start())<18000]
+    if len(paired)!=1:
+        raise RuntimeError(f"Manual history: expected one pair of loading timers, found {len(paired)}")
+    for hit in reversed(paired[0]):
+        replacement=re.sub(r'(?<=\()(?:!0|true)(?=\))',f'!{MANUAL_ROUTE}',hit.group(),count=1)
+        s=replace_match(s,hit,replacement)
+    sources[dynamic]=s
+
+    # Only the HLS player with the recording-specific buffer configuration.
+    # Preserve the native buffer settings, HLS creation and user Play.
+    hls=unique_file(ANCHOR,"native HLS player")
+    s=sources[hls]
+    config=exactly(ANCHOR,s,"native HLS configuration")
+    source=re.match(r'\s*(?P<src>[\w$]+)\.startPosition',s[config.end():])
+    if not source:
+        raise RuntimeError("Manual history: currentSource binding not found")
+    src=source.group("src")
+    manual=f'({MANUAL_ROUTE}&&/\\/vod\\/[^/?#]+\\/start\\//.test({src}.playlist))'
+    attr=exactly(r'preload:\s*["\']auto["\']\s*,\s*autoPlay:\s*(?:!0|true)',s,"HLS video autoplay prop")
+    s=replace_match(s,attr,f'preload:"auto",autoPlay:!{manual}')
+    # Native controls start in the playing state even if autoplay is off.
+    # Locate the state pair immediately preceding the persisted mute state.
+    state=exactly(r'\[(?P<playing>[\w$]+),(?P<set>[\w$]+)\]\s*=\s*[\w$.]+\(\s*(?:!0|true)\s*\)(?=\s*[,;]\s*(?:const\s+|let\s+)?\[[^\]]+\]\s*=\s*[\w$.]+\(\s*["\']hlsPlayerMuted["\'])',s,"HLS initial playing state")
+    replacement=re.sub(r'\(\s*(?:!0|true)\s*\)
+    root=Path("/opt/frigate/web")
+    # Leave pinned Frigate recording playback and seek controller untouched.
+    patch_live_aspect(root)
+    patch_grid_aspect(root)
+    verify_native_history(root)
+    patch_manual_history(root)
+    version_native_assets(root)
+,f'(!{manual})',state.group())
+    s=replace_match(s,state,replacement)
+    playing=state.group("playing")
+    # Keep Play and speed visible while the manual history is paused.
+    controls=exactly(r'isPlaying:\s*'+re.escape(playing)+r'\s*,\s*show:\s*(?P<visible>[\w$]+)\s*&&\s*\((?P<hover>[\w$]+)\s*\|\|\s*(?P<opened>[\w$]+)\)',s,"HLS control visibility")
+    replacement=f'isPlaying:{playing},show:{controls.group("visible")}&&({controls.group("hover")}||{controls.group("opened")}||({manual}&&!{playing}))'
+    s=replace_match(s,controls,replacement)
+    sources[hls]=s
+
+    for p in {controller,dynamic,hls}:
+        p.write_text(sources[p])
+    print("ALIEN VISION: manual individual recording playback; original HLS buffer preserved")
 
 if __name__=="__main__":
     root=Path("/opt/frigate/web")
