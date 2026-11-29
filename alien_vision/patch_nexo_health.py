@@ -4,6 +4,11 @@ from pathlib import Path
 ANCHOR = '                self.requestor.send_data("stats", json.dumps(stats))'
 HOOK = """
                 try:
+                    from frigate.api.av_monitor import capture
+                    capture(stats)
+                except Exception:
+                    logger.warning("ALIEN VISION resource sample unavailable")
+                try:
                     from frigate.api.av_nexo_health import publish_health
                     publish_health(self, stats)
                 except Exception:
