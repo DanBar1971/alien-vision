@@ -141,6 +141,33 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             frame.get_by_role("button",name="Back").click()
             page.locator("#av-nexo-panel").wait_for(state="detached")
             assert not errors, errors
+            # Test the actual shipped scanner HTML, with mocked camera inventory
+            # and scan results. No real network traffic or camera feeds.
+            (base / "alien-vision-scanner.html").write_bytes((root / "alien-vision-scanner.html").read_bytes())
+            scanner=browser.new_page(viewport={"width":1280,"height":800})
+            scanner_errors=[]
+            scanner.on("pageerror",lambda e:scanner_errors.append(str(e)))
+            def scan_route(route):
+                if route.request.method=="GET":
+                    route.fulfill(json={"networks":["192.168.1.0/24"],"known_cameras":[{"ip":"192.168.1.12","names":["Sul"]}]})
+                else:
+                    route.fulfill(json={"status":"complete","hosts_tested":254,"elapsed_seconds":2,"new_candidates":1,
+                        "candidates":[{"ip":"192.168.1.12","ports":[554],"protocols":["RTSP"],"known":["Sul"]},
+                                      {"ip":"192.168.1.20","ports":[554],"protocols":["RTSP"],"known":[]}],
+                        "known_without_match":[]})
+            scanner.route("**/api/alien-vision/camera-scanner",scan_route)
+            scanner.on("dialog",lambda dialog:dialog.accept())
+            scanner.goto(url+"alien-vision-scanner.html")
+            scanner.get_by_text("Sul",exact=True).wait_for()
+            scanner.get_by_role("button",name="Ver vídeo",exact=True).click()
+            assert scanner.locator("#av-preview-panel").is_visible()
+            assert not scanner.locator("#av-preview-inputs").is_visible()
+            scanner.get_by_role("button",name="Procurar câmaras").click()
+            scanner.get_by_text("Dispositivo desconhecido",exact=True).wait_for()
+            scanner.locator(".device-row").filter(has_text="Dispositivo desconhecido").get_by_role("button",name="Ver vídeo").click()
+            assert scanner.locator("#av-preview-inputs").is_visible()
+            assert not scanner_errors, scanner_errors
+            scanner.close()
             browser.close()
     finally:
         server.shutdown()
