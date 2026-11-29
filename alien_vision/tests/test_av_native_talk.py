@@ -52,3 +52,45 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(r["packets"],3)
         self.assertGreaterEqual(times[2]-times[1],.035)
         self.assertGreater(r["max_gap_ms"],100)
+
+
+    def test_alarm_exact_duration_and_consent(self):
+        import io,wave
+        with wave.open(io.BytesIO(n.alarm_wav()),"rb") as w:
+            self.assertEqual(w.getnframes(),24000)
+            self.assertEqual(w.getframerate(),8000)
+        with patch.object(n,"run") as run:
+            with self.assertRaises(ValueError):n.alarm({"Cam":object()},"ffmpeg",{"camera":"Cam","confirmed":False})
+            run.assert_not_called()
+            n.alarm({"Cam":object()},"ffmpeg",{"camera":"Cam","confirmed":True})
+            self.assertEqual(run.call_args.args[3],"go2rtc")
+
+    def test_voice_routes_to_go2rtc(self):
+        import base64
+        with patch.object(n,"run",return_value={"status":"requested"}) as run:
+            n.voice_message({"Cam":object()},"ffmpeg",{"camera":"Cam","format":"webm","data":base64.b64encode(b"sample").decode(),"confirmed":True})
+            self.assertEqual(run.call_args.args[3],"go2rtc")
+
+    def test_piper_explicit_pt_and_path(self):
+        with patch.dict(n.os.environ,{"SUPERVISOR_TOKEN":"test"}),patch.object(n.audio,"ha",return_value={"url":"https://example.invalid/a","path":"/api/tts_proxy/test.wav"}) as ha,patch.object(n.http.client,"HTTPConnection") as conn:
+            response=conn.return_value.getresponse.return_value
+            response.status=200;response.read.return_value=b"wav";response.getheader.return_value="audio/wav"
+            self.assertEqual(n.piper_audio("Olá"),("wav",b"wav"))
+            self.assertEqual(ha.call_args.args[2]["options"]["voice"],n.VOICE)
+            self.assertEqual(ha.call_args.args[2]["language"],"pt_PT")
+            self.assertEqual(conn.return_value.request.call_args.args[1],"/core/api/tts_proxy/test.wav")
+        with patch.dict(n.os.environ,{"SUPERVISOR_TOKEN":"test"}),patch.object(n.audio,"ha",return_value={"path":"https://example.invalid/a"}),patch.object(n.http.client,"HTTPConnection") as conn:
+            with self.assertRaises(ValueError):n.piper_audio("Olá")
+            conn.assert_not_called()
+
+    def test_audio_conversion_real(self):
+        import shutil,io,wave
+        ffmpeg=shutil.which("ffmpeg")
+        if not ffmpeg:self.skipTest("ffmpeg unavailable")
+        data,wav=n.from_pcm(ffmpeg,"wav",n.alarm_wav(),3)
+        self.assertEqual(len(data),24000)
+        with wave.open(io.BytesIO(wav),"rb") as w:self.assertEqual(w.getnframes(),24000)
+
+    def test_optional_go2rtc_counters(self):
+        self.assertEqual(n.sent_bytes({"consumers":[{"connection":{"bytes_send":123}}]}),123)
+        self.assertEqual(n.sent_bytes({"consumers":[]}),0)

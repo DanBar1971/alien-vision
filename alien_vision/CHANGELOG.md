@@ -1,3 +1,10 @@
+## 0.1.54 — AUDIO CONSOLIDATED
+
+- Operator physical tests: go2rtc better, HA cuts, single/split native silent, mic sample works. Default go2rtc for library, quick sounds and recorded browser messages. Direct engines remain diagnostic; no automatic retry.
+- Manual Piper announcements request explicit pt_PT Tugão voice and use local TTS result via isolated go2rtc; do not change global Piper settings or fall back to Brazilian. Voice availability still needs verification.
+- Manual three-second synthetic speaker alarm, distinct from native siren; no automatic triggering or unsupported siren mapping. Mobile control width and library descriptions improved.
+- Includes 0.1.53 live listen and local Whisper transcription. Genuine Assist satellite and wake word remain blocked pending physical validation and separate integration work. No fake entities.
+
 ## 0.1.53 — ALIEN TALK / LOCAL HA HEARING
 
 - Manual bounded 30-second camera microphone streaming via configured loopback restream and Web Audio. Explicit start/stop, no persistent recording, bounded server process and browser queue.

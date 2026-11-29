@@ -309,6 +309,20 @@ def alien_vision_audio_listen(request: AVRequest, body: dict = Body(...)):
     return Response(content=audio,media_type="audio/wav",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
 
+@router.post("/alien-vision/audio/announce", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_announce(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_native_talk import announce
+    config=request.app.frigate_config
+    try:return JSONResponse(content=announce(config.cameras,config.ffmpeg.ffmpeg_path,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.post("/alien-vision/audio/alarm", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_alarm(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_native_talk import alarm
+    config=request.app.frigate_config
+    try:return JSONResponse(content=alarm(config.cameras,config.ffmpeg.ffmpeg_path,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
 @router.post("/alien-vision/audio/live", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_audio_live(request: AVRequest, body: dict = Body(...)):
     from frigate.api.av_talk import live
@@ -342,9 +356,9 @@ def alien_vision_audio_stt(request: AVRequest, body: dict = Body(...)):
 
 @router.post("/alien-vision/audio/talk", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_audio_talk(request: AVRequest, body: dict = Body(...)):
-    from frigate.api.av_ptt import speak
+    from frigate.api.av_native_talk import voice_message
     config=request.app.frigate_config
-    try:return JSONResponse(content=speak(config.cameras,config.ffmpeg.ffmpeg_path,body))
+    try:return JSONResponse(content=voice_message(config.cameras,config.ffmpeg.ffmpeg_path,body))
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 

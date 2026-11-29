@@ -3,6 +3,9 @@ Plain DVRIP OPTalk protocol references: go2rtc, icsee-ptz, and Icsee-android
 (TalkController/TalkAudioFrame). No automatic fallback or microphone recording.
 """
 import contextlib
+import io
+import re
+import wave
 import http.client
 import json
 import math
@@ -190,12 +193,10 @@ def go2rtc(host,user,password,raw,duration,executable,cancel):
                 if proc.poll() is not None:break
                 try:
                     state=local_api(api_port,"GET","?src=av_target")
-                    for c in state.get("consumers",[]):
-                        n=c.get("bytes_send",0)
-                        if type(n) is int:observed=max(observed,n)
+                    observed=max(observed,sent_bytes(state))
                 except (OSError,ValueError,TypeError,http.client.HTTPException):pass
-            return {"status":"stopped" if cancel.is_set() else "requested" if observed else "unverified",
-                    "duration":duration,"elapsed":round(time.monotonic()-t,2),"observed_bytes":observed}
+            return {"status":"stopped" if cancel.is_set() else "requested",
+                    "duration":round(duration,3),"elapsed":round(time.monotonic()-t,2),"observed_bytes":observed or None}
         finally:
             # Kill only our isolated process group, including FFmpeg children.
             try:os.killpg(proc.pid,signal.SIGTERM)
@@ -206,6 +207,23 @@ def go2rtc(host,user,password,raw,duration,executable,cancel):
             except ProcessLookupError:pass
             try:proc.wait(timeout=2)
             except subprocess.TimeoutExpired:pass
+
+def sent_bytes(state):
+    # go2rtc versions expose counters in different nested connection structures.
+    # No counter is not equivalent to no sound: only report actual observations.
+    if not isinstance(state,dict):return 0
+    values=[]
+    def walk(v,depth=0):
+        if depth>8:return
+        if isinstance(v,dict):
+            x=v.get("bytes_send")
+            if type(x) is int and x>=0:values.append(x)
+            for k in ("consumers","producers","senders","connection"):
+                if k in v:walk(v[k],depth+1)
+        elif isinstance(v,list):
+            for x in v[:100]:walk(x,depth+1)
+    walk(state)
+    return max(values,default=0)
 
 def active():
     with GUARD:return bool(ACTIVE)
@@ -226,6 +244,9 @@ def play(cameras,executable,body):
     name=audio.sound_name(body["name"])
     engine=body["engine"]
     if not isinstance(engine,str) or engine not in ENGINES:raise ValueError("Motor inválido.")
+    return run(cameras,executable,camera,engine,lambda:prepare(executable,name))
+
+def run(cameras,executable,camera,engine,prepare_audio):
     cancel=threading.Event()
     with GUARD:
         if ACTIVE:raise ValueError("Já existe uma reprodução direta em curso.")
@@ -241,7 +262,7 @@ def play(cameras,executable,body):
         if not config.user:raise ValueError("Credenciais da câmara não configuradas.")
         if not talk.LOCK.acquire(blocking=False):raise ValueError("Outro teste de áudio em curso.")
         try:
-            data,raw=prepare(executable,name)
+            data,raw=prepare_audio()
             if cancel.is_set():return {"status":"stopped","engine":engine,"physical_confirmation":False}
             if not cm.LOCK.acquire(blocking=False):raise ValueError("Outro diagnóstico DVRIP em curso.")
             try:
@@ -256,3 +277,92 @@ def play(cameras,executable,body):
         raise ValueError("Transmissão direta não confirmada. Sem repetição automática.") from None
     finally:
         with GUARD:ACTIVE.pop(camera,None)
+
+
+def from_pcm(executable,fmt,raw,limit):
+    """Prepare a complete bounded audio sample, preserving duration or rejecting."""
+    if fmt not in ("webm","ogg","wav","mp3") or not 0<len(raw)<=audio.SOUND_MAX:
+        raise ValueError("Formato de áudio inválido.")
+    # Raw output avoids streaming WAV headers with unknown length.
+    p=subprocess.run([executable,"-nostdin","-hide_banner","-loglevel","error","-protocol_whitelist","pipe",
+        "-f",fmt,"-i","pipe:0","-map","0:a:0","-vn","-sn","-dn","-t",str(limit+1),
+        "-ac","1","-ar","8000","-af","highpass=f=180,lowpass=f=3400,alimiter=limit=0.75:level=false:latency=true",
+        "-c:a","pcm_s16le","-f","s16le","pipe:1"],input=raw,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=12)
+    pcm=p.stdout
+    if p.returncode or not 0<len(pcm)<=limit*16000 or len(pcm)%2:raise ValueError("Áudio inválido ou demasiado longo.")
+    out=io.BytesIO()
+    with wave.open(out,"wb") as w:
+        w.setnchannels(1);w.setsampwidth(2);w.setframerate(8000);w.writeframes(pcm)
+    # go2rtc uses prepared WAV. A-law byte count is used for duration only.
+    alaw=subprocess.run([executable,"-nostdin","-hide_banner","-loglevel","error","-f","s16le","-ar","8000","-ac","1","-i","pipe:0","-c:a","pcm_alaw","-f","alaw","pipe:1"],input=pcm,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=5)
+    if alaw.returncode or len(alaw.stdout)!=len(pcm)//2:raise ValueError("Conversão G.711 incompleta.")
+    return alaw.stdout,out.getvalue()
+
+def voice_message(cameras,executable,body):
+    try:
+        from frigate.api import av_ptt
+    except ImportError:
+        import av_ptt
+    fmt,raw=av_ptt.decode(body)
+    camera=audio.camera_name(cameras,body["camera"])
+    return run(cameras,executable,camera,"go2rtc",lambda:from_pcm(executable,fmt,raw,6))
+
+VOICE="pt_PT-tugão-medium"
+
+def piper_audio(message):
+    # Explicit European Portuguese. Never fall back to default Brazilian voice.
+    token=os.environ.get("SUPERVISOR_TOKEN")
+    if not token:raise ValueError("Ligação Supervisor indisponível.")
+    request=None
+    for language in ("pt_PT","pt-PT","pt"):
+        try:
+            request=audio.ha("POST","/tts_get_url",{"engine_id":"tts.piper","message":message,"language":language,"options":{"voice":VOICE},"cache":False})
+            break
+        except ValueError:pass
+    if not isinstance(request,dict):raise ValueError("Voz Piper PT-PT Tugão indisponível. Instala/ativa essa voz no Piper.")
+    path=request.get("path","")
+    # Ignore returned URL and never fetch another host.
+    if not isinstance(path,str) or not re.fullmatch(r"/api/tts_proxy/[A-Za-z0-9._-]{1,250}",path):
+        raise ValueError("Caminho TTS local inválido.")
+    con=http.client.HTTPConnection("supervisor",80,timeout=35)
+    try:
+        con.request("GET","/core"+path,headers={"Authorization":"Bearer "+token})
+        r=con.getresponse()
+        raw=r.read(audio.SOUND_MAX+1)
+        content=(r.getheader("Content-Type") or "").split(";")[0]
+        if r.status!=200 or not 0<len(raw)<=audio.SOUND_MAX:raise ValueError("Piper não devolveu áudio PT-PT.")
+        if content in ("audio/wav","audio/x-wav","audio/wave"):return "wav",raw
+        if content in ("audio/mpeg","audio/mp3"):return "mp3",raw
+        raise ValueError("Formato de Piper não suportado.")
+    finally:con.close()
+
+def announce(cameras,executable,body):
+    if not isinstance(body,dict) or set(body)!={"camera","message","confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Confirma o anúncio manual.")
+    camera=audio.camera_name(cameras,body["camera"])
+    text=body["message"]
+    if not isinstance(text,str) or not text.strip() or len(text)>300 or not all(c.isprintable() or c in "\r\n\t" for c in text):
+        raise ValueError("Mensagem inválida (máximo 300 caracteres).")
+    def prepare_voice():
+        fmt,raw=piper_audio(text.strip())
+        return from_pcm(executable,fmt,raw,MAX_SECONDS)
+    return {**run(cameras,executable,camera,"go2rtc",prepare_voice),"voice":VOICE}
+
+def alarm_wav():
+    # Short synthetic two-tone warning at conservative digital amplitude.
+    out=io.BytesIO()
+    pcm=bytearray()
+    for i in range(3*RATE):
+        t=i/RATE
+        f=650 if int(t*4)%2==0 else 950
+        env=min(1,(t%0.25)/0.015,(0.25-t%0.25)/0.015)
+        pcm.extend(struct.pack("<h",int(6500*env*math.sin(2*math.pi*f*t))))
+    with wave.open(out,"wb") as w:
+        w.setnchannels(1);w.setsampwidth(2);w.setframerate(RATE);w.writeframes(pcm)
+    return out.getvalue()
+
+def alarm(cameras,executable,body):
+    if not isinstance(body,dict) or set(body)!={"camera","confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Confirma o teste de alarme sonoro.")
+    camera=audio.camera_name(cameras,body["camera"])
+    return run(cameras,executable,camera,"go2rtc",lambda:from_pcm(executable,"wav",alarm_wav(),3))

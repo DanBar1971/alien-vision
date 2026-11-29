@@ -492,6 +492,6 @@ def command(cameras,body,ffmpeg_path=None):
                 if not s.get("play_media") or not isinstance(value,str) or not value.strip() or len(value)>300 or not all(c.isprintable() for c in value):
                     raise ValueError("Mensagem inválida ou reprodução não suportada.")
                 if not entity_state("tts.piper")["available"]:raise ValueError("Piper local indisponível.")
-                ha("POST","/services/tts/speak",{"entity_id":"tts.piper","media_player_entity_id":entity,"message":value,"cache":False})
+                ha("POST","/services/tts/speak",{"entity_id":"tts.piper","media_player_entity_id":entity,"message":value,"cache":False,"language":"pt_PT","options":{"voice":"pt_PT-tugão-medium"}})
             return {"status":"requested","physical_confirmation":False}
         raise ValueError("Comando não suportado.")

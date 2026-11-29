@@ -64,3 +64,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.52: bounded manual native DVRIP A/B and isolated go2rtc backchannel playback; physical comparison required before live TALK or Assist. No wake-word or autonomous actions.
 
 0.1.53: manual 30-second live listen and local HA Whisper transcription; no autonomous capture, no commands. Next: physical mic and speaker acceptance; real satellite, pipeline and FIVE EARS authorization after transport acceptance. Network Watch depends on telemetry.
+
+0.1.54: physical test evidence from operator: go2rtc better, HA cuts, native single/split silent, five-second mic capture works. Route voice messages/announcements/quick sounds via go2rtc, explicit PT-PT voice, manual bounded speaker alarm. Native siren unavailable for Norte/Sul in HA. Assist and wake word still require genuine satellite and hardware acceptance; not claimed complete.
