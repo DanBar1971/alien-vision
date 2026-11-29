@@ -228,3 +228,18 @@ def alien_vision_camera_manager_title(request: AVRequest, body: dict = Body(...)
         return JSONResponse(status_code=400,content={"message":"Confirma a alteração explícita do título."})
     try:return JSONResponse(content=change_title(request.app.frigate_config.cameras,body["camera"],body["expected"],body["title"]))
     except (ValueError,UnicodeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+
+# Manual LAN camera discovery, limited to a configured camera's private /24.
+from frigate.api.av_camera_scanner import inventory as av_scanner_inventory, scan as av_scanner_scan
+
+@router.get("/alien-vision/camera-scanner", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_camera_scanner(request: AVRequest):
+    return JSONResponse(content=av_scanner_inventory(request.app.frigate_config.cameras))
+
+@router.post("/alien-vision/camera-scanner", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_camera_scan(request: AVRequest, body: dict = Body(...)):
+    if set(body)!={"subnet","confirmed"} or body["confirmed"] is not True:
+        return JSONResponse(status_code=400,content={"message":"Confirma a pesquisa da tua rede local."})
+    try:return JSONResponse(content=av_scanner_scan(request.app.frigate_config.cameras,body["subnet"]))
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})

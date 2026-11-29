@@ -1,3 +1,8 @@
+## 0.1.27 (development)
+
+- Manual bounded LAN camera port discovery on configured private /24 networks.
+- Known vs unassociated candidates; no automatic onboarding or login.
+
 ## 0.1.26 (development)
 
 - Explicit single-channel OSD title editing; fresh comparison, read-back confirmation, previous name and no automatic retry.
