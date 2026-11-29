@@ -71,16 +71,18 @@ class NativeTests(unittest.TestCase):
             n.voice_message({"Cam":object()},"ffmpeg",{"camera":"Cam","format":"webm","data":base64.b64encode(b"sample").decode(),"confirmed":True})
             self.assertEqual(run.call_args.args[3],"go2rtc")
 
-    def test_piper_explicit_pt_and_path(self):
+    def test_cloud_explicit_duarte_and_path(self):
         with patch.dict(n.os.environ,{"SUPERVISOR_TOKEN":"test"}),patch.object(n.audio,"ha",return_value={"url":"https://example.invalid/a","path":"/api/tts_proxy/test.wav"}) as ha,patch.object(n.http.client,"HTTPConnection") as conn:
             response=conn.return_value.getresponse.return_value
             response.status=200;response.read.return_value=b"wav";response.getheader.return_value="audio/wav"
-            self.assertEqual(n.piper_audio("Olá"),("wav",b"wav"))
-            self.assertEqual(ha.call_args.args[2]["options"]["voice"],n.VOICE)
-            self.assertEqual(ha.call_args.args[2]["language"],"pt_PT")
+            self.assertEqual(n.cloud_audio("Olá"),("wav",b"wav"))
+            self.assertEqual(ha.call_args.args[2]["options"]["voice"],"DuarteNeural")
+            self.assertEqual(ha.call_args.args[2]["engine_id"],"tts.home_assistant_cloud")
+            ha.assert_called_once()
+            self.assertEqual(ha.call_args.args[2]["language"],"pt-PT")
             self.assertEqual(conn.return_value.request.call_args.args[1],"/core/api/tts_proxy/test.wav")
         with patch.dict(n.os.environ,{"SUPERVISOR_TOKEN":"test"}),patch.object(n.audio,"ha",return_value={"path":"https://example.invalid/a"}),patch.object(n.http.client,"HTTPConnection") as conn:
-            with self.assertRaises(ValueError):n.piper_audio("Olá")
+            with self.assertRaises(ValueError):n.cloud_audio("Olá")
             conn.assert_not_called()
 
     def test_audio_conversion_real(self):

@@ -1,3 +1,7 @@
+## 0.1.55 — DUARTE CLOUD VOICE
+
+- Operator-selected HA Cloud TTS, pt-PT, DuarteNeural for announcements. Preserve isolated go2rtc playback; no automatic voice/provider fallback. Internet needed only for cloud synthesis; no change to global HA settings, local sound library, microphone or Whisper.
+
 ## 0.1.54 — AUDIO CONSOLIDATED
 
 - Operator physical tests: go2rtc better, HA cuts, single/split native silent, mic sample works. Default go2rtc for library, quick sounds and recorded browser messages. Direct engines remain diagnostic; no automatic retry.

@@ -396,9 +396,9 @@ def status(cameras,camera):
                 continue
             try:result[field]={**entity_state(entity),"associated":True}
             except ValueError:result[field]={"entity":entity,"available":False,"state":"unavailable","associated":True}
-        try:piper=entity_state("tts.piper")["available"]
-        except ValueError:piper=False
-        return {"camera":camera,"entities":result,"piper":piper,"siren_control":bool(result.get("siren",{}).get("timed")),"detected":detected,"sounds":sound_library()}
+        try:cloud_tts=entity_state("tts.home_assistant_cloud")["available"]
+        except ValueError:cloud_tts=False
+        return {"camera":camera,"entities":result,"cloud_tts":cloud_tts,"siren_control":bool(result.get("siren",{}).get("timed")),"detected":detected,"sounds":sound_library()}
 
 def playback_status(cameras,body):
     if not isinstance(body,dict) or set(body)!={"camera"}:raise ValueError("Pedido inválido.")
@@ -491,7 +491,7 @@ def command(cameras,body,ffmpeg_path=None):
             else:
                 if not s.get("play_media") or not isinstance(value,str) or not value.strip() or len(value)>300 or not all(c.isprintable() for c in value):
                     raise ValueError("Mensagem inválida ou reprodução não suportada.")
-                if not entity_state("tts.piper")["available"]:raise ValueError("Piper local indisponível.")
-                ha("POST","/services/tts/speak",{"entity_id":"tts.piper","media_player_entity_id":entity,"message":value,"cache":False,"language":"pt_PT","options":{"voice":"pt_PT-tugão-medium"}})
+                if not entity_state("tts.home_assistant_cloud")["available"]:raise ValueError("Home Assistant Cloud TTS indisponível.")
+                ha("POST","/services/tts/speak",{"entity_id":"tts.home_assistant_cloud","media_player_entity_id":entity,"message":value,"cache":False,"language":"pt-PT","options":{"voice":"DuarteNeural"}})
             return {"status":"requested","physical_confirmation":False}
         raise ValueError("Comando não suportado.")

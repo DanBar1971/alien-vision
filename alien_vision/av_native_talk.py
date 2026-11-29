@@ -307,19 +307,17 @@ def voice_message(cameras,executable,body):
     camera=audio.camera_name(cameras,body["camera"])
     return run(cameras,executable,camera,"go2rtc",lambda:from_pcm(executable,fmt,raw,6))
 
-VOICE="pt_PT-tugão-medium"
+VOICE="DuarteNeural"
 
-def piper_audio(message):
-    # Explicit European Portuguese. Never fall back to default Brazilian voice.
+def cloud_audio(message):
+    # Operator-selected HA Cloud voice. No local or other voice fallback.
     token=os.environ.get("SUPERVISOR_TOKEN")
     if not token:raise ValueError("Ligação Supervisor indisponível.")
-    request=None
-    for language in ("pt_PT","pt-PT","pt"):
-        try:
-            request=audio.ha("POST","/tts_get_url",{"engine_id":"tts.piper","message":message,"language":language,"options":{"voice":VOICE},"cache":False})
-            break
-        except ValueError:pass
-    if not isinstance(request,dict):raise ValueError("Voz Piper PT-PT Tugão indisponível. Instala/ativa essa voz no Piper.")
+    try:
+        request=audio.ha("POST","/tts_get_url",{"engine_id":"tts.home_assistant_cloud","message":message,"language":"pt-PT","options":{"voice":VOICE},"cache":False})
+    except ValueError:
+        raise ValueError("Home Assistant Cloud / Duarte PT-PT indisponível. Verifica a ligação à cloud.") from None
+    if not isinstance(request,dict):raise ValueError("Resposta TTS Cloud inválida.")
     path=request.get("path","")
     # Ignore returned URL and never fetch another host.
     if not isinstance(path,str) or not re.fullmatch(r"/api/tts_proxy/[A-Za-z0-9._-]{1,250}",path):
@@ -330,10 +328,10 @@ def piper_audio(message):
         r=con.getresponse()
         raw=r.read(audio.SOUND_MAX+1)
         content=(r.getheader("Content-Type") or "").split(";")[0]
-        if r.status!=200 or not 0<len(raw)<=audio.SOUND_MAX:raise ValueError("Piper não devolveu áudio PT-PT.")
+        if r.status!=200 or not 0<len(raw)<=audio.SOUND_MAX:raise ValueError("Home Assistant Cloud não devolveu áudio PT-PT.")
         if content in ("audio/wav","audio/x-wav","audio/wave"):return "wav",raw
         if content in ("audio/mpeg","audio/mp3"):return "mp3",raw
-        raise ValueError("Formato de Piper não suportado.")
+        raise ValueError("Formato TTS Cloud não suportado.")
     finally:con.close()
 
 def announce(cameras,executable,body):
@@ -344,7 +342,7 @@ def announce(cameras,executable,body):
     if not isinstance(text,str) or not text.strip() or len(text)>300 or not all(c.isprintable() or c in "\r\n\t" for c in text):
         raise ValueError("Mensagem inválida (máximo 300 caracteres).")
     def prepare_voice():
-        fmt,raw=piper_audio(text.strip())
+        fmt,raw=cloud_audio(text.strip())
         return from_pcm(executable,fmt,raw,MAX_SECONDS)
     return {**run(cameras,executable,camera,"go2rtc",prepare_voice),"voice":VOICE}
 

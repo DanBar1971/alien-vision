@@ -31,12 +31,12 @@ class AudioTests(unittest.TestCase):
             ha.assert_not_called()
             m.command(self.cameras,{"camera":"Camera-Sul","action":"microphone_volume","value":50,"confirmed":True})
             ha.assert_called_once_with("POST","/services/number/set_value",{"entity_id":"number.test_microphone_volume","value":50})
-    def test_local_tts_and_no_siren(self):
+    def test_cloud_tts_and_no_siren(self):
         with patch.object(m,"read",return_value={"Camera-Sul":self.mapping}),patch.object(m,"entity_state",return_value={"available":True,"play_media":True}),patch.object(m,"ha") as ha:
             with self.assertRaises(ValueError):m.command(self.cameras,{"camera":"Camera-Sul","action":"siren","value":True,"confirmed":True})
             ha.assert_not_called()
             self.assertEqual(m.command(self.cameras,{"camera":"Camera-Sul","action":"speak","value":"Olá","confirmed":True})["physical_confirmation"],False)
-            ha.assert_called_once_with("POST","/services/tts/speak",{"entity_id":"tts.piper","media_player_entity_id":"media_player.test_speaker","message":"Olá","cache":False,"language":"pt_PT","options":{"voice":"pt_PT-tugão-medium"}})
+            ha.assert_called_once_with("POST","/services/tts/speak",{"entity_id":"tts.home_assistant_cloud","media_player_entity_id":"media_player.test_speaker","message":"Olá","cache":False,"language":"pt-PT","options":{"voice":"DuarteNeural"}})
 
 
     def test_detected_entities_read_only(self):

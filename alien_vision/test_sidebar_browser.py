@@ -221,7 +221,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
                         elif body["action"]=="upload":sound_items.append({"name":body["name"],"bytes":3,"enabled":True,"revision":"2"})
                     route.fulfill(json={"sounds":sound_items})
                 elif req.url.endswith("/audio/status"):
-                    route.fulfill(json={"piper":True,"detected":{},"entities":{"microphone_volume":{"state":"50","available":True,"associated":True,"min":1,"max":100,"step":1},"speaker_volume":{"state":"10","available":True,"associated":True,"min":0,"max":100,"step":1}}})
+                    route.fulfill(json={"cloud_tts":True,"detected":{},"entities":{"microphone_volume":{"state":"50","available":True,"associated":True,"min":1,"max":100,"step":1},"speaker_volume":{"state":"10","available":True,"associated":True,"min":0,"max":100,"step":1}}})
                 elif req.url.endswith("/audio/command"):
                     calls.append(req.post_data_json)
                     route.fulfill(json={"entity":{"state":"60"}})
