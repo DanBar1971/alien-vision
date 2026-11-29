@@ -1,3 +1,9 @@
+## 0.1.50 — AUDIO STABILITY
+
+- Prepare whole local sound as 8 kHz mono PCM WAV with voice-band filtering, gentle normalization and peak limiter before requesting HA playback. Cache keyed by source revision and profile, preserve originals; do not silently fall back to unprepared audio on errors.
+- Show prepared duration, cache status and approximate HA speaker state timing; this does not verify physical playback or packet delivery. Do not retry automatically.
+- Integrates audio-library analysis and batch preparation from 0.1.48. Keeps manual history from 0.1.49. ICSee DVRIP transport unchanged.
+
 ## 0.1.49 (development)
 
 - Manual individual History playback: open paused, timeline seeks pause and require explicit Play, including position zero. Keep native HLS and speed controls, visible when paused.

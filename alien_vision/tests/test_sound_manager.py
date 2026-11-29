@@ -67,3 +67,42 @@ class SoundManagerTests(unittest.TestCase):
         with patch.object(m,"sound_check_bytes",self.original_check):
             m.sound_check_bytes(stream.getvalue(),".wav",str(Path(probe).with_name("ffmpeg")))
             with self.assertRaises(ValueError):m.sound_check_bytes(b"not audio",".wav",str(Path(probe).with_name("ffmpeg")))
+
+
+    def test_real_mono_conversion_preserves_original(self):
+        import io,wave,shutil
+        ffmpeg=shutil.which("ffmpeg")
+        if not ffmpeg or not shutil.which("ffprobe"):self.skipTest("ffmpeg unavailable")
+        stream=io.BytesIO()
+        with wave.open(stream,"wb") as w:
+            w.setnchannels(2);w.setsampwidth(2);w.setframerate(44100)
+            w.writeframes(b"\x00"*44100*4)
+        original=stream.getvalue()
+        file=self.root/"Campainha.wav"
+        file.write_bytes(original)
+        row=self.row(file.name)
+        d=m.sound_manage({"action":"analyze","name":file.name,"revision":row["revision"],"confirmed":True},ffmpeg)
+        self.assertEqual(d["analysis"]["channels"],2)
+        d=m.sound_manage({"action":"optimize","name":file.name,"revision":row["revision"],"confirmed":True},ffmpeg)
+        self.assertEqual(d["optimization"]["converted"]["channels"],1)
+        self.assertEqual(d["optimization"]["converted"]["sample_rate"],8000)
+        self.assertLess(d["optimization"]["mono_bytes"],len(original))
+        self.assertEqual(file.read_bytes(),original)
+        self.assertTrue(m.sound_play_path(file.name).startswith("CameraMono/"))
+        self.assertTrue(m.sound_play_path(file.name).endswith(".wav"))
+        self.assertAlmostEqual(d["optimization"]["duration"],1,places=2)
+        cached=m.mono_optimize(file.name,row["revision"],ffmpeg)
+        self.assertTrue(cached["cached"])
+        self.assertAlmostEqual(cached["duration"],1,places=2)
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        mapping={"speaker":"media_player.test_speaker"}
+        with patch.object(m,"read",return_value={"Cam":mapping}),patch.object(m,"entity_state",return_value={"available":True,"state":"idle","play_media":True,"stop":True}),patch.object(m,"ha") as ha:
+            out=m.command({"Cam":SimpleNamespace()},{"camera":"Cam","action":"play_sound","value":file.name,"confirmed":True},ffmpeg)
+            self.assertTrue(out["prepared"]["cached"])
+            self.assertAlmostEqual(out["prepared"]["duration"],1,places=2)
+            self.assertTrue(ha.call_args.args[2]["media_content_id"].endswith(".wav"))
+            self.assertEqual(m.playback_status({"Cam":SimpleNamespace()},{"camera":"Cam"})["state"],"idle")
+        self.change("original",file.name)
+        self.assertEqual(m.sound_play_path(file.name),file.name)
+        self.assertEqual(file.read_bytes(),original)
