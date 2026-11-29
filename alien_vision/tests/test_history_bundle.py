@@ -30,3 +30,18 @@ class HistoryBundleTests(unittest.TestCase):
             s=f.read_text()
             self.assertIn("globalThis.__avWaitAndPlay(this.playerController)",s)
             self.assertIn("globalThis.__avCancelSeekPlay(this.playerController);",s)
+
+
+    def test_live_aspect(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);f=root/"live.js"
+            f.write_text('const id="player-container";const ratio=r.width&&r.height?r.width/r.height:c.detect.width/c.detect.height;')
+            p.patch_live_aspect(root)
+            self.assertIn('globalThis.__avLiveAspect?.(c.name,',f.read_text())
+    def test_other_view_is_untouched(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);f=root/"other.js"
+            original='const ratio=r.width&&r.height?r.width/r.height:c.detect.width/c.detect.height;'
+            f.write_text(original)
+            with self.assertRaises(RuntimeError):p.patch_live_aspect(root)
+            self.assertEqual(f.read_text(),original)

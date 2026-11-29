@@ -1,3 +1,9 @@
+## 0.1.41 (development)
+
+- Optional per-camera live display aspect preference, including 8:9 for vertically stacked dual-lens video.
+- Browser-local preference, automatic mode by default, explicit apply/reload; no configuration or recording changes.
+- Individual live view only; dashboard grid and native detection dimensions remain unchanged.
+
 ## 0.1.40 (development)
 
 - Recording timeline: cancel previous seek-play waits, bounded fallback on all browsers, cancel on pause and HLS destruction.

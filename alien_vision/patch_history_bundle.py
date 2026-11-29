@@ -64,7 +64,27 @@ def patch(root):
     p.write_text(updated)
     print("ALIEN VISION: recording HLS buffer + instance hook patched",p.name)
 
+def patch_live_aspect(root):
+    # The pinned live view computes the ratio from fullResolution, then
+    # falls back to camera.detect. Match the complete expression, never
+    # rewrite the detect dimensions themselves.
+    pattern=re.compile(r'(?P<res>[\w$]+)\.width\s*&&\s*(?P=res)\.height\s*\?\s*(?P=res)\.width\s*/\s*(?P=res)\.height\s*:\s*(?P<cam>[\w$]+)\.detect\.width\s*/\s*(?P=cam)\.detect\.height')
+    hits=[]
+    for p in root.rglob("*.js"):
+        if p.name.startswith("av-"):continue
+        s=p.read_text()
+        if "player-container" not in s:continue
+        for m in pattern.finditer(s):hits.append((p,s,m))
+    if len(hits)!=1:
+        raise RuntimeError(f"Expected exactly one pinned live camera aspect expression, found {len(hits)}")
+    p,s,m=hits[0]
+    expr=m.group()
+    replacement=f'(globalThis.__avLiveAspect?.({m.group("cam")}.name,({expr}))??({expr}))'
+    p.write_text(s[:m.start()]+replacement+s[m.end():])
+    print("ALIEN VISION: live display aspect preference patched",p.name)
+
 if __name__=="__main__":
     root=Path("/opt/frigate/web")
     patch(root)
     patch_seek_controller(root)
+    patch_live_aspect(root)

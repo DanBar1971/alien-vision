@@ -1,0 +1,11 @@
+const vm=require("vm"),fs=require("fs"),assert=require("assert");
+const values=new Map(),ctx={globalThis:null,localStorage:{getItem:k=>values.get(k)}};
+ctx.globalThis=ctx;
+vm.runInNewContext(fs.readFileSync("alien_vision/av-aspect.js","utf8"),ctx);
+assert.equal(ctx.__avLiveAspect("A",4/3),4/3);
+values.set("av-camera-aspect-v1:A","8:9");
+assert.equal(ctx.__avLiveAspect("A",4/3),8/9);
+assert.equal(ctx.__avLiveAspect("B",16/9),16/9);
+values.set("av-camera-aspect-v1:A","invalid");
+assert.equal(ctx.__avLiveAspect("A",4/3),4/3);
+console.log("Independent aspect preferences passed");

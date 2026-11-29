@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
     (base / "assets").mkdir()
-    (base / "assets" / "av-sidebar-0140.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    (base / "assets" / "av-sidebar-0141.js").write_bytes((root / "av-sidebar.js").read_bytes())
     (base / "assets" / "av-theme-0124.js").write_bytes((root / "av-theme.js").read_bytes())
     (base / "assets" / "av-theme-0124.css").write_bytes((root / "av-theme.css").read_bytes())
     for name in ("performance", "agents", "settings", "plates", "objects", "scanner", "audio", "sd"):
@@ -37,7 +37,7 @@ function openNativeMenu(){
   document.getElementById('popup-settings').onclick=e=>{e.preventDefault();history.pushState({},'','./settings');wrap.remove();};
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('#native-popup')?.remove();document.querySelector('#native-dialog')?.remove();}});
-</script><script src="/ingress/test/assets/av-sidebar-0140.js" defer></script></body></html>""")
+</script><script src="/ingress/test/assets/av-sidebar-0141.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -197,6 +197,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             assert not mobile.locator('[aria-label="Aumentar zoom da câmara PTZ"]').is_visible()
             mobile.get_by_role("button",name="Escolher botões da câmara").click()
             mobile.get_by_label("Zoom + / −",exact=True).check()
+            assert mobile.get_by_label("Proporção da imagem em direto").input_value()=="auto"
+            assert mobile.get_by_label("Proporção da imagem em direto").locator("option").filter(has_text="8:9").count()==1
             mobile.get_by_role("button",name="Concluir").click()
             assert mobile.locator('[aria-label="Aumentar zoom da câmara PTZ"]').is_visible()
             mobile.close()
