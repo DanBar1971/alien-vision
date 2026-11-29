@@ -254,3 +254,28 @@ def alien_vision_camera_preview(request: AVRequest, body: dict = Body(...)):
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
     return StreamingResponse(frames(config.ffmpeg.ffmpeg_path,url),media_type="application/x-ndjson",
         headers={"Cache-Control":"no-store","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff"})
+
+
+# Manual opt-in ALIEN AUDIO, through existing HA camera entities.
+from frigate.api import av_audio
+
+@router.get("/alien-vision/audio", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio(request: AVRequest):
+    try:return JSONResponse(content=av_audio.inventory(request.app.frigate_config.cameras))
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.put("/alien-vision/audio", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_save(request: AVRequest, body: dict = Body(...)):
+    try:return JSONResponse(content=av_audio.save(request.app.frigate_config.cameras,body))
+    except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.post("/alien-vision/audio/status", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_status(request: AVRequest, body: dict = Body(...)):
+    if set(body)!={"camera"}:return JSONResponse(status_code=400,content={"message":"Pedido inválido."})
+    try:return JSONResponse(content=av_audio.status(request.app.frigate_config.cameras,body["camera"]))
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.post("/alien-vision/audio/command", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_command(request: AVRequest, body: dict = Body(...)):
+    try:return JSONResponse(content=av_audio.command(request.app.frigate_config.cameras,body))
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})

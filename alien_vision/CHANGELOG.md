@@ -1,3 +1,9 @@
+## 0.1.32 (development)
+
+- Dedicated ALIEN AUDIO module: explicit HA camera audio mappings, manual volume controls, local Piper announcements and stop when supported.
+- Siren status only; no automatic sound, microphone capture or Assist activation.
+- Hardware testing pending.
+
 ## 0.1.31 (development)
 
 - Start configured-camera preview directly when selecting Ver vídeo; poll native latest.jpg at up to 2 FPS for 20 seconds, retain final image, report HTTP/image errors.

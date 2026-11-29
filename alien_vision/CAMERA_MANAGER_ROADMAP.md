@@ -9,3 +9,5 @@ Next: encrypted DVRIP, read-back verified OSD edits with rollback, native light/
 0.1.26 OSD single-channel editing; 0.1.27 LAN candidate discovery; 0.1.28 encrypted DVRIP diagnostic; next ALIEN AUDIO speaker/volume/siren control, ALIEN TALK, ALIEN ARCHIVE and ALIEN VOICE BRIDGE for Home Assistant Assist satellites. Voice bridge specification maintained on alien-vision-audio-bridge; default off, explicit consent and hardware validation.
 
 0.1.29 Scanner Preview added before ALIEN AUDIO: short video test of discovered candidates, with future ONVIF GetProfiles/GetStreamUri and model-based path selection. No password brute force.
+
+0.1.32 ALIEN AUDIO first stage: explicitly mapped HA speakers and volume controls, Piper announcements and read-only siren status. Next native siren, media playback, TALK, ARCHIVE and VOICE BRIDGE after hardware checks.

@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0130.js"
+asset = "/assets/av-sidebar-0132.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -62,8 +62,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'src="' + asset + '"' in direct, "Direct URL not rewritten"
         script, mime = fetch(asset)
         assert mime == "application/javascript"
-        assert "av-performance-entry" in script and "av-agent-entry" in script and "av-scanner-entry" in script
-        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas"), ("/alien-vision-objects.html", "NEXO CLASSIFY"), ("/alien-vision-scanner.html", "ALIEN SCANNER PRO")):
+        assert "av-performance-entry" in script and "av-agent-entry" in script and "av-scanner-entry" in script and "av-audio-entry" in script
+        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas"), ("/alien-vision-objects.html", "NEXO CLASSIFY"), ("/alien-vision-scanner.html", "ALIEN SCANNER PRO"), ("/alien-vision-audio.html", "ALIEN AUDIO")):
             result, _ = fetch(uri)
             assert marker in result, uri
         print("NGINX IMAGE SMOKE: actual Ingress URL rewrite, JS asset, logo and both panels verified")

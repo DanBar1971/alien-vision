@@ -3,7 +3,7 @@
   "use strict";
   const root = new URL("../", document.currentScript.src);
   const logo = new URL("alien-vision.svg", root).href;
-  const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html",objects:"alien-vision-objects.html",scanner:"alien-vision-scanner.html"};
+  const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html",objects:"alien-vision-objects.html",scanner:"alien-vision-scanner.html",audio:"alien-vision-audio.html"};
   const NS = "http://www.w3.org/2000/svg";
   let active = null, panel = null, frame = null, pending = false, preferredSidebar = null, coveredPage = null, wasInert = false;
   function sidebar() {
@@ -54,7 +54,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     panel.id = "av-nexo-panel";
     panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
     frame = document.createElement("iframe");
-    frame.title = kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN SCANNER PRO":"NEXO IA";
+    frame.title = kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN SCANNER PRO":kind==="audio"?"ALIEN AUDIO":"NEXO IA";
     frame.src = new URL(targets[kind] + "?embedded=1", root).href;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
     panel.append(frame);
@@ -72,7 +72,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function createEntry(kind, label, iconPath) {
     const a = document.createElement("button");
     a.type = "button";
-    a.className = kind === "performance" ? "av-performance-entry" : kind==="settings"?"av-settings-entry":kind==="plates"?"av-plates-entry":kind==="scanner"?"av-scanner-entry":"av-agent-entry";
+    a.className = kind === "performance" ? "av-performance-entry" : kind==="settings"?"av-settings-entry":kind==="plates"?"av-plates-entry":kind==="scanner"?"av-scanner-entry":kind==="audio"?"av-audio-entry":"av-agent-entry";
     a.title = label;
     a.setAttribute("aria-label", label);
     a.classList.add("av-custom-nav");a.dataset.avKind=kind;
@@ -181,6 +181,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
           img.src = logo;img.alt = "ALIEN VISION";img.className = "av-brand-image";
           img.style.cssText = "width:32px;height:32px;display:block;margin:0 0 24px";home.append(img);
         }
+        if (!nav.querySelector(".av-audio-entry")) nav.append(createEntry("audio","ALIEN AUDIO","M3 9v6h4l5 4V5L7 9H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"));
         if (!nav.querySelector(".av-scanner-entry")) nav.append(createEntry("scanner","ALIEN SCANNER PRO","M12 12l8-8M20 12a8 8 0 1 1-8-8M16 12a4 4 0 1 1-4-4M12 12h.01"));
         if (!nav.querySelector(".av-plates-entry")) nav.append(createEntry("plates","Biblioteca de Matrículas","M3 16v-4l2-5h14l2 5v4M3 16h18M5 16v3m14-3v3M5 12h14M7 14h1m8 0h1"));
         if (!nav.querySelector(".av-performance-entry")) nav.append(createEntry("performance","Desempenho","M3 16a9 9 0 1 1 18 0M12 12l4-4M7 17h10M6 12h1m10 0h1M12 6v1"));
@@ -213,11 +214,11 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     if(native&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&new URL(native.href,location.href).pathname.replace(/\/$/,"").endsWith("/classification")){
       e.preventDefault();e.stopImmediatePropagation();native.classList.add("av-native-classify");showPanel("objects",native.closest("aside"));schedule();return;
     }
-    const a=e.target.closest(".av-performance-entry,.av-agent-entry,.av-settings-entry,.av-settings-menu,.av-plates-entry,.av-scanner-entry,[data-av-nexo-agent-menu]");
+    const a=e.target.closest(".av-performance-entry,.av-agent-entry,.av-settings-entry,.av-settings-menu,.av-plates-entry,.av-scanner-entry,.av-audio-entry,[data-av-nexo-agent-menu]");
     if (a) {
       if(e.button!==0) return;
       e.preventDefault();e.stopImmediatePropagation();
-      showPanel(a.classList.contains("av-performance-entry")?"performance":a.matches(".av-settings-entry,.av-settings-menu")?"settings":a.matches(".av-plates-entry")?"plates":a.matches(".av-scanner-entry")?"scanner":"agents",a.closest("aside.scrollbar-container,[data-sidebar=sidebar]"));schedule();return;
+      showPanel(a.classList.contains("av-performance-entry")?"performance":a.matches(".av-settings-entry,.av-settings-menu")?"settings":a.matches(".av-plates-entry")?"plates":a.matches(".av-scanner-entry")?"scanner":a.matches(".av-audio-entry")?"audio":"agents",a.closest("aside.scrollbar-container,[data-sidebar=sidebar]"));schedule();return;
     }
     if (!active) return;
     // Radix settings/account triggers must open over the current module.
