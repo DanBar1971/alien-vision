@@ -16,6 +16,8 @@ except ImportError:
     import av_sd_index as idx
 
 LIMIT=64*1024*1024
+PREVIEW_LIMIT=16*1024*1024
+PREVIEW_SECONDS=30
 PACKET=2*1024*1024
 def selected(cameras,name):
     if not isinstance(name,str) or name not in cameras:raise ValueError("Câmara inexistente.")
@@ -158,7 +160,7 @@ def video_es(source,dest):
     dest.seek(0)
     return codec,fps
 
-def export_mp4(cameras,executable,body):
+def export_mp4(cameras,executable,body,preview=False):
     if not CONVERT_LOCK.acquire(blocking=False):raise ValueError("Já existe uma exportação MP4 em curso.")
     native=elementary=output=None
     try:
@@ -168,13 +170,20 @@ def export_mp4(cameras,executable,body):
         native.close();native=None
         output=tempfile.TemporaryFile()
         argv=[executable,"-nostdin","-hide_banner","-loglevel","error","-fflags","+genpts",
-              "-protocol_whitelist","pipe","-f",codec,"-framerate",str(fps),"-i","pipe:0",
-              "-map","0:v:0","-c:v","copy","-an","-sn","-dn"]
-        if codec=="hevc":argv+=["-tag:v","hvc1"]
+              "-protocol_whitelist","pipe","-f",codec,"-framerate",str(fps),"-threads","2","-i","pipe:0",
+              "-map","0:v:0","-an","-sn","-dn"]
+        if preview:
+            # Convert only the opening 30 seconds; low-res, two threads,
+            # no audio, no change to the original camera recording.
+            argv+=["-t",str(PREVIEW_SECONDS),"-vf","fps=8,scale=w=640:h=640:force_original_aspect_ratio=decrease:force_divisible_by=2",
+                   "-c:v","libx264","-preset","ultrafast","-threads","2","-pix_fmt","yuv420p","-crf","28","-fs",str(PREVIEW_LIMIT)]
+        else:
+            argv+=["-c:v","copy"]
+            if codec=="hevc":argv+=["-tag:v","hvc1"]
         argv+=["-movflags","frag_keyframe+empty_moov+default_base_moof","-f","mp4","pipe:1"]
-        p=subprocess.run(argv,stdin=elementary,stdout=output,stderr=subprocess.DEVNULL,timeout=12,check=False)
+        p=subprocess.run(argv,stdin=elementary,stdout=output,stderr=subprocess.DEVNULL,timeout=30 if preview else 12,check=False)
         size=output.tell()
-        if p.returncode!=0 or not 0<size<=LIMIT:raise ValueError("Não foi possível gerar MP4. Tenta o original.")
+        if p.returncode!=0 or not 0<size<=(PREVIEW_LIMIT if preview else LIMIT):raise ValueError("Não foi possível gerar MP4. Tenta o original.")
         output.seek(0)
         if b"ftyp" not in output.read(32):raise ValueError("MP4 inválido.")
         output.seek(0)

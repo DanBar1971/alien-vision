@@ -1,3 +1,9 @@
+## 0.1.51 — ALIEN ARCHIVE / SD PLAYBACK
+
+- Play a selected native SD recording in the browser, paused by default; native video codec in MP4 and manual speed controls. Existing native/MP4 downloads remain available.
+- Optional H.264 preview of the first 30 seconds (640 px maximum, 8 fps, no audio), only after an explicit request; full source download still bounded at 64 MiB. No writes to the SD card, no automatic retries, no new network ports.
+- Camera selection clears stale recording tickets and playback. Synthetic FFmpeg/Chromium tests; physical DVRIP camera transfer remains to be verified.
+
 ## 0.1.50 — AUDIO STABILITY
 
 - Prepare whole local sound as 8 kHz mono PCM WAV with voice-band filtering, gentle normalization and peak limiter before requesting HA playback. Cache keyed by source revision and profile, preserve originals; do not silently fall back to unprepared audio on errors.

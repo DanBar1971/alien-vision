@@ -55,3 +55,8 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.46: native per-file HLS discontinuity compatibility mode for individual recordings; tested real playlist endpoints, browser playback still requires operator validation. NAS partial backup and camera transport faults are independent follow-ups.
 
 0.1.47: native-history isolation/rollback only. Audio mono optimization is a separate pending branch; do not combine diagnosis with codec conversion.
+
+
+0.1.49: manual individual recording playback; 0.1.50: prepared PCM audio and speaker state diagnostics. Physical acceptance pending.
+
+0.1.51: ALIEN ARCHIVE browser playback from native SD download, with explicit bounded H.264 preview. No card writes. Next: physical SD validation, then live TALK and genuine Assist Voice Bridge per VOICE_INTEROP.md, plus Network Watch when telemetry is available.
