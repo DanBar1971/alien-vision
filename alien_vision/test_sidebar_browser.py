@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
     (base / "assets").mkdir()
-    (base / "assets" / "av-sidebar-0136.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    (base / "assets" / "av-sidebar-0137.js").write_bytes((root / "av-sidebar.js").read_bytes())
     (base / "assets" / "av-theme-0124.js").write_bytes((root / "av-theme.js").read_bytes())
     (base / "assets" / "av-theme-0124.css").write_bytes((root / "av-theme.css").read_bytes())
     for name in ("performance", "agents", "settings", "plates", "objects", "scanner", "audio", "sd"):
@@ -37,7 +37,7 @@ function openNativeMenu(){
   document.getElementById('popup-settings').onclick=e=>{e.preventDefault();history.pushState({},'','./settings');wrap.remove();};
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('#native-popup')?.remove();document.querySelector('#native-dialog')?.remove();}});
-</script><script src="/ingress/test/assets/av-sidebar-0136.js" defer></script></body></html>""")
+</script><script src="/ingress/test/assets/av-sidebar-0137.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -180,6 +180,24 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             assert scanner.locator("#av-preview-inputs").is_visible()
             assert not scanner_errors, scanner_errors
             scanner.close()
+            # Mobile shell: no desktop sidebar, custom modules remain reachable.
+            mobile=browser.new_page(viewport={"width":390,"height":844})
+            mobile.goto(url)
+            mobile.evaluate("document.querySelector('aside').remove();document.getElementById('pageRoot').style.left='0'")
+            mobile.get_by_role("button",name="Módulos ALIEN VISION").click()
+            mobile.get_by_role("button",name="ALIEN AUDIO / TALK").click()
+            mobile.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="audio").wait_for()
+            mobile.get_by_role("button",name="Módulos ALIEN VISION").click()
+            mobile.get_by_role("button",name="Voltar ao vídeo / navegação original").click()
+            assert mobile.locator("#av-nexo-panel").count()==0
+            mobile.evaluate("""() => {location.hash="Camera-Sul";const el=document.createElement("div");el.className="bottom-[10%] select-none";el.innerHTML='<button aria-label="Aumentar zoom da câmara PTZ">+</button><button aria-label="Mover a câmara PTZ para a esquerda">Left</button>';document.getElementById("pageRoot").append(el);}""")
+            mobile.get_by_role("button",name="Escolher botões da câmara").wait_for()
+            assert not mobile.locator('[aria-label="Aumentar zoom da câmara PTZ"]').is_visible()
+            mobile.get_by_role("button",name="Escolher botões da câmara").click()
+            mobile.get_by_label("Zoom + / −",exact=True).check()
+            mobile.get_by_role("button",name="Concluir").click()
+            assert mobile.locator('[aria-label="Aumentar zoom da câmara PTZ"]').is_visible()
+            mobile.close()
             (base / "alien-vision-audio.html").write_bytes((root / "alien-vision-audio.html").read_bytes())
             audio=browser.new_page(viewport={"width":1280,"height":800})
             audio_errors=[]

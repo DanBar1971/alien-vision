@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.36
+ARG BUILD_VERSION=0.1.37
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
@@ -35,7 +35,7 @@ COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
 COPY av-entrypoint.sh /usr/local/bin/av-entrypoint.sh
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0136.js
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0137.js
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0124.js
 COPY av-theme.css /opt/frigate/web/assets/av-theme-0124.css
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg

@@ -1,3 +1,10 @@
+## 0.1.37 (development)
+
+- Mobile module launcher for all custom modules; preserve native navigation.
+- Per-browser, per-camera PTZ toolbar visibility; hide zoom by default; quick sound selector uses explicitly mapped HA speaker and local library.
+- Check Ingress session while visible and on resume; report 401 and reopen authenticated HA shell. No bypass or automatic command retries.
+- Stream instability remains under diagnosis; no automatic changes to camera or recording config.
+
 ## 0.1.36 (consolidated development; not published)
 
 - Correct native menu GitHub link and restart label.
