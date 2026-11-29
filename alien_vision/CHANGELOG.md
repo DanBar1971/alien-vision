@@ -1,3 +1,9 @@
+## 0.1.52 — NATIVE TALK ENGINE
+
+- Manual A/B playback engines: existing HA/ICSee, direct plain DVRIP single socket, split control/audio session, isolated go2rtc backchannel. Same prepared PCM source; direct trials limited to 30 seconds; explicit stop, no auto retry.
+- Direct sender preconverts G.711, uses TCP_NODELAY, 320-byte frames, independent discard of microphone traffic, monotonic pacing without catch-up bursts, explicit Stop and diagnostics. Split profile follows documented wire observations, not verified on this hardware.
+- go2rtc process isolated from production streams; loopback API and temporary config, best-effort byte observations, no proof of acoustic playback. No camera settings or recording changes.
+
 ## 0.1.51 — ALIEN ARCHIVE / SD PLAYBACK
 
 - Play a selected native SD recording in the browser, paused by default; native video codec in MP4 and manual speed controls. Existing native/MP4 downloads remain available.

@@ -286,6 +286,19 @@ def alien_vision_audio_playback_status(request: AVRequest, body: dict = Body(...
     try:return JSONResponse(content=av_audio.playback_status(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
+@router.post("/alien-vision/audio/native", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_native(request: AVRequest, body: dict = Body(...)):
+    from frigate.api import av_native_talk
+    config=request.app.frigate_config
+    try:return JSONResponse(content=av_native_talk.play(config.cameras,config.ffmpeg.ffmpeg_path,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.post("/alien-vision/audio/native-stop", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_native_stop(request: AVRequest, body: dict = Body(...)):
+    from frigate.api import av_native_talk
+    try:return JSONResponse(content=av_native_talk.stop(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
 @router.post("/alien-vision/audio/listen", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_audio_listen(request: AVRequest, body: dict = Body(...)):
     from frigate.api.av_talk import listen

@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.51
+ARG BUILD_VERSION=0.1.52
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
@@ -26,6 +26,8 @@ COPY av_sd_index.py /opt/frigate/frigate/api/av_sd_index.py
 COPY av_sd_transfer.py /opt/frigate/frigate/api/av_sd_transfer.py
 COPY av_history_preview.py /opt/frigate/frigate/api/av_history_preview.py
 COPY av_audio.py /opt/frigate/frigate/api/av_audio.py
+COPY av_native_talk.py /opt/frigate/frigate/api/av_native_talk.py
+RUN python3 -m py_compile /opt/frigate/frigate/api/av_native_talk.py
 COPY av_talk.py /opt/frigate/frigate/api/av_talk.py
 COPY av_ptt.py /opt/frigate/frigate/api/av_ptt.py
 COPY av_monitor.py av_record_worker.py av_osd.py av_camera_manager.py av_camera_scanner.py av_camera_preview.py /opt/frigate/frigate/api/

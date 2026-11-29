@@ -446,6 +446,12 @@ def command(cameras,body,ffmpeg_path=None):
                 if value is not None or not s.get("stop"):raise ValueError("Paragem indisponível.")
                 ha("POST","/services/siren/turn_off",{"entity_id":entity})
             return {"status":"requested","physical_confirmation":False}
+        if action in ("play_sound","speak"):
+            try:
+                from frigate.api import av_native_talk
+            except ImportError:
+                import av_native_talk
+            if av_native_talk.active():raise ValueError("Reprodução direta em curso; aguarda ou para primeiro.")
         if action=="play_sound":
             entity=validate_entity("speaker",row.get("speaker",""))
             if not entity:raise ValueError("Associa primeiro o altifalante.")
