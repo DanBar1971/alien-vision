@@ -31,6 +31,19 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
 .av-modal{position:fixed;inset:0;z-index:80;background:#0009;display:grid;place-items:center;padding:12px}.av-modal[hidden],.av-mobile-launch[hidden],.av-control-hidden{display:none!important}
 .av-modal-card{width:min(440px,100%);max-height:85dvh;overflow:auto;background:hsl(var(--background,0 0% 12%));color:hsl(var(--foreground,0 0% 100%));border:1px solid #637276;border-radius:12px;padding:16px;box-shadow:0 10px 40px #0007;font:14px/1.5 system-ui}.av-modal-card button,.av-modal-card select{display:block;width:100%;margin:7px 0;padding:10px;border:1px solid #637276;border-radius:7px;background:hsl(var(--secondary,0 0% 15%));color:hsl(var(--foreground,0 0% 100%));text-align:left}.av-modal-card label{display:flex;align-items:center;gap:12px;padding:10px 0}.av-modal-card h2{font-size:18px;font-weight:600;margin-bottom:8px}.av-modal-card button:disabled{opacity:.5}.av-session-warning{position:fixed;top:8px;left:8px;right:8px;z-index:90;background:#422f16;color:white;border:1px solid #c18a32;border-radius:8px;padding:12px;font:14px system-ui}.av-session-warning button{margin-left:8px;text-decoration:underline}
 `;
+  style.textContent += `
+/* Scoped to the camera overlay, not the rest of the theme. */
+#pageRoot .av-camera-toolbar button:not(.av-control-hidden){
+  background:#35453d!important;border:1px solid #87978b!important;
+  box-shadow:0 2px 6px #0007!important;opacity:1!important;
+  min-height:34px;border-radius:7px;
+}
+#pageRoot .av-camera-toolbar button:not(.av-control-hidden):hover{background:#50665a!important}
+#pageRoot .av-camera-toolbar button:focus-visible{outline:2px solid #fff!important;outline-offset:2px}
+#pageRoot .av-camera-toolbar button:disabled{opacity:.6!important}
+#pageRoot .av-camera-toolbar .av-control-settings,
+#pageRoot .av-camera-toolbar .av-quick-sound{color:#fff!important}
+`;
   document.head.append(style);
   function uncover(){if(coveredPage){coveredPage.classList.remove("av-page-covered");coveredPage.inert=wasInert;coveredPage=null;}}
   function cover(aside){const page=document.getElementById("pageRoot");if(page===coveredPage && aside?.matches("aside.scrollbar-container") && !page?.contains(aside))return;uncover();if(page&&aside?.matches("aside.scrollbar-container")&&!page.contains(aside)){coveredPage=page;wasInert=page.inert;page.inert=true;page.classList.add("av-page-covered");}}
@@ -202,6 +215,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function reconcileControls(){const camera=!active?currentCamera():"";const control=camera?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")):null;
     if(camera!==controlsCamera){controlsCamera=camera;settingsButton?.remove();soundButton?.remove();settingsButton=soundButton=null;}
     if(!control||!camera){settingsButton?.remove();soundButton?.remove();settingsButton=soundButton=null;return;}
+    control.classList.add("av-camera-toolbar");
     const make=(label,cls,caption,fn)=>{const b=document.createElement("button");b.type="button";b.className=(control.querySelector("button")?.className||"")+" "+cls;b.classList.remove("av-control-hidden");b.setAttribute("aria-label",label);b.title=label;b.textContent=caption;b.style.cssText="min-width:36px;padding:8px";b.onclick=e=>{e.preventDefault();e.stopPropagation();fn(camera);};control.append(b);return b;};
     if(!settingsButton?.isConnected||settingsButton.parentElement!==control){settingsButton?.remove();settingsButton=make("Escolher botões da câmara","av-control-settings","☰",openControlSettings);}
     if(!soundButton?.isConnected||soundButton.parentElement!==control){soundButton?.remove();soundButton=make("Sons rápidos","av-quick-sound","♫",openSounds);}

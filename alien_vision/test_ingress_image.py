@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0139.js"
+asset = "/assets/av-sidebar-0140.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -60,8 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'window.baseUrl="' + prefix + '/"' in html
         direct, _ = fetch("/", ingress=False)
         assert 'src="' + asset + '"' in direct, "Direct URL not rewritten"
-        assert 'src="' + prefix + '/assets/av-history-0139.js"' in html
-        history, mime = fetch("/assets/av-history-0139.js")
+        assert 'src="' + prefix + '/assets/av-history-0140.js"' in html
+        history, mime = fetch("/assets/av-history-0140.js")
         assert "__avBindHistoryHls" in history and mime == "application/javascript"
         script, mime = fetch(asset)
         assert mime == "application/javascript"

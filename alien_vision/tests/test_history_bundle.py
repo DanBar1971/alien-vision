@@ -20,3 +20,13 @@ class HistoryBundleTests(unittest.TestCase):
             root=Path(d);(root/"assets").mkdir()
             (root/"assets"/"x.js").write_text("maxBufferLength:10,maxBufferSize:2e7,startPosition:1")
             with self.assertRaises(RuntimeError):p.patch(root)
+
+
+    def test_seek_controller(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);f=root/"controller.js"
+            f.write_text('class C{seekToTimestamp(t,p=!1){if(t<this.timeRange.after)return;this.waitAndPlay()}waitAndPlay(){return new Promise(e=>{this.playerController.addEventListener("seeked",e);if("ManagedMediaSource"in window)setTimeout(e,1000)})}seekToTimelineItem(t){}}')
+            p.patch_seek_controller(root)
+            s=f.read_text()
+            self.assertIn("globalThis.__avWaitAndPlay(this.playerController)",s)
+            self.assertIn("globalThis.__avCancelSeekPlay(this.playerController);",s)

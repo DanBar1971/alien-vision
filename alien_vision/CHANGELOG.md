@@ -1,3 +1,10 @@
+## 0.1.40 (development)
+
+- Recording timeline: cancel previous seek-play waits, bounded fallback on all browsers, cancel on pause and HLS destruction.
+- Opaque contrasting camera overlay buttons; keep menu last and preserve patrol/light status colors.
+- Leave motion previews, camera config and recordings unchanged.
+- Real browser validation pending.
+
 ## 0.1.39 (development)
 
 - Recording-only HLS buffer profiles and bounded stall recovery; native live player untouched.

@@ -12,3 +12,31 @@ listeners.waiting();for(const [id,fn] of timers){timers.delete(id);fn();}assert.
 v.paused=true;listeners.waiting();assert.equal(timers.size,0);
 cleanup();assert.equal(Object.keys(listeners).length,0);
 console.log("History buffer and bounded recovery passed");
+
+
+// Three rapid timeline jumps: only the latest wait may play.
+const events=new Map();let plays=0;
+const video={isConnected:true,ended:false,seeking:true,
+ addEventListener:(k,fn)=>{if(!events.has(k))events.set(k,new Set());events.get(k).add(fn);},
+ removeEventListener:(k,fn)=>events.get(k)?.delete(fn),
+ play:()=>{plays++;return Promise.resolve();}};
+context.__avWaitAndPlay(video);
+context.__avWaitAndPlay(video);
+context.__avWaitAndPlay(video);
+assert.equal(events.get("seeked").size,1);
+assert.equal(timers.size,1);
+video.seeking=false;
+for(const fn of [...events.get("seeked")])fn();
+assert.equal(plays,1);
+assert.equal(timers.size,0);
+// Missing seeked must not leave the player waiting indefinitely.
+video.seeking=true;context.__avWaitAndPlay(video);
+for(const [id,fn] of [...timers]){timers.delete(id);fn();}
+assert.equal(plays,2);
+// A pause or replacement must cancel the pending resume.
+context.__avWaitAndPlay(video);
+for(const fn of [...events.get("pause")])fn();
+assert.equal(timers.size,0);assert.equal(plays,2);
+context.__avWaitAndPlay(video);context.__avCancelSeekPlay(video);
+assert.equal(timers.size,0);assert.equal(plays,2);
+console.log("Repeated history seeks and cancellation passed");

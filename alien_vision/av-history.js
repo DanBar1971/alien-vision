@@ -3,6 +3,40 @@
 "use strict";
 const bound=new WeakMap();
 const records=new Map();
+const pending=new WeakMap();
+globalThis.__avCancelSeekPlay=video=>{
+  const task=pending.get(video);
+  if(task)task.cancel();
+};
+// Keep only the latest requested play-after-seek, including repeated seeks
+// and browsers that fail to emit seeked. Never resume after explicit pause.
+globalThis.__avWaitAndPlay=video=>{
+  globalThis.__avCancelSeekPlay(video);
+  return new Promise(resolve=>{
+    let timer=null,done=false;
+    const finish=play=>{
+      if(done)return;done=true;
+      if(timer!==null)clearTimeout(timer);
+      video.removeEventListener("seeked",seeked);
+      video.removeEventListener("pause",pause);
+      video.removeEventListener("emptied",pause);
+      if(pending.get(video)===task)pending.delete(video);
+      if(play&&video.isConnected&&!video.ended){
+        try{Promise.resolve(video.play()).catch(()=>{});}catch{}
+      }
+      resolve(undefined);
+    };
+    const seeked=()=>{if(!video.seeking)finish(true);};
+    const pause=()=>finish(false);
+    const task={cancel:pause};
+    pending.set(video,task);
+    video.addEventListener("seeked",seeked);
+    video.addEventListener("pause",pause);
+    video.addEventListener("emptied",pause);
+    // Browser may not emit seeked when target is already reached.
+    timer=setTimeout(()=>finish(true),1000);
+  });
+};
 const profile=rate=>rate>=8?{maxBufferLength:45,maxBufferSize:80000000,maxMaxBufferLength:75}:rate>=4?{maxBufferLength:35,maxBufferSize:65000000,maxMaxBufferLength:60}:{maxBufferLength:20,maxBufferSize:40000000,maxMaxBufferLength:45};
 const ahead=v=>{for(let i=0;i<v.buffered.length;i++){if(v.buffered.start(i)<=v.currentTime+.05&&v.buffered.end(i)>=v.currentTime)return Math.max(0,v.buffered.end(i)-v.currentTime);}return 0;};
 let card=null,details=false;
@@ -49,7 +83,7 @@ globalThis.__avBindHistoryHls=(hls,video)=>{
   listen("ratechange",()=>{tune();if(!video.paused){try{hls.resumeBuffering?.();}catch{}if(video.readyState<3)wait();}});
   listen("waiting",wait);listen("stalled",wait);
   for(const name of ["playing","pause","seeking","ended"])listen(name,()=>{cancel();display();});
-  const cleanup=()=>{cancel();for(const [name,fn] of r.listeners)video.removeEventListener(name,fn);records.delete(hls);display();};
+  const cleanup=()=>{globalThis.__avCancelSeekPlay(video);cancel();for(const [name,fn] of r.listeners)video.removeEventListener(name,fn);records.delete(hls);display();};
   hls.on("hlsDestroying",cleanup);
   tune();
 };

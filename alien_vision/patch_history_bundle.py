@@ -5,6 +5,36 @@ import re
 ANCHOR=re.compile(r'maxBufferLength\s*:\s*10\s*,\s*maxBufferSize\s*:\s*(?:2[eE]\+?7|20000000|20\s*\*\s*(?:1000|1e3)\s*\*\s*(?:1000|1e3)|20e6|2e4\s*\*\s*1e3|20\s*\*\s*1e6)\s*,\s*startPosition\s*:')
 REPLACEMENT='maxBufferLength:30,maxBufferSize:60000000,maxMaxBufferLength:60,backBufferLength:20,startFragPrefetch:true,startPosition:'
 
+def patch_seek_controller(root):
+    # The class method names survive minification. Replace the whole old
+    # promise implementation only when the expected neighboring methods exist.
+    pattern=re.compile(r'waitAndPlay\(\)\s*\{\s*return new Promise\([\s\S]{1,2500}?\}\s*(?=seekToTimelineItem\()')
+    candidates=[]
+    for p in root.rglob("*.js"):
+        if p.name.startswith("av-"):continue
+        s=p.read_text()
+        for m in pattern.finditer(s):
+            if "ManagedMediaSource" in m.group() and "seeked" in m.group():
+                candidates.append((p,s,m))
+    if len(candidates)!=1:
+        raise RuntimeError(f"Expected one recording seek controller, found {len(candidates)}")
+    p,s,m=candidates[0]
+    # The TypeScript controller retains playerController as an ordinary
+    # property (not a JS private field). Verify this before replacing.
+    if "this.playerController" not in m.group():
+        raise RuntimeError("Unknown recording controller property")
+    s=s[:m.start()]+'waitAndPlay(){return globalThis.__avWaitAndPlay(this.playerController)}'+s[m.end():]
+    # Invalidate outstanding waits at the next seek, even if it is paused
+    # or crosses a recording-hour boundary.
+    seek=re.compile(r'(seekToTimestamp\([^)]{1,100}\)\s*\{)(?=[\s\S]{0,500}this\.timeRange)')
+    matches=list(seek.finditer(s))
+    if len(matches)!=1:
+        raise RuntimeError(f"Expected one recording seek entry, found {len(matches)}")
+    m=matches[0]
+    s=s[:m.end()]+'globalThis.__avCancelSeekPlay(this.playerController);'+s[m.end():]
+    p.write_text(s)
+    print("ALIEN VISION: latest-only recording seek controller patched",p.name)
+
 def patch(root):
     hits=[]
     for p in root.rglob("*.js"):
@@ -34,4 +64,7 @@ def patch(root):
     p.write_text(updated)
     print("ALIEN VISION: recording HLS buffer + instance hook patched",p.name)
 
-if __name__=="__main__":patch(Path("/opt/frigate/web"))
+if __name__=="__main__":
+    root=Path("/opt/frigate/web")
+    patch(root)
+    patch_seek_controller(root)

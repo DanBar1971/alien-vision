@@ -57,11 +57,11 @@ def brand(root):
         tags = '<link rel="icon" type="image/svg+xml" href="/BASE_PATH/alien-vision.svg"><link rel="apple-touch-icon" href="/BASE_PATH/alien-vision-180.png">'
         s = s.replace("</head>",tags+"</head>",1)
         if p.name == "index.html":
-            link = '<script src="/BASE_PATH/assets/av-sidebar-0139.js" defer></script>'
+            link = '<script src="/BASE_PATH/assets/av-sidebar-0140.js" defer></script>'
             if "</body>" not in s:
                 raise RuntimeError("Pinned frontend body not found")
             s = s.replace("</body>", link + "</body>", 1)
-            s = s.replace("<head>", '<head><script src="/BASE_PATH/assets/av-history-0139.js"></script>', 1)
+            s = s.replace("<head>", '<head><script src="/BASE_PATH/assets/av-history-0140.js"></script>', 1)
         p.write_text(s)
     for p in root.rglob("*.webmanifest"):
         data=json.loads(p.read_text())

@@ -39,3 +39,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.38 additions: video-only MP4 export of supported native SD files; bounded H.264 preview of one locally indexed NVR segment; local sound preview. Physical playback and SD transfer remain unverified.
 
 0.1.39: history performance diagnostics, adaptive HLS configuration and bounded recovery; verify real high-speed playback and disk/Ingress bottlenecks before claiming resolution. Camera aspect changes remain separate.
+
+0.1.40: latest-only seek-play controller for individual recording timeline; solid camera overlay. Do not claim physical playback regression fixed before operator tests.
