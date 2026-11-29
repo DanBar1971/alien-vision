@@ -309,6 +309,16 @@ def alien_vision_audio_listen(request: AVRequest, body: dict = Body(...)):
     return Response(content=audio,media_type="audio/wav",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
 
+@router.post("/alien-vision/audio/voices", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_voices(request: AVRequest, body: dict = Body(...)):
+    try:return JSONResponse(content=av_audio.voice_options(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.post("/alien-vision/audio/voice-save", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_voice_save(request: AVRequest, body: dict = Body(...)):
+    try:return JSONResponse(content=av_audio.save_voice(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
 @router.post("/alien-vision/audio/announce", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_audio_announce(request: AVRequest, body: dict = Body(...)):
     from frigate.api.av_native_talk import announce

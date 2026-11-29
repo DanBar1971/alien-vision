@@ -32,7 +32,7 @@ class AudioTests(unittest.TestCase):
             m.command(self.cameras,{"camera":"Camera-Sul","action":"microphone_volume","value":50,"confirmed":True})
             ha.assert_called_once_with("POST","/services/number/set_value",{"entity_id":"number.test_microphone_volume","value":50})
     def test_cloud_tts_and_no_siren(self):
-        with patch.object(m,"read",return_value={"Camera-Sul":self.mapping}),patch.object(m,"entity_state",return_value={"available":True,"play_media":True}),patch.object(m,"ha") as ha:
+        with patch.object(m,"selected_voice",return_value="DuarteNeural"),patch.object(m,"read",return_value={"Camera-Sul":self.mapping}),patch.object(m,"entity_state",return_value={"available":True,"play_media":True}),patch.object(m,"ha") as ha:
             with self.assertRaises(ValueError):m.command(self.cameras,{"camera":"Camera-Sul","action":"siren","value":True,"confirmed":True})
             ha.assert_not_called()
             self.assertEqual(m.command(self.cameras,{"camera":"Camera-Sul","action":"speak","value":"Olá","confirmed":True})["physical_confirmation"],False)
@@ -72,3 +72,26 @@ class AudioTests(unittest.TestCase):
             ha.assert_not_called()
             m.command(self.cameras,dict(body,value="Test.mp3"))
             ha.assert_called_once_with("POST","/services/media_player/play_media",{"entity_id":"media_player.test_speaker","media_content_id":"media-source://media_source/local/ALIEN_AUDIO/Test.mp3","media_content_type":"music"})
+
+
+    def test_voice_preferences_per_camera(self):
+        import tempfile
+        cams={"Norte":object(),"Sul":object()}
+        voices=[{"id":"DuarteNeural","name":"Duarte"},{"id":"RaquelNeural","name":"Raquel"}]
+        with tempfile.TemporaryDirectory() as tmp,patch.object(m,"VOICE_PATH",Path(tmp)/"voices.json"),patch.object(m,"voice_catalog",return_value=voices):
+            self.assertEqual(m.selected_voice("Norte"),"DuarteNeural")
+            m.save_voice(cams,{"camera":"Sul","voice":"RaquelNeural","confirmed":True})
+            self.assertEqual(m.selected_voice("Sul"),"RaquelNeural")
+            self.assertEqual(m.selected_voice("Norte"),"DuarteNeural")
+            self.assertEqual(m.voice_options(cams,{"camera":"Sul"})["voice"],"RaquelNeural")
+            for body in [{"camera":"Sul","voice":"Fake","confirmed":True},{"camera":"Sul","voice":"DuarteNeural","confirmed":False}]:
+                with self.assertRaises(ValueError):m.save_voice(cams,body)
+            self.assertEqual(m.stored_voice("Sul"),"RaquelNeural")
+            with patch.object(m,"voice_catalog",return_value=voices[:1]):
+                with self.assertRaises(ValueError):m.selected_voice("Sul")
+
+    def test_voice_catalog_uses_ha_data(self):
+        async def fake():
+            return [{"voice_id":"DuarteNeural","name":"Duarte"},{"voice_id":"RaquelNeural||sad","name":"Raquel (sad)"},{"voice_id":"https://bad","name":"bad"}]
+        with patch.object(m,"_ha_voice_catalog",side_effect=fake):
+            self.assertEqual([x["id"] for x in m.voice_catalog()],["DuarteNeural","RaquelNeural||sad"])

@@ -75,14 +75,14 @@ class NativeTests(unittest.TestCase):
         with patch.dict(n.os.environ,{"SUPERVISOR_TOKEN":"test"}),patch.object(n.audio,"ha",return_value={"url":"https://example.invalid/a","path":"/api/tts_proxy/test.wav"}) as ha,patch.object(n.http.client,"HTTPConnection") as conn:
             response=conn.return_value.getresponse.return_value
             response.status=200;response.read.return_value=b"wav";response.getheader.return_value="audio/wav"
-            self.assertEqual(n.cloud_audio("Olá"),("wav",b"wav"))
+            self.assertEqual(n.cloud_audio("Olá","DuarteNeural"),("wav",b"wav"))
             self.assertEqual(ha.call_args.args[2]["options"]["voice"],"DuarteNeural")
             self.assertEqual(ha.call_args.args[2]["engine_id"],"tts.home_assistant_cloud")
             ha.assert_called_once()
             self.assertEqual(ha.call_args.args[2]["language"],"pt-PT")
             self.assertEqual(conn.return_value.request.call_args.args[1],"/core/api/tts_proxy/test.wav")
         with patch.dict(n.os.environ,{"SUPERVISOR_TOKEN":"test"}),patch.object(n.audio,"ha",return_value={"path":"https://example.invalid/a"}),patch.object(n.http.client,"HTTPConnection") as conn:
-            with self.assertRaises(ValueError):n.cloud_audio("Olá")
+            with self.assertRaises(ValueError):n.cloud_audio("Olá","DuarteNeural")
             conn.assert_not_called()
 
     def test_audio_conversion_real(self):

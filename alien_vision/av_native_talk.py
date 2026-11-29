@@ -307,16 +307,14 @@ def voice_message(cameras,executable,body):
     camera=audio.camera_name(cameras,body["camera"])
     return run(cameras,executable,camera,"go2rtc",lambda:from_pcm(executable,fmt,raw,6))
 
-VOICE="DuarteNeural"
-
-def cloud_audio(message):
+def cloud_audio(message,voice):
     # Operator-selected HA Cloud voice. No local or other voice fallback.
     token=os.environ.get("SUPERVISOR_TOKEN")
     if not token:raise ValueError("Ligação Supervisor indisponível.")
     try:
-        request=audio.ha("POST","/tts_get_url",{"engine_id":"tts.home_assistant_cloud","message":message,"language":"pt-PT","options":{"voice":VOICE},"cache":False})
+        request=audio.ha("POST","/tts_get_url",{"engine_id":"tts.home_assistant_cloud","message":message,"language":"pt-PT","options":{"voice":voice},"cache":False})
     except ValueError:
-        raise ValueError("Home Assistant Cloud / Duarte PT-PT indisponível. Verifica a ligação à cloud.") from None
+        raise ValueError("Home Assistant Cloud / voz PT-PT indisponível. Verifica a ligação à cloud.") from None
     if not isinstance(request,dict):raise ValueError("Resposta TTS Cloud inválida.")
     path=request.get("path","")
     # Ignore returned URL and never fetch another host.
@@ -341,10 +339,11 @@ def announce(cameras,executable,body):
     text=body["message"]
     if not isinstance(text,str) or not text.strip() or len(text)>300 or not all(c.isprintable() or c in "\r\n\t" for c in text):
         raise ValueError("Mensagem inválida (máximo 300 caracteres).")
+    voice=audio.selected_voice(camera)
     def prepare_voice():
-        fmt,raw=cloud_audio(text.strip())
+        fmt,raw=cloud_audio(text.strip(),voice)
         return from_pcm(executable,fmt,raw,MAX_SECONDS)
-    return {**run(cameras,executable,camera,"go2rtc",prepare_voice),"voice":VOICE}
+    return {**run(cameras,executable,camera,"go2rtc",prepare_voice),"voice":voice}
 
 def alarm_wav():
     # Short synthetic two-tone warning at conservative digital amplitude.

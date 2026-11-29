@@ -2,6 +2,7 @@
 No microphone capture, wake-word activation, automatic sound or siren activation.
 """
 import base64
+import asyncio
 import hashlib
 import stat
 import tempfile
@@ -24,6 +25,10 @@ except ImportError:
 LOCK=threading.RLock()
 FIELDS={"speaker":r"media_player\.[a-z0-9_]{1,120}_speaker","speaker_volume":r"number\.[a-z0-9_]{1,120}_speaker_volume","microphone_volume":r"number\.[a-z0-9_]{1,120}_microphone_volume","siren":r"siren\.[a-z0-9_]{1,120}"}
 PATH=store.ROOT/"av_audio.json"
+VOICE_PATH=store.ROOT/"av_camera_voices.json"
+VOICE_ENGINE="tts.home_assistant_cloud"
+VOICE_LANGUAGE="pt-PT"
+VOICE_DEFAULT="DuarteNeural"
 MAX=128*1024
 SOUND_ROOT=Path('/av_media/ALIEN_AUDIO')
 SOUND_EXT={'.wav','.mp3','.ogg','.flac'}
@@ -348,6 +353,76 @@ def suggestions(name):
             "speaker_volume":"number.vigilancia_"+key+"_speaker_volume",
             "microphone_volume":"number.vigilancia_"+key+"_microphone_volume","siren":""}
 
+def voice_preferences():
+    with LOCK:
+        cfg=store.read_json(VOICE_PATH,{})
+        if not isinstance(cfg,dict):raise ValueError("Preferências de voz inválidas.")
+        return cfg
+
+def stored_voice(camera):
+    voice=voice_preferences().get(camera,VOICE_DEFAULT)
+    if not isinstance(voice,str) or not re.fullmatch(r"[A-Za-z0-9._| -]{1,160}",voice):
+        raise ValueError("Voz guardada inválida.")
+    return voice
+
+async def _ha_voice_catalog():
+    import aiohttp
+    token=os.environ.get("SUPERVISOR_TOKEN")
+    if not token:raise ValueError("Ligação Supervisor indisponível.")
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10),trust_env=False) as session:
+        async with session.ws_connect("http://supervisor/core/websocket",max_msg_size=262144) as ws:
+            greeting=await ws.receive_json()
+            if greeting.get("type")!="auth_required":raise ValueError("Autenticação HA não confirmada.")
+            await ws.send_json({"type":"auth","access_token":token})
+            if (await ws.receive_json()).get("type")!="auth_ok":raise ValueError("Autenticação HA recusada.")
+            await ws.send_json({"id":1,"type":"tts/engine/voices","engine_id":VOICE_ENGINE,"language":VOICE_LANGUAGE})
+            result=await ws.receive_json()
+            if result.get("id")!=1 or result.get("type")!="result" or result.get("success") is not True:
+                raise ValueError("Lista de vozes HA indisponível.")
+            return result.get("result",{}).get("voices")
+
+def voice_catalog():
+    try:
+        raw=asyncio.run(asyncio.wait_for(_ha_voice_catalog(),timeout=12))
+        if not isinstance(raw,list) or len(raw)>1000:raise ValueError()
+        items={}
+        for v in raw:
+            if not isinstance(v,dict):continue
+            vid=v.get("voice_id");name=v.get("name")
+            if isinstance(vid,str) and re.fullmatch(r"[A-Za-z0-9._| -]{1,160}",vid) and isinstance(name,str) and name:
+                items[vid]={"id":vid,"name":name[:180]}
+        if not items:raise ValueError()
+        return sorted(items.values(),key=lambda x:(x["name"].casefold(),x["id"]))
+    except Exception:
+        raise ValueError("Não foi possível consultar as vozes PT-PT do Home Assistant Cloud.") from None
+
+def selected_voice(camera):
+    voice=stored_voice(camera)
+    if voice not in {v["id"] for v in voice_catalog()}:
+        raise ValueError("A voz guardada já não está disponível. Escolhe outra voz PT-PT e guarda.")
+    return voice
+
+def voice_options(cameras,body):
+    if not isinstance(body,dict) or set(body)!={"camera"}:raise ValueError("Pedido inválido.")
+    camera=camera_name(cameras,body["camera"])
+    voice=stored_voice(camera)
+    items=voice_catalog()
+    return {"camera":camera,"voice":voice,"voices":items,"available":voice in {v["id"] for v in items},
+            "engine":VOICE_ENGINE,"language":VOICE_LANGUAGE}
+
+def save_voice(cameras,body):
+    if not isinstance(body,dict) or set(body)!={"camera","voice","confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Confirma a escolha da voz.")
+    camera=camera_name(cameras,body["camera"])
+    voice=body["voice"]
+    if not isinstance(voice,str) or voice not in {v["id"] for v in voice_catalog()}:
+        raise ValueError("Voz não disponibilizada pelo HA Cloud em PT-PT.")
+    with LOCK:
+        cfg=voice_preferences()
+        cfg[camera]=voice
+        store.atomic(VOICE_PATH,cfg)
+    return {"camera":camera,"voice":voice,"saved":True}
+
 def inventory(cameras):
     with LOCK:
         cfg=read()
@@ -492,6 +567,6 @@ def command(cameras,body,ffmpeg_path=None):
                 if not s.get("play_media") or not isinstance(value,str) or not value.strip() or len(value)>300 or not all(c.isprintable() for c in value):
                     raise ValueError("Mensagem inválida ou reprodução não suportada.")
                 if not entity_state("tts.home_assistant_cloud")["available"]:raise ValueError("Home Assistant Cloud TTS indisponível.")
-                ha("POST","/services/tts/speak",{"entity_id":"tts.home_assistant_cloud","media_player_entity_id":entity,"message":value,"cache":False,"language":"pt-PT","options":{"voice":"DuarteNeural"}})
+                ha("POST","/services/tts/speak",{"entity_id":"tts.home_assistant_cloud","media_player_entity_id":entity,"message":value,"cache":False,"language":"pt-PT","options":{"voice":selected_voice(camera)}})
             return {"status":"requested","physical_confirmation":False}
         raise ValueError("Comando não suportado.")
