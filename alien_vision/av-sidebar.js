@@ -234,7 +234,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   });
   window.addEventListener("resize",layout);
   window.addEventListener("popstate",closePanel);
-  document.addEventListener("keydown",e=>{if(active&&e.key==="Escape"&&!nativePopupOpen())closePanel();});
+  document.addEventListener("keydown",e=>{if(active&&e.key==="Escape"&&!nativePopupOpen())closePanel();},true);
   function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;reconcile();});}
   new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true});
   schedule();
