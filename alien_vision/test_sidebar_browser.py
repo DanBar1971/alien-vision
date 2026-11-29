@@ -11,10 +11,10 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
     (base / "assets").mkdir()
-    (base / "assets" / "av-sidebar-0144.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    (base / "assets" / "av-sidebar-0157.js").write_bytes((root / "av-sidebar.js").read_bytes())
     (base / "assets" / "av-theme-0124.js").write_bytes((root / "av-theme.js").read_bytes())
     (base / "assets" / "av-theme-0124.css").write_bytes((root / "av-theme.css").read_bytes())
-    for name in ("performance", "agents", "settings", "plates", "objects", "scanner", "audio", "sd", "cameras"):
+    for name in ("performance", "agents", "settings", "plates", "objects", "scanner", "audio", "sd", "cameras", "history"):
         (base / f"alien-vision-{name}.html").write_text(
             '<html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/av-theme-0124.css"><script src="./assets/av-theme-0124.js"></script></head><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
         )
@@ -37,7 +37,7 @@ function openNativeMenu(){
   document.getElementById('popup-settings').onclick=e=>{e.preventDefault();history.pushState({},'','./settings');wrap.remove();};
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('#native-popup')?.remove();document.querySelector('#native-dialog')?.remove();}});
-</script><script src="/ingress/test/assets/av-sidebar-0144.js" defer></script></body></html>""")
+</script><script src="/ingress/test/assets/av-sidebar-0157.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -76,6 +76,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
                 page.locator("#popup-settings").click()
                 page.locator("#av-nexo-panel").wait_for(state="detached")
                 page.evaluate("history.replaceState({},'', './')")
+            assert page.locator(".av-sd-entry").count()==0
+            page.locator(".av-history-entry").click()
+            page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="history").wait_for()
             page.locator(".av-cameras-entry").click()
             page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="cameras").wait_for()
             page.locator(".av-audio-entry").click()

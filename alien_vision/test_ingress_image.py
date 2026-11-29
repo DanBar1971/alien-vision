@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0144.js"
+asset = "/assets/av-sidebar-0157.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -70,8 +70,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not any((root/"assets").rglob("av-history-*.js")), "Old recording hooks still installed"
         script, mime = fetch(asset)
         assert mime == "application/javascript"
+        assert "av-history-entry" in script and "av-hub-launch" in script
         assert "av-performance-entry" in script and "av-agent-entry" in script and "av-scanner-entry" in script and "av-audio-entry" in script and "av-cameras-entry" in script
-        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-cameras.html", "ALIEN CAMERA MANAGER"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas"), ("/alien-vision-objects.html", "NEXO CLASSIFY"), ("/alien-vision-scanner.html", "ALIEN SCANNER PRO"), ("/alien-vision-audio.html", "ALIEN AUDIO"), ("/alien-vision-sd.html", "ALIEN ARCHIVE")):
+        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-cameras.html", "CONFIGURAÇÃO DAS CÂMARAS · 0.1.57"), ("/alien-vision-history.html", "ALIEN HISTORY ENGINE · 0.1.57"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas"), ("/alien-vision-objects.html", "NEXO CLASSIFY"), ("/alien-vision-scanner.html", "ALIEN SCANNER PRO"), ("/alien-vision-audio.html", "ALIEN AUDIO"), ("/alien-vision-sd.html", "ALIEN ARCHIVE")):
             result, _ = fetch(uri)
             assert marker in result, uri
         print("NGINX IMAGE SMOKE: actual Ingress URL rewrite, JS asset, logo and both panels verified")

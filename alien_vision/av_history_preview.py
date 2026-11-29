@@ -2,6 +2,8 @@
 No recording config changes, no arbitrary input path, no persistent output.
 """
 import math
+import os
+import stat
 import subprocess
 import tempfile
 import threading
@@ -49,3 +51,49 @@ def render(executable,path,offset,duration):
     finally:
         if out is not None:out.close()
         LOCK.release()
+
+
+MAX_ORIGINAL=64*1024*1024
+MAX_INDEX=1024
+
+def index_request(cameras,body):
+    if not isinstance(body,dict) or set(body)!={"camera","after","before"}:
+        raise ValueError("Pedido de índice inválido.")
+    camera=body["camera"];a,b=body["after"],body["before"]
+    if not isinstance(camera,str) or camera not in cameras or not all(type(v) in (int,float) and math.isfinite(v) for v in (a,b)) or not 0<a<b<4102444800 or b-a>3600:
+        raise ValueError("Escolhe uma câmara e um intervalo até uma hora.")
+    return camera,a,b
+
+def segment_request(cameras,body):
+    if not isinstance(body,dict) or set(body)!={"camera","timestamp","confirmed","mode"}:
+        raise ValueError("Pedido de segmento inválido.")
+    camera,ts=validate(cameras,{k:body[k] for k in ("camera","timestamp","confirmed")})
+    if body["mode"] not in ("original","h264"):raise ValueError("Modo inválido.")
+    return camera,ts,body["mode"]
+
+def original(path):
+    # Only paths from the recording database; read-only, bounded, no arbitrary URL.
+    p=source(path)
+    f=None
+    try:
+        f=os.fdopen(os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),"rb")
+        info=os.fstat(f.fileno())
+        if not stat.S_ISREG(info.st_mode) or not 0<info.st_size<=MAX_ORIGINAL or b"ftyp" not in f.read(32):
+            raise ValueError("MP4 original inválido ou superior a 64 MiB.")
+        f.seek(0)
+        result=f;f=None
+        return result,info.st_size
+    except OSError:raise ValueError("Segmento original indisponível.") from None
+    finally:
+        if f is not None:f.close()
+
+def segment(executable,path,start,end,ts,mode):
+    if not all(type(v) in (int,float) and math.isfinite(v) for v in (start,end,ts)) or not start<=ts<end or end-start>120:
+        raise ValueError("Intervalo de gravação inválido.")
+    if mode=="original":
+        f,size=original(path)
+        return f,size,start,end,ts-start
+    if mode!="h264":raise ValueError("Modo inválido.")
+    stop=min(end,ts+15)
+    f,size=render(executable,path,ts-start,stop-ts)
+    return f,size,ts,stop,0

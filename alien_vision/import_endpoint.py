@@ -409,6 +409,47 @@ def alien_vision_sd_storage(request: AVRequest, body: dict = Body(...)):
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 
+@router.post("/alien-vision/history-index", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_history_index(request: AVRequest, body: dict = Body(...)):
+    from frigate.models import Recordings
+    from frigate.api.av_history_preview import index_request,MAX_INDEX
+    try:
+        camera,a,b=index_request(request.app.frigate_config.cameras,body)
+        with Recordings._meta.database.connection_context():
+            rows=list(Recordings.select(Recordings.start_time,Recordings.end_time)
+                .where((Recordings.camera==camera)&(Recordings.end_time>a)&(Recordings.start_time<b))
+                .order_by(Recordings.start_time).limit(MAX_INDEX+1).dicts())
+        if len(rows)>MAX_INDEX:raise ValueError("Demasiados segmentos neste intervalo.")
+        return JSONResponse(content={"camera":camera,"after":a,"before":b,"segments":rows},headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.post("/alien-vision/history-segment", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_history_segment(request: AVRequest, body: dict = Body(...)):
+    from frigate.models import Recordings
+    from frigate.api.av_history_preview import segment_request,segment
+    from fastapi.responses import StreamingResponse
+    config=request.app.frigate_config
+    try:
+        camera,ts,mode=segment_request(config.cameras,body)
+        with Recordings._meta.database.connection_context():
+            row=(Recordings.select(Recordings.path,Recordings.start_time,Recordings.end_time)
+                .where((Recordings.camera==camera)&(Recordings.start_time<=ts)&(Recordings.end_time>ts))
+                .order_by(Recordings.start_time.desc()).first())
+            if row is None:raise ValueError("Não existe gravação nesse instante.")
+            path,start,end=row.path,float(row.start_time),float(row.end_time)
+        f,size,begin,stop,offset=segment(config.ffmpeg.ffmpeg_path,path,start,end,ts,mode)
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    def chunks():
+        remaining=size
+        try:
+            while remaining>0:
+                data=f.read(min(65536,remaining))
+                if not data:break
+                remaining-=len(data)
+                yield data
+        finally:f.close()
+    return StreamingResponse(chunks(),media_type="video/mp4",headers={"Content-Length":str(size),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-AV-Begin":str(begin),"X-AV-End":str(stop),"X-AV-Offset":str(offset)})
+
 @router.post("/alien-vision/history-preview", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_history_preview(request: AVRequest, body: dict = Body(...)):
     from frigate.models import Recordings

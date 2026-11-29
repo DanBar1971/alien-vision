@@ -74,3 +74,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.56: central camera hub, one selector, mini image preview, scoped existing controls and deep links to native camera settings; global libraries remain independent. Native recognition forms remain in Frigate, not recreated. Pending real satellite, wake word, full-duplex talk and hardware validation.
 
 Native settings/live can open inside the camera hub, with full-screen fallback. Their own camera selector remains available; verify the selected camera before saving or moving PTZ.
+
+0.1.57: correct cache-stale navigation delivery; explicit central camera configuration and alternative NVR history player using indexed original MP4 or bounded H.264 blocks. Preserve original Review/previews; actual browser/Ingress and playback acceptance pending.

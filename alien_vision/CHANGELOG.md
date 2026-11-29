@@ -1,3 +1,8 @@
+## 0.1.57 — HISTORY ENGINE / CAMERA HUB DELIVERY
+
+- Fix unchanged one-year-cache sidebar asset URL: new av-sidebar-0157.js, explicit camera configuration launcher, camera preselection from live view and separate History entry. Keep global library separate. Versioned embedded URLs and visible hub version. Native forms remain preselected native screens.
+- Alternative manual NVR player: compact actual recording index (one hour), timeline with gaps, explicit Play after seek, original indexed MP4 read-only up to 64 MiB or bounded H.264 conversion of up to 15 seconds, optional sequential play, 1–16x requested speed and browser diagnostics. No HLS dependency, no original file modifications, no automatic codec conversion. Native review/motion preview retained. Hardware acceptance and continuous high-speed playback still pending.
+
 ## 0.1.56 — THE REORGANIZATION / CAMERA HUB
 
 - One camera selector and bounded 1 FPS still preview, pause/resume, responsive layout. Camera-scoped PTZ inversion, light mapping, patrol, audio, voice, SD and diagnostics; global sound library separate. Native Frigate settings open on demand inside a separate embedded pane, preselecting the camera for recognition, zones, recording and ONVIF; full-screen link available. Native live/PTZ controls can open in the pane too. Native UI has its own camera selector.
