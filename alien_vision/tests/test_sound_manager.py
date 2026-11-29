@@ -16,6 +16,7 @@ class SoundManagerTests(unittest.TestCase):
         for name in ("cao1.mp3","vaios caes.mp3","Campainha.wav"):(self.root/name).write_bytes(b"existing")
         for key,value in (("SOUND_ROOT",self.root),("SOUND_PREFS",Path(self.tmp.name)/"prefs.json")):
             p=patch.object(m,key,value);p.start();self.addCleanup(p.stop)
+        self.original_check=m.sound_check_bytes
         p=patch.object(m,"sound_check_bytes");p.start();self.addCleanup(p.stop)
     def row(self,name):
         return next(x for x in m.sound_inventory() if x["name"]==name)
@@ -49,3 +50,20 @@ class SoundManagerTests(unittest.TestCase):
         with self.assertRaises(ValueError):m.sound_manage({"action":"delete","name":"cao1.mp3","revision":"stale","confirmed":True},"/bin/ffmpeg")
         with self.assertRaises(ValueError):self.change("rename","cao1.mp3",new_name="Campainha.wav")
         self.assertEqual(outside.read_bytes(),b"private")
+
+
+    def test_real_wave_probe(self):
+        import io
+        import wave
+        import shutil
+        import struct
+        probe=shutil.which("ffprobe")
+        if not probe:self.skipTest("ffprobe not installed")
+        stream=io.BytesIO()
+        with wave.open(stream,"wb") as w:
+            w.setnchannels(1);w.setsampwidth(2);w.setframerate(8000)
+            w.writeframes(struct.pack("<800h",*([0]*800)))
+        # Restore the actual validation method while bypassing setUp mock.
+        with patch.object(m,"sound_check_bytes",self.original_check):
+            m.sound_check_bytes(stream.getvalue(),".wav",str(Path(probe).with_name("ffmpeg")))
+            with self.assertRaises(ValueError):m.sound_check_bytes(b"not audio",".wav",str(Path(probe).with_name("ffmpeg")))

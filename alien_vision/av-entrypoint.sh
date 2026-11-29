@@ -8,7 +8,7 @@ target=/av_media/alien_vision
 if [ -L "$target" ]; then echo "[ALIEN VISION] Refusing symbolic media target"; exit 1; fi
 mkdir -p "$target" /media /tmp/cache
 # Sound examples are installed only upon explicit user request. Never repopulate deleted sounds.
-mkdir -p /av_media/ALIEN_AUDIO
+mkdir -p /av_media/ALIEN_AUDIO || echo "[ALIEN VISION] Sound directory unavailable; continuing NVR startup"
 if [ -L /media/frigate ]; then
   [ "$(readlink /media/frigate)" = "$target" ] || exit 1
 else

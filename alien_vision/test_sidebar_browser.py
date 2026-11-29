@@ -208,9 +208,19 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             audio.on("pageerror",lambda e:audio_errors.append(str(e)))
             mapping={"speaker":"media_player.test_speaker","speaker_volume":"number.test_speaker_volume","microphone_volume":"number.test_microphone_volume","siren":""}
             calls=[]
+            sound_calls=[]
+            sound_items=[{"name":"cao1.mp3","bytes":123,"enabled":True,"revision":"1"}]
             def audio_route(route):
                 req=route.request
-                if req.url.endswith("/audio/status"):
+                if req.url.endswith("/audio/library"):
+                    if req.method=="POST":
+                        body=req.post_data_json
+                        sound_calls.append(body)
+                        if body["action"]=="enabled":sound_items[0]["enabled"]=body["enabled"]
+                        elif body["action"]=="delete":sound_items.clear()
+                        elif body["action"]=="upload":sound_items.append({"name":body["name"],"bytes":3,"enabled":True,"revision":"2"})
+                    route.fulfill(json={"sounds":sound_items})
+                elif req.url.endswith("/audio/status"):
                     route.fulfill(json={"piper":True,"detected":{},"entities":{"microphone_volume":{"state":"50","available":True,"associated":True,"min":1,"max":100,"step":1},"speaker_volume":{"state":"10","available":True,"associated":True,"min":0,"max":100,"step":1}}})
                 elif req.url.endswith("/audio/command"):
                     calls.append(req.post_data_json)
@@ -230,6 +240,20 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             audio.locator(".vol").filter(has_text="Microfone").get_by_role("button",name="Aplicar").click()
             audio.get_by_text("Pedido enviado. Estado HA: 60").wait_for()
             assert calls==[{"camera":"Camera-Sul","action":"microphone_volume","value":60,"confirmed":True}]
+            library=audio.locator("#library-manager")
+            check=library.get_by_role("checkbox",name="Disponível nas câmaras: cao1.mp3")
+            check.wait_for()
+            check.uncheck()
+            audio.get_by_text("Alteração guardada.",exact=True).wait_for()
+            assert not check.is_checked()
+            assert sound_calls[-1]=={"action":"enabled","name":"cao1.mp3","revision":"1","enabled":False,"confirmed":True}
+            library.get_by_role("button",name="Apagar",exact=True).click()
+            library.get_by_text("Biblioteca vazia. Adiciona os teus sons.").wait_for()
+            assert sound_calls[-1]["action"]=="delete"
+            audio.locator("#library-files").set_input_files({"name":"new.mp3","mimeType":"audio/mpeg","buffer":b"new"})
+            library.get_by_role("button",name="Adicionar ficheiros").click()
+            library.get_by_text("new.mp3",exact=True).wait_for()
+            assert sound_calls[-1]["data"]=="bmV3"
             assert not audio_errors,audio_errors
             audio.close()
             browser.close()
