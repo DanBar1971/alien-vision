@@ -25,3 +25,9 @@ class ScannerTests(unittest.TestCase):
     def test_no_concurrent_scan(self):
         with s.LOCK:
             self.assertEqual(s.scan(self.cameras(),"192.168.1.0/24")["status"],"busy")
+
+
+    def test_existing_arp_only(self):
+        data="IP address HW type Flags HW address Mask Device\n192.168.1.12 0x1 0x2 aa:bb:cc:dd:ee:ff * eth0\n192.168.1.13 0x1 0x0 00:00:00:00:00:00 * eth0\n8.8.8.8 0x1 0x2 aa:bb:cc:dd:ee:01 * eth0\n"
+        with patch.object(s.Path,"read_text",return_value=data):
+            self.assertEqual(s.local_neighbors(),{"192.168.1.12":"aa:bb:cc:dd:ee:ff"})

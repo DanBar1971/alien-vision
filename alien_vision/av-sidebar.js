@@ -168,6 +168,21 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   window.addEventListener("hashchange",()=>{lightChecked=0;patrolChecked=0;schedule()});
   setInterval(()=>{if(!document.hidden)schedule()},5000);
   function reconcile() {
+    // Limit rebranding to the native menu; leave upstream credit elsewhere intact.
+    for(const menu of document.querySelectorAll('[role="menu"]')){
+      for(const a of menu.querySelectorAll('a[href]')){
+        if(a.getAttribute("href")==="https://github.com/blakeblackshear/frigate"||a.href==="https://github.com/blakeblackshear/frigate/"){
+          a.href="https://github.com/DanBar1971/alien-vision";
+          for(const node of a.querySelectorAll('[aria-label="Frigate Github"]'))node.setAttribute("aria-label","ALIEN VISION GitHub");
+          if(a.getAttribute("aria-label")==="Frigate Github")a.setAttribute("aria-label","ALIEN VISION GitHub");
+        }
+      }
+      for(const item of menu.querySelectorAll('[role="menuitem"]')){
+        const label=item.getAttribute("aria-label");
+        if(label==="Reiniciar Frigate"||label==="Reiniciar ALIEN VISION")item.setAttribute("aria-label","Reiniciar");
+        for(const span of item.querySelectorAll("span"))if(["Reiniciar Frigate","Reiniciar ALIEN VISION"].includes(span.textContent.trim())&&span.children.length===0)span.textContent="Reiniciar";
+      }
+    }
     reconcileLight();reconcilePatrol();
     const aside = document.querySelector("aside.scrollbar-container");
     if (aside) {

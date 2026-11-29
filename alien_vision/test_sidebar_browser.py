@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
     (base / "assets").mkdir()
-    (base / "assets" / "av-sidebar-0132.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    (base / "assets" / "av-sidebar-0136.js").write_bytes((root / "av-sidebar.js").read_bytes())
     (base / "assets" / "av-theme-0124.js").write_bytes((root / "av-theme.js").read_bytes())
     (base / "assets" / "av-theme-0124.css").write_bytes((root / "av-theme.css").read_bytes())
     for name in ("performance", "agents", "settings", "plates", "objects", "scanner", "audio"):
@@ -31,13 +31,13 @@ with tempfile.TemporaryDirectory() as tmp:
 function openNativeMenu(){
   const old=document.querySelector('#native-popup'); if(old){old.remove();return;}
   const wrap=document.createElement('div');wrap.id='native-popup';wrap.style.cssText='position:fixed;left:8px;top:350px;width:260px;z-index:50;background:#222;color:white';
-  wrap.innerHTML='<div role="menu" data-state="open"><button id="popup-appearance" role="menuitem">Appearance</button><a id="popup-settings" href="./settings" role="menuitem">Native settings</a></div>';
+  wrap.innerHTML='<div role="menu" data-state="open"><button id="popup-appearance" role="menuitem">Appearance</button><a id="popup-settings" href="./settings" role="menuitem">Native settings</a><a id="popup-github" href="https://github.com/blakeblackshear/frigate" role="menuitem" aria-label="Frigate Github">GitHub</a><button role="menuitem" aria-label="Reiniciar Frigate" id="popup-restart"><span>Reiniciar Frigate</span></button></div>';
   document.body.append(wrap);
   document.getElementById('popup-appearance').onclick=()=>{wrap.remove();const d=document.createElement('div');d.id='native-dialog';d.setAttribute('role','dialog');d.setAttribute('data-state','open');d.style.cssText='position:fixed;left:400px;top:200px;width:300px;height:120px;background:#444;z-index:50';d.innerHTML='<button id="dialog-close">Close dialog</button>';document.body.append(d);document.getElementById('dialog-close').onclick=()=>d.remove();};
   document.getElementById('popup-settings').onclick=e=>{e.preventDefault();history.pushState({},'','./settings');wrap.remove();};
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('#native-popup')?.remove();document.querySelector('#native-dialog')?.remove();}});
-</script><script src="/ingress/test/assets/av-sidebar-0132.js" defer></script></body></html>""")
+</script><script src="/ingress/test/assets/av-sidebar-0136.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -61,6 +61,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
                 page.locator("#native-settings").click()
                 item=page.locator("#popup-appearance")
                 item.wait_for()
+                page.wait_for_function("document.getElementById('popup-github').href==='https://github.com/DanBar1971/alien-vision'")
+                assert page.locator("#popup-restart").inner_text()=="Reiniciar"
                 assert page.locator("#av-nexo-panel").count()==1
                 assert item.evaluate("(e)=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.right-4,r.y+r.height/2));}")
                 page.keyboard.press("Escape")

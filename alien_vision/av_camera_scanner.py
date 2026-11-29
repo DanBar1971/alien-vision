@@ -3,6 +3,8 @@ No credential attempts, no media downloads, no automatic changes.
 Port matches identify candidates, not verified cameras.
 """
 import ipaddress
+import re
+from pathlib import Path
 import socket
 import threading
 import time
@@ -33,6 +35,23 @@ def known(cameras):
 
 def networks(cameras):
     return sorted({str(ipaddress.ip_network(ip+"/24",strict=False)) for ip in known(cameras)})
+
+def local_neighbors():
+    """Only existing Linux ARP entries; unavailable in many bridged containers."""
+    result={}
+    try:lines=Path("/proc/net/arp").read_text().splitlines()[1:]
+    except OSError:return result
+    for line in lines:
+        fields=line.split()
+        if len(fields)!=6:continue
+        ip,_,flags,mac,_,_=fields
+        try:
+            if not int(flags,16)&2:continue
+            if target(ip)!=ip:continue
+        except (ValueError,TypeError):continue
+        if re.fullmatch(r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}",mac) and mac!="00:00:00:00:00:00":
+            result[ip]=mac.lower()
+    return result
 
 def inventory(cameras):
     return {"networks":networks(cameras),"ports":PORTS,"max_hosts":254,"automatic":False,"known_cameras":[{"ip":ip,"names":names} for ip,names in sorted(known(cameras).items())]}
@@ -66,6 +85,8 @@ def scan(cameras,subnet):
                 if ports:
                     hits.append({"ip":ip,"ports":ports,"protocols":[PORTS[p] for p in ports],
                                  "known":registered.get(ip,[]),"status":"candidate"})
+        neighbors=local_neighbors()
+        for hit in hits:hit["mac"]=neighbors.get(hit["ip"])
         LAST_FINISHED=time.monotonic()
         LAST_CANDIDATES.clear()
         LAST_CANDIDATES.update({h['ip']:tuple(h['ports']) for h in hits})

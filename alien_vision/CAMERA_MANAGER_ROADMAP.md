@@ -15,3 +15,15 @@ Next: encrypted DVRIP, read-back verified OSD edits with rollback, native light/
 0.1.33 ALIEN TALK microphone diagnostic; next live listen/push-to-talk, native siren and media playback, archive and Assist satellite bridge.
 
 0.1.34 bounded browser voice message to authenticated plain DVRIP, pending physical compatibility. Next native siren and media, live intercom and Assist integration.
+
+
+## Consolidated next release (operator requested 2026-11-29)
+Do not promote intermediate branches to alien-vision-dev; leave installed 0.1.35 until operator reviews a consolidated candidate. CI success alone does not establish hardware acceptance.
+- Menu: point GitHub to ALIEN VISION, label Reiniciar; retain Frigate upstream credit and technical documentation.
+- AUDIO: preserve individual mic/speaker sliders and manual HA mapping. Validate physical playback and volume before adding siren/audio library. Siren needs supported timed stop or verified bounded control; never auto-activate.
+- TALK: validate existing capture and experimental message playback, then live listen/talk and encrypted protocol compatibility.
+- SCANNER PRO: local ARP MAC where visible, then authorized ONVIF discovery/profile lookup, verified preview and optional onboarding. Never guess passwords. Bridged container cannot see all LAN MACs or traffic.
+- ARCHIVE: read-only native SD index and bounded playback, camera model tests.
+- VOICE BRIDGE: shared VOICE_INTEROP.md contract; real Assist satellite, select HA pipeline, FIVE EARS authorization, then local wake word and NEXO response voice. No fake entities or enabled controls before functional bridge.
+- NETWORK WATCH: router/firewall/switch telemetry, outbound destinations and byte counts; no claim of complete visibility from bridged add-on.
+- Final acceptance: recording continuity, safe permissions, real camera compatibility, microphone/speaker, rollback, CI + ARM64, and operator-controlled installation.

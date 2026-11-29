@@ -1,3 +1,9 @@
+## 0.1.36 (consolidated development; not published)
+
+- Correct native menu GitHub link and restart label.
+- Scanner displays existing local ARP MAC entries when available; no additional network probe.
+- Consolidated release acceptance roadmap; no intermediate promotion.
+
 ## 0.1.35 (development)
 
 - Audio-first camera panel with microphone and speaker volume sliders, automatic HA state query and one-click explicit association of detected compatible entities.
