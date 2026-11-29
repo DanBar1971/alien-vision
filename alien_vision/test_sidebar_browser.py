@@ -209,6 +209,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             mapping={"speaker":"media_player.test_speaker","speaker_volume":"number.test_speaker_volume","microphone_volume":"number.test_microphone_volume","siren":""}
             calls=[]
             sound_calls=[]
+            saved_voices={"Camera-Sul":"DuarteNeural","Camera-Norte":"DuarteNeural"}
+            voice_calls=[]
             sound_items=[{"name":"cao1.mp3","bytes":123,"enabled":True,"revision":"1"}]
             def audio_route(route):
                 req=route.request
@@ -221,16 +223,18 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
                         elif body["action"]=="upload":sound_items.append({"name":body["name"],"bytes":3,"enabled":True,"revision":"2"})
                     route.fulfill(json={"sounds":sound_items})
                 elif req.url.endswith("/audio/voices"):
-                    route.fulfill(json={"voice":"DuarteNeural","available":True,"voices":[{"id":"DuarteNeural","name":"Duarte"},{"id":"RaquelNeural","name":"Raquel"}]})
+                    route.fulfill(json={"voice":saved_voices[req.post_data_json["camera"]],"available":True,"voices":[{"id":"DuarteNeural","name":"Duarte"},{"id":"RaquelNeural","name":"Raquel"}]})
                 elif req.url.endswith("/audio/voice-save"):
+                    voice_calls.append(req.post_data_json)
+                    saved_voices[req.post_data_json["camera"]]=req.post_data_json["voice"]
                     route.fulfill(json={"voice":req.post_data_json["voice"],"saved":True})
                 elif req.url.endswith("/audio/status"):
-                    route.fulfill(json={"cloud_tts":True,"detected":{},"entities":{"microphone_volume":{"state":"50","available":True,"associated":True,"min":1,"max":100,"step":1},"speaker_volume":{"state":"10","available":True,"associated":True,"min":0,"max":100,"step":1}}})
+                    route.fulfill(json={"cloud_tts":True,"detected":{},"entities":{"speaker":{"state":"idle","available":True,"associated":True,"play_media":True,"stop":True},"microphone_volume":{"state":"50","available":True,"associated":True,"min":1,"max":100,"step":1},"speaker_volume":{"state":"10","available":True,"associated":True,"min":0,"max":100,"step":1}}})
                 elif req.url.endswith("/audio/command"):
                     calls.append(req.post_data_json)
                     route.fulfill(json={"entity":{"state":"60"}})
                 else:
-                    route.fulfill(json={"cameras":[{"name":"Camera-Sul","mapping":mapping,"suggestions":{},"audio_configured":True}]})
+                    route.fulfill(json={"cameras":[{"name":name,"mapping":mapping,"suggestions":{},"audio_configured":True} for name in ("Camera-Sul","Camera-Norte")]})
             audio.route("**/api/alien-vision/audio**",audio_route)
             audio.on("dialog",lambda dialog:dialog.accept())
             audio.goto(url+"alien-vision-audio.html")
@@ -244,6 +248,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             audio.locator(".vol").filter(has_text="Microfone").get_by_role("button",name="Aplicar").click()
             audio.get_by_text("Pedido enviado. Estado HA: 60").wait_for()
             assert calls==[{"camera":"Camera-Sul","action":"microphone_volume","value":60,"confirmed":True}]
+            audio.locator("#camera-voice").select_option("RaquelNeural")
+            assert audio.locator("#speak").is_disabled()
+            audio.locator("#voice-save").click()
+            audio.get_by_text("Voz guardada para Camera-Sul: RaquelNeural").wait_for()
+            assert voice_calls[-1]=={"camera":"Camera-Sul","voice":"RaquelNeural","confirmed":True}
+            audio.locator("#camera").select_option("Camera-Norte")
+            audio.get_by_text("Voz guardada para Camera-Norte: DuarteNeural").wait_for()
+            assert audio.locator("#camera-voice").input_value()=="DuarteNeural"
+            audio.locator("#camera").select_option("Camera-Sul")
+            audio.get_by_text("Voz guardada para Camera-Sul: RaquelNeural").wait_for()
+            assert audio.locator("#camera-voice").input_value()=="RaquelNeural"
             library=audio.locator("#library-manager")
             check=library.get_by_role("checkbox",name="Disponível nas câmaras: cao1.mp3")
             check.wait_for()
