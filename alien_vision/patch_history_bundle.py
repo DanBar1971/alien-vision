@@ -86,13 +86,19 @@ def patch_live_aspect(root):
 def patch_grid_aspect(root):
     # Default/mobile camera grid only. Identify the ratio by the adjacent
     # wide/tall layout branches. Leave birdseye and custom group layouts alone.
-    pattern=re.compile(r'(?P<cam>[\w$]+)\.detect\.width\s*/\s*(?P=cam)\.detect\.height(?=[\s\S]{0,350}aspect-wide[\s\S]{0,350}aspect-tall)')
+    pattern=re.compile(r'(?P<cam>[\w$]+)\.detect\.width\s*/\s*(?P=cam)\.detect\.height(?=[\s\S]{0,350}col-span-2[\s\S]{0,80}aspect-wide[\s\S]{0,150}row-span-2 h-full[\s\S]{0,80}aspect-tall[\s\S]{0,100}aspect-video[\s\S]{0,100}(?P=cam)\.live\.streams)')
     hits=[]
     for p in root.rglob("*.js"):
         if p.name.startswith("av-"):continue
         s=p.read_text()
         for m in pattern.finditer(s):hits.append((p,s,m))
     if len(hits)!=1:
+        for p in root.rglob("*.js"):
+            if p.name.startswith("av-"):continue
+            for m in re.finditer(r'[\w$]+\.detect\.width\s*/\s*[\w$]+\.detect\.height',p.read_text()):
+                source=p.read_text()
+                near=source[m.start():m.end()+300]
+                if "aspect-wide" in near:print("Grid candidate",p.name,near)
         raise RuntimeError(f"Expected exactly one default live grid aspect expression, found {len(hits)}")
     p,s,m=hits[0]
     expr=m.group()

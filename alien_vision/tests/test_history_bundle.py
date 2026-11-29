@@ -50,6 +50,6 @@ class HistoryBundleTests(unittest.TestCase):
     def test_grid_aspect(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);f=root/"grid.js"
-            f.write_text('const r=c.detect.width/c.detect.height;let x=r>2?"aspect-wide":r<1?"aspect-tall":"aspect-video";')
+            f.write_text('const r=c.detect.width/c.detect.height;let x=r>2?`${g&&"col-span-2"} aspect-wide`:r<1?`${g&&"row-span-2 h-full"} aspect-tall`:"aspect-video";const a=c.live.streams||{};')
             p.patch_grid_aspect(root)
             self.assertIn('globalThis.__avLiveAspect?.(c.name,',f.read_text())
