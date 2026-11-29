@@ -46,7 +46,13 @@ from fastapi import Request as AVRequest
 
 @router.get("/alien-vision/health", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_health(request: AVRequest):
-    return JSONResponse(content=av_health(request.app.stats_emitter.get_latest_stats()))
+    data = av_health(request.app.stats_emitter.get_latest_stats())
+    from frigate.api.av_monitor import summary
+    try:
+        data["monitor"] = summary()
+    except Exception:
+        data["monitor"] = {"unavailable": True}
+    return JSONResponse(content=data)
 
 
 @router.post("/alien-vision/archive", dependencies=[Depends(require_role(["admin"]))])
@@ -189,3 +195,12 @@ def alien_vision_patrol_save(request: AVRequest, body: dict = Body(...)):
 def alien_vision_patrol_pause(request: AVRequest, body: dict = Body(...)):
     try:return JSONResponse(content=(av_patrol_toggle if 'enabled' in body else av_patrol_pause)(body,request.app.frigate_config.cameras))
     except (ValueError,OSError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+
+@router.get("/alien-vision/osd", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_osd(request: AVRequest, camera: str):
+    cameras = request.app.frigate_config.cameras
+    if camera not in cameras or not cameras[camera].onvif.host:
+        return JSONResponse(status_code=400,content={"status":"not_configured","profiles":[]})
+    from frigate.api.av_osd import probe
+    return JSONResponse(content=probe(request.app.onvif, camera))
