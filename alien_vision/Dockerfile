@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.28
+ARG BUILD_VERSION=0.1.29
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
@@ -17,7 +17,7 @@ COPY alien-vision-plates.html /opt/frigate/web/alien-vision-plates.html
 COPY av_ptz.py /opt/frigate/frigate/ptz/av_ptz.py
 COPY patch_ptz.py /tmp/patch_ptz.py
 COPY alien-vision-settings.html /opt/frigate/web/alien-vision-settings.html
-COPY av_monitor.py av_record_worker.py av_osd.py av_camera_manager.py av_camera_scanner.py /opt/frigate/frigate/api/
+COPY av_monitor.py av_record_worker.py av_osd.py av_camera_manager.py av_camera_scanner.py av_camera_preview.py /opt/frigate/frigate/api/
 COPY patch_record_worker.py /tmp/patch_record_worker.py
 COPY av_performance.py /opt/frigate/frigate/api/av_performance.py
 COPY av_nexo_health.py /opt/frigate/frigate/api/av_nexo_health.py
@@ -42,7 +42,7 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && rm /tmp/patch_ptz.py \
     && python3 /tmp/patch_record_worker.py \
     && rm /tmp/patch_record_worker.py \
-    && python3 -m py_compile /opt/frigate/frigate/api/av_monitor.py /opt/frigate/frigate/api/av_osd.py /opt/frigate/frigate/api/av_camera_manager.py /opt/frigate/frigate/api/av_camera_scanner.py /opt/frigate/frigate/api/av_record_worker.py /opt/frigate/frigate/api/record.py /opt/frigate/frigate/api/media.py \
+    && python3 -m py_compile /opt/frigate/frigate/api/av_monitor.py /opt/frigate/frigate/api/av_osd.py /opt/frigate/frigate/api/av_camera_manager.py /opt/frigate/frigate/api/av_camera_scanner.py /opt/frigate/frigate/api/av_camera_preview.py /opt/frigate/frigate/api/av_record_worker.py /opt/frigate/frigate/api/record.py /opt/frigate/frigate/api/media.py \
     && python3 /tmp/patch_nexo_health.py \
     && python3 -m py_compile /opt/frigate/frigate/stats/emitter.py /opt/frigate/frigate/api/av_nexo_health.py \
     && rm /tmp/patch_nexo_health.py \

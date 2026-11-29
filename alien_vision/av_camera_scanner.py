@@ -18,6 +18,8 @@ WORKERS=12
 TIMEOUT=.25
 COOLDOWN=30
 LAST_FINISHED=0
+LAST_CANDIDATES={}
+CANDIDATE_TTL=300
 
 def known(cameras):
     result={}
@@ -65,6 +67,8 @@ def scan(cameras,subnet):
                     hits.append({"ip":ip,"ports":ports,"protocols":[PORTS[p] for p in ports],
                                  "known":registered.get(ip,[]),"status":"candidate"})
         LAST_FINISHED=time.monotonic()
+        LAST_CANDIDATES.clear()
+        LAST_CANDIDATES.update({h['ip']:tuple(h['ports']) for h in hits})
         return {"status":"complete","subnet":subnet,"hosts_tested":len(addresses),
                 "elapsed_seconds":round(LAST_FINISHED-start,1),"candidates":hits,
                 "known_without_match":[{"ip":ip,"names":names} for ip,names in registered.items()

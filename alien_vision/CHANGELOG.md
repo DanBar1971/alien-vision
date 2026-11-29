@@ -1,3 +1,8 @@
+## 0.1.29 (development)
+
+- Temporary scanner video preview: known cameras through Frigate; newly discovered RTSP candidates via bounded FFmpeg preview with explicitly supplied path/credentials.
+- No automatic authentication attempts, camera registration, audio or recording. Hardware and ingress streaming validation pending.
+
 ## 0.1.28 (development)
 
 - Experimental negotiated encrypted DVRIP compatibility after successful authentication.

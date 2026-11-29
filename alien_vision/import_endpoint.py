@@ -243,3 +243,14 @@ def alien_vision_camera_scan(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=400,content={"message":"Confirma a pesquisa da tua rede local."})
     try:return JSONResponse(content=av_scanner_scan(request.app.frigate_config.cameras,body["subnet"]))
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+
+@router.post("/alien-vision/camera-scanner/preview", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_camera_preview(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_camera_preview import source, frames
+    from fastapi.responses import StreamingResponse
+    config=request.app.frigate_config
+    try:url=source(config.cameras,body)
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    return StreamingResponse(frames(config.ffmpeg.ffmpeg_path,url),media_type="application/x-ndjson",
+        headers={"Cache-Control":"no-store","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff"})

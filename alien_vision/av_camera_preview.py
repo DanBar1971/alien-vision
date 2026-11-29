@@ -1,0 +1,88 @@
+"""Temporary, explicit RTSP preview of discovered local candidates.
+No guessing credentials, no persistent recordings, one bounded session.
+"""
+import base64
+import ipaddress
+import json
+import re
+import select
+import subprocess
+import threading
+import time
+from urllib.parse import quote
+try:
+    from frigate.api import av_camera_scanner as scanner
+except ImportError:
+    import av_camera_scanner as scanner
+
+LOCK=threading.Lock()
+DURATION=18
+MAX_FRAME=1024*1024
+
+def source(cameras,body):
+    keys={"ip","path","user","password","confirmed"}
+    if set(body)!=keys or body["confirmed"] is not True:
+        raise ValueError("Confirma a visualização do dispositivo.")
+    ip,path,user,password=(body[k] for k in ("ip","path","user","password"))
+    if not all(isinstance(v,str) for v in (ip,path,user,password)):
+        raise ValueError("Dados inválidos.")
+    try:addr=ipaddress.IPv4Address(ip)
+    except ValueError:raise ValueError("IP inválido.") from None
+    if not any(addr in ipaddress.ip_network(n) for n in scanner.networks(cameras)):
+        raise ValueError("Dispositivo fora da rede configurada.")
+    if not scanner.LAST_FINISHED or time.monotonic()-scanner.LAST_FINISHED>scanner.CANDIDATE_TTL or 554 not in scanner.LAST_CANDIDATES.get(ip,()):
+        raise ValueError("Repete o scan; o IP tem de ter RTSP 554 identificado.")
+    if len(path)>512 or not re.fullmatch(r"/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*",path) or path.startswith("//"):
+        raise ValueError("Indica apenas o caminho RTSP documentado, começado por /.")
+    if len(user)>128 or len(password)>256 or any(not c.isprintable() for c in user+password) or (password and not user):
+        raise ValueError("Credenciais inválidas.")
+    auth=quote(user,safe="")+":"+quote(password,safe="")+"@" if user else ""
+    return "rtsp://"+auth+ip+":554"+path
+
+def line(data):
+    return json.dumps(data,separators=(",",":")).encode()+b"\n"
+
+def frames(executable,url):
+    if not LOCK.acquire(blocking=False):
+        yield line({"status":"busy"});return
+    process=None
+    count=0
+    try:
+        # Fixed argv, no shell; no raw ffmpeg stderr or URL returned to the browser.
+        process=subprocess.Popen([executable,"-nostdin","-hide_banner","-loglevel","error",
+            "-rtsp_transport","tcp","-timeout","3000000","-protocol_whitelist","rtsp,tcp,rtp",
+            "-allowed_media_types","video","-threads","1","-i",url,"-map","0:v:0","-an",
+            "-sn","-dn","-vf","fps=3,scale=640:-2","-threads","1","-t","15",
+            "-c:v","mjpeg","-q:v","5","-f","image2pipe","pipe:1"],
+            stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+        deadline=time.monotonic()+DURATION
+        buf=bytearray()
+        while time.monotonic()<deadline:
+            ready,_,_=select.select([process.stdout],[],[],min(.5,max(0,deadline-time.monotonic())))
+            if not ready:
+                if process.poll() is not None:break
+                continue
+            data=process.stdout.read(65536)
+            if not data:break
+            buf.extend(data)
+            if len(buf)>MAX_FRAME:break
+            while True:
+                start=buf.find(b"\xff\xd8")
+                if start<0:
+                    buf[:]=buf[-1:];break
+                if start:del buf[:start]
+                end=buf.find(b"\xff\xd9",2)
+                if end<0:break
+                jpeg=bytes(buf[:end+2]);del buf[:end+2]
+                count+=1
+                yield line({"jpeg":base64.b64encode(jpeg).decode("ascii")})
+        yield line({"status":"complete" if count else "no_video","frames":count})
+    except (OSError,ValueError):
+        yield line({"status":"unavailable"})
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=3)
+            process.stdout.close()
+        LOCK.release()
