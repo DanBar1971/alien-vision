@@ -2,6 +2,8 @@
 Protocol reference: OpenIPC/python-dvr (MIT). No firmware modifications.
 Only explicitly selected, configured ONVIF hosts and credentials are used.
 """
+import base64
+import os
 import hashlib
 import ipaddress
 import json
@@ -38,13 +40,18 @@ def sofia(password):
 class Session:
     def __init__(self, sock):
         self.sock=sock
-        self.deadline=time.monotonic()+10
+        self.deadline=time.monotonic()+18
+        self.encrypted=False
+        self.not_encrypt=set()
+        self.phase='login'
+        self.reply_version=None
+        self.login_ret=None
         self.session=0
         self.seq=0
     def timeout(self):
         remaining=self.deadline-time.monotonic()
         if remaining<=0:raise TimeoutError()
-        self.sock.settimeout(min(2.5,remaining))
+        self.sock.settimeout(min(4,remaining))
     def read(self,n):
         data=bytearray()
         while len(data)<n:
@@ -55,23 +62,70 @@ class Session:
         return bytes(data)
     def exchange(self,code,body):
         payload=json.dumps(body,ensure_ascii=False,separators=(",",":")).encode()+b"\n\x00"
+        use_encryption=self.encrypted and code not in self.not_encrypt
+        if use_encryption:
+            payload=encrypt_body(payload)+b"\x00"
         self.timeout()
-        self.sock.sendall(HEADER.pack(255,0,self.session,self.seq,code,len(payload))+payload)
+        self.sock.sendall(HEADER.pack(255,int(use_encryption),self.session,self.seq,code,len(payload))+payload)
         flag,version,session,seq,msg,length=HEADER.unpack(self.read(HEADER.size))
-        if flag!=255 or version!=0 or length<2 or length>MAX_REPLY:
-            raise ValueError("Resposta DVRIP não suportada.")
-        response=json.loads(self.read(length).rstrip(b"\n\r\x00").decode("utf-8",errors="replace"))
+        self.reply_version=version
+        if flag!=255 or version not in (0,1) or length>MAX_REPLY:
+            raise ProtocolError("invalid_header")
+        raw=self.read(length).rstrip(b"\x00").rstrip() if length else b""
         self.seq+=1
-        if not isinstance(response,dict):raise ValueError("Resposta DVRIP inválida.")
+        if not raw:return {}
+        if raw[:1] not in (b"{",b"["):
+            if version!=1 and not self.encrypted:
+                raise ProtocolError("non_json_reply")
+            try:raw=decrypt_body(raw).rstrip(b"\x00").rstrip()
+            except (ValueError,TypeError):
+                raise ProtocolError("encrypted_decode_failed") from None
+        try:response=json.loads(raw)
+        except (ValueError,UnicodeError):
+            raise ProtocolError("invalid_json") from None
+        if not isinstance(response,dict):raise ProtocolError("invalid_json_type")
         return response
     def login(self,user,password):
+        self.phase="login"
         reply=self.exchange(1000,{"EncryptType":"MD5","LoginType":"DVRIP-Web","PassWord":sofia(password),"UserName":user})
-        if reply.get("Ret") not in OK:return False
+        self.login_ret=reply.get("Ret")
+        if self.login_ret not in OK:return False
         self.session=int(reply["SessionID"],16)
         return True
+    def negotiate(self):
+        # icsee-ptz interoperability: only negotiate after authenticated login
+        # and a genuinely empty response to a read-only SystemInfo request.
+        self.phase="system_info"
+        reply=self.exchange(1020,{"Name":"SystemInfo","SessionID":"0x%08X"%self.session})
+        if reply!={}:return
+        self.phase="encryption_negotiation"
+        reply=self.exchange(1413,{"Name":"OPMonitor","OPMonitor":{"Action":"Claim","Parameter":{"Channel":0,"CombinMode":"CONNECT_ALL","StreamType":"Main","TransMode":"TCP"}},"DHParameter":{"RandomStrA":base64.b64encode(os.urandom(3)).decode()},"SessionID":"0x%08X"%self.session})
+        if isinstance(reply.get("NotEncryptMsgID"),list):
+            try:self.not_encrypt={int(x) for x in reply["NotEncryptMsgID"]}
+            except (ValueError,TypeError):raise ProtocolError("invalid_encryption_negotiation") from None
+            self.encrypted=True
     def query(self,name):
+        self.phase=name
         response=self.exchange(QUERIES[name],{"Name":name,"SessionID":"0x%08X"%self.session})
         return response.get(name) if response.get("Ret") in OK else None
+
+class ProtocolError(ValueError):
+    pass
+
+# Legacy vendor wire-format interoperability, not a security guarantee.
+# Reference: dbuezas/icsee-ptz, MIT; see LICENSE.icsee-ptz.
+def encrypt_body(data):
+    from cryptography.hazmat.primitives.ciphers import Cipher,algorithms,modes
+    enc=Cipher(algorithms.AES(b"dashoiahfarqdasr"),modes.CBC(b"\x00"*16)).encryptor()
+    data+=b"\x00"*(-len(data)%16)
+    return base64.b64encode(enc.update(data)+enc.finalize())
+
+def decrypt_body(data):
+    from cryptography.hazmat.primitives.ciphers import Cipher,algorithms,modes
+    raw=base64.b64decode(data,validate=True)
+    if not raw or len(raw)%16:raise ValueError("Invalid encrypted body")
+    dec=Cipher(algorithms.AES(b"dashoiahfarqdasr"),modes.CBC(b"\x00"*16)).decryptor()
+    return dec.update(raw)+dec.finalize()
 
 def capabilities(raw):
     result={name:None for name in FLAGS.values()}
@@ -98,6 +152,7 @@ def discover(cameras,name):
     if not config.user:raise ValueError("Configura primeiro o utilizador ONVIF da câmara.")
     if not LOCK.acquire(blocking=False):return {"status":"busy"}
     result={"status":"unavailable","tcp":False,"authenticated":False}
+    s=None
     try:
         with socket.create_connection((host,34567),timeout=2.5) as sock:
             result["tcp"]=True
@@ -107,15 +162,20 @@ def discover(cameras,name):
                 return result
             result["authenticated"]=True
             result["status"]="authenticated"
+            s.negotiate()
             raw=s.query("SystemFunction")
             titles=s.query("ChannelTitle")
             result["capabilities"]=capabilities(raw)
             result["channel_titles"]=clean_titles(titles)
             result["title_editable"]=valid_titles(titles) and len(titles)==1
             result["status"]="readable" if isinstance(raw,dict) and valid_titles(titles) else "partial"
-    except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError):
+    except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError) as e:
         result["status"]="partial" if result["authenticated"] else ("protocol_unavailable" if result["tcp"] else "unreachable")
-    finally:LOCK.release()
+        result["reason"]=str(e) if isinstance(e,ProtocolError) else ("timeout" if isinstance(e,TimeoutError) else "connection_closed" if isinstance(e,ConnectionError) else "dependency_unavailable" if isinstance(e,ImportError) else "unexpected_response")
+    finally:
+        if s is not None:
+            result.update({"phase":s.phase,"wire_version":s.reply_version if type(s.reply_version) is int else None,"login_ret":s.login_ret if type(s.login_ret) is int else None,"encrypted":s.encrypted is True})
+        LOCK.release()
     return result
 
 
@@ -138,6 +198,7 @@ def change_title(cameras,name,expected,title):
             s=Session(sock)
             if not s.login(str(config.user),str(config.password or "")):
                 return {"status":"authentication_rejected_or_encrypted"}
+            s.negotiate()
             before=s.query("ChannelTitle")
             if not valid_titles(before) or len(before)!=1:
                 return {"status":"unsupported_title_layout"}
@@ -153,6 +214,6 @@ def change_title(cameras,name,expected,title):
             if valid_titles(after) and after==before and reply.get("Ret") not in OK:
                 return {"status":"rejected","channel_titles":after}
             return {"status":"unverified","channel_titles":clean_titles(after),"previous_title":expected}
-    except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError):
+    except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError):
         return {"status":"unverified" if attempted else "unavailable","previous_title":expected}
     finally:LOCK.release()

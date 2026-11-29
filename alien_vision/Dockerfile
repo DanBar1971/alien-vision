@@ -1,8 +1,10 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.27
+ARG BUILD_VERSION=0.1.28
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
+RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
+COPY LICENSE.icsee-ptz /opt/frigate/LICENSE.icsee-ptz
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
 COPY av_agent_registry.py /opt/frigate/frigate/api/av_agent_registry.py
 COPY av_dispatch.py /opt/frigate/frigate/api/av_dispatch.py

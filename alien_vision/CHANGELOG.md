@@ -1,3 +1,9 @@
+## 0.1.28 (development)
+
+- Experimental negotiated encrypted DVRIP compatibility after successful authentication.
+- Sanitized protocol phase, reply version, return code and error classification; no credentials or packets in diagnostics.
+- No recording changes. Real camera compatibility remains unverified.
+
 ## 0.1.27 (development)
 
 - Manual bounded LAN camera port discovery on configured private /24 networks.

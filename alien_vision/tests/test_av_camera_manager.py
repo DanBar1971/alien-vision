@@ -75,3 +75,30 @@ class CameraManagerTests(unittest.TestCase):
             session.return_value.exchange.side_effect=TimeoutError()
             self.assertEqual(m.change_title(cameras,"Sul","CAM01","Sul")["status"],"unverified")
             session.return_value.exchange.assert_called_once()
+
+
+    def test_encrypted_roundtrip(self):
+        data=b'{"Name":"SystemInfo"}\n\x00'
+        self.assertEqual(m.decrypt_body(m.encrypt_body(data)).rstrip(b"\x00"),data.rstrip(b"\x00"))
+    def test_negotiate_only_on_empty(self):
+        from unittest.mock import Mock
+        session=m.Session(Mock())
+        session.exchange=Mock(return_value={"Ret":100,"SystemInfo":{}})
+        session.negotiate()
+        self.assertFalse(session.encrypted)
+        session.exchange.assert_called_once()
+        session.exchange=Mock(side_effect=[{},{"NotEncryptMsgID":[1000,1413]}])
+        session.negotiate()
+        self.assertTrue(session.encrypted)
+        self.assertEqual(session.not_encrypt,{1000,1413})
+    def test_empty_wire_body(self):
+        from unittest.mock import Mock
+        sock=Mock()
+        sock.recv.return_value=m.HEADER.pack(255,0,1,1,1021,0)
+        session=m.Session(sock)
+        self.assertEqual(session.exchange(1020,{}),{})
+    def test_reject_oversized_header(self):
+        from unittest.mock import Mock
+        sock=Mock()
+        sock.recv.return_value=m.HEADER.pack(255,1,1,1,1021,m.MAX_REPLY+1)
+        with self.assertRaises(m.ProtocolError):m.Session(sock).exchange(1020,{})
