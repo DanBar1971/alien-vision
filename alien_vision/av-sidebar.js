@@ -55,6 +55,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function nativePopupOpen() {
     return !!document.querySelector('[role="menu"][data-state="open"],[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]');
   }
+  function canLeavePanel(){try{return active!=="cameras"||typeof frame?.contentWindow?.avCanLeave!=="function"||frame.contentWindow.avCanLeave();}catch{return true;}}
   function closePanel() {
     active = null;
     preferredSidebar=null;delete document.body.dataset.avModule;uncover();
@@ -65,6 +66,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function showPanel(kind, sourceSidebar=null, selectedCamera="") {
     if (!targets[kind]) return;
     if (active === kind && panel?.isConnected && !selectedCamera) return;
+    if(!canLeavePanel())return;
     closePanel();
     preferredSidebar=sourceSidebar;
     const aside = sidebar();
@@ -75,7 +77,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
     frame = document.createElement("iframe");
     frame.title = kind==="history"?"Histórico de vídeo":kind==="cameras"?"Configuração das câmaras":kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN SCANNER PRO":kind==="audio"?"ALIEN AUDIO":kind==="sd"?"ALIEN ARCHIVE":"NEXO IA";
-    frame.src = new URL(targets[kind] + "?embedded=1&rev=0157"+(selectedCamera?"&camera="+encodeURIComponent(selectedCamera):"")+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":""), root).href;
+    frame.src = new URL(targets[kind] + "?embedded=1&rev=0158"+(selectedCamera?"&camera="+encodeURIComponent(selectedCamera):"")+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":""), root).href;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
     panel.append(frame);
     document.body.append(panel);
@@ -201,7 +203,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     const heading=document.createElement("h2");heading.textContent=title;card.append(heading);shade.append(card);shade.addEventListener("click",e=>{if(e.target===shade)dismissModal();});document.body.append(shade);modal=shade;return card;
   }
   function actionButton(card,label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;card.append(b);return b;}
-  function openModules(){const card=modalCard("Módulos ALIEN VISION");actionButton(card,"Voltar ao vídeo / navegação original",()=>{dismissModal();closePanel();});for(const [kind,label] of Object.entries(moduleLabels))actionButton(card,label,()=>{dismissModal();showPanel(kind);});actionButton(card,"Fechar",dismissModal);}
+  function openModules(){const card=modalCard("Módulos ALIEN VISION");actionButton(card,"Voltar ao vídeo / navegação original",()=>{dismissModal();if(canLeavePanel())closePanel();});for(const [kind,label] of Object.entries(moduleLabels))actionButton(card,label,()=>{dismissModal();showPanel(kind);});actionButton(card,"Fechar",dismissModal);}
   function reconcileMobile(){if(!mobileLaunch||!mobileLaunch.isConnected){mobileLaunch=document.createElement("button");mobileLaunch.type="button";mobileLaunch.className="av-mobile-launch";mobileLaunch.textContent="☰ Câmaras / módulos";mobileLaunch.setAttribute("aria-label","Módulos ALIEN VISION");mobileLaunch.onclick=openModules;document.body.append(mobileLaunch);}mobileLaunch.hidden=!mobileMode();}
   const CONTROL_LABELS={move:"Movimentos PTZ",zoom:"Zoom + / −",focus:"Foco",click:"Mover ao tocar na imagem",presets:"Presets",light:"Iluminação",patrol:"Ronda",sound:"Sons rápidos"};
   const defaults={move:true,zoom:false,focus:true,click:true,presets:true,light:true,patrol:true,sound:true};
@@ -317,16 +319,16 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     const link=e.target.closest('a[href]');
     if(link && e.button===0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
       const url=new URL(link.href,location.href);
-      if(url.origin===location.origin && !link.target && !link.hasAttribute("download")) {closePanel();return;}
+      if(url.origin===location.origin && !link.target && !link.hasAttribute("download")) {if(!canLeavePanel()){e.preventDefault();e.stopImmediatePropagation();return;}closePanel();return;}
     }
-    if (e.target.closest("aside.scrollbar-container,[data-sidebar=sidebar]") && !e.target.closest('[role="menu"],[role="dialog"]')) closePanel();
+    if (e.target.closest("aside.scrollbar-container,[data-sidebar=sidebar]") && !e.target.closest('[role="menu"],[role="dialog"]')) {if(!canLeavePanel()){e.preventDefault();e.stopImmediatePropagation();return;}closePanel();}
   },true);
   window.addEventListener("message",e=>{
-    if(frame && e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==="av-close-panel") closePanel();
+    if(frame && e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==="av-close-panel"&&(e.data.approved===true||canLeavePanel())) closePanel();
   });
   window.addEventListener("resize",()=>{layout();schedule();});
   window.addEventListener("popstate",closePanel);
-  document.addEventListener("keydown",e=>{if(active&&e.key==="Escape"&&!modal&&!nativePopupOpen())closePanel();},true);
+  document.addEventListener("keydown",e=>{if(active&&e.key==="Escape"&&!modal&&!nativePopupOpen()&&canLeavePanel())closePanel();},true);
   function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;reconcile();});}
   new MutationObserver(records=>{
     // The historical timeline mutates constantly while playing. It does not

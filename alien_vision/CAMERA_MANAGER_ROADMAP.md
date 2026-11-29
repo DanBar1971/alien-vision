@@ -76,3 +76,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 Native settings/live can open inside the camera hub, with full-screen fallback. Their own camera selector remains available; verify the selected camera before saving or moving PTZ.
 
 0.1.57: correct cache-stale navigation delivery; explicit central camera configuration and alternative NVR history player using indexed original MP4 or bounded H.264 blocks. Preserve original Review/previews; actual browser/Ingress and playback acceptance pending.
+
+0.1.58: navigation stabilization, actual pending-change state and consolidated audio/voice panel. Physical validation still required; previously proposed audio transport finalization deferred rather than conflated with UI fix.

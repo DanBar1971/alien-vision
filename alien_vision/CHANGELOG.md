@@ -1,3 +1,9 @@
+## 0.1.58 — CLEAN CAMERA NAVIGATION
+
+- Remove unconditional navigation confirmation. Camera hub uses actual pending changes from custom PTZ, lighting, patrol, audio mapping/volume/voice and OCR forms; native Frigate pending markers and open dialogs are respected. Inline warning with explicit discard, not a blocking browser prompt. Read-only navigation and reverted edits do not warn.
+- Combine duplicate audio/voice panels into one section, preserve global library, display only one advanced/native content panel at once, use safe new-window fallback instead of navigating the top HA window. Protect hub navigation from shell shortcuts. Version navigation asset and module URLs.
+- Preserve manual consent for hardware operations, automatic patrol, microphone and sound; no history/recording engine or backend changes. Native complex editor acceptance in real HA remains pending.
+
 ## 0.1.57 — HISTORY ENGINE / CAMERA HUB DELIVERY
 
 - Fix unchanged one-year-cache sidebar asset URL: new av-sidebar-0157.js, explicit camera configuration launcher, camera preselection from live view and separate History entry. Keep global library separate. Versioned embedded URLs and visible hub version. Native forms remain preselected native screens.
