@@ -1,3 +1,8 @@
+## 0.1.34 (development)
+
+- Experimental manual five-second browser voice message, local preview and explicit send to a mapped camera with authenticated plain DVRIP Talk capability.
+- No background microphone, no persistent audio files, no automatic send or retries. HTTPS/browser microphone permission required; encrypted transport and live duplex pending.
+
 ## 0.1.33 (development)
 
 - ALIEN TALK first stage: manual five-second microphone sample via configured loopback go2rtc restream, playback in browser, no persistent audio files or background capture.

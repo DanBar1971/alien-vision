@@ -289,3 +289,11 @@ def alien_vision_audio_listen(request: AVRequest, body: dict = Body(...)):
     try:audio=listen(config.cameras,config.ffmpeg.ffmpeg_path,body)
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
     return Response(content=audio,media_type="audio/wav",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+
+@router.post("/alien-vision/audio/talk", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_talk(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_ptt import speak
+    config=request.app.frigate_config
+    try:return JSONResponse(content=speak(config.cameras,config.ffmpeg.ffmpeg_path,body))
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
