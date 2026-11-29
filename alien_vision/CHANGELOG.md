@@ -1,3 +1,9 @@
+## 0.1.42 (development)
+
+- Apply explicit per-camera display aspect preference to default/mobile live grid layout categories; custom groups unchanged.
+- Manual A/B camera stability comparison from existing visible health polling, up to 30 minutes per sample. No new stream connections or automatic changes.
+- Report sample FPS, low/zero FPS samples and rolling-hour counter peaks; reject stale/duplicate samples and invalidate on detected restart. No claim of actual stream repair.
+
 ## 0.1.41 (development)
 
 - Optional per-camera live display aspect preference, including 8:9 for vertically stacked dual-lens video.

@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.41
+ARG BUILD_VERSION=0.1.42
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
@@ -34,6 +34,7 @@ COPY av_nexo_health.py /opt/frigate/frigate/api/av_nexo_health.py
 COPY patch_nexo_health.py /tmp/patch_nexo_health.py
 COPY alien-vision-agents.html /opt/frigate/web/alien-vision-agents.html
 COPY alien-vision-performance.html /opt/frigate/web/alien-vision-performance.html
+COPY av-stability.js /opt/frigate/web/assets/av-stability-0142.js
 COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
 COPY av-entrypoint.sh /usr/local/bin/av-entrypoint.sh

@@ -4,13 +4,13 @@
 <style>
 :root{color-scheme:dark;--bg:#0b1520;--card:#122433;--ink:#e7f2f7;--muted:#a9bfcc;--line:#294353;--cyan:#56d9ff;--green:#73e0ad;--amber:#ffca76}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:24px}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}header img{width:44px}h1{font-size:clamp(23px,4vw,36px);line-height:1.15;margin:0;color:var(--cyan)}h2{font-size:18px;margin:0 0 14px}small,.muted{color:var(--muted)}a{color:var(--cyan)}header a{margin-left:auto}section{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:18px;margin-bottom:16px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}.metric{border:1px solid var(--line);background:var(--card);padding:16px;border-radius:12px}.metric strong{display:block;font-size:26px;font-variant-numeric:tabular-nums;color:var(--cyan)}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}td:not(:first-child){font-variant-numeric:tabular-nums}.ok{color:var(--green)}.warn{color:var(--amber)}button,select{font:inherit;border:1px solid var(--line);background:#193b4a;color:var(--ink);padding:10px 14px;border-radius:8px}button{cursor:pointer}button:disabled,select:disabled{opacity:.5;cursor:default}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.controls select{max-width:100%}#notice{min-height:1.5em;margin:8px 0 16px}.status{border-left:3px solid var(--cyan);padding-left:12px;white-space:pre-wrap}p{margin:8px 0}footer{color:var(--muted);font-size:12px}
-</style><link rel="stylesheet" href="./assets/av-theme-0124.css"><script src="./assets/av-theme-0124.js"></script></head>
+</style><link rel="stylesheet" href="./assets/av-theme-0124.css"><script src="./assets/av-theme-0124.js"></script><script src="./assets/av-stability-0142.js"></script></head>
 <body><main>
-<header><img src="./alien-vision.svg" alt=""><div><small>THE EYES OF NEXO · v0.1.24</small><h1>Desempenho</h1></div></header>
+<header><img src="./alien-vision.svg" alt=""><div><small>THE EYES OF NEXO · v0.1.42</small><h1>Desempenho</h1></div></header>
 <p id="notice" role="status" aria-live="polite">A consultar o motor NVR…</p>
 <div class="metrics" id="metrics"></div>
 <section><h2>Câmaras e estabilidade</h2><div class="scroll"><table><thead><tr><th>Câmara</th><th>FPS</th><th>FPS perdidos</th><th>Ligação</th><th>Interrupções/h</th><th>CPU FFmpeg</th><th>Deteção</th></tr></thead><tbody id="cams"></tbody></table></div><p class="muted">Os FPS apresentados são do processamento, não da gravação em alta definição. Os contadores podem reiniciar quando o serviço reinicia.</p></section>
-<section><h2>Recursos — última hora</h2><p id="monitor-info" class="muted">A recolher amostras…</p><div class="metrics" id="monitor-metrics"></div><svg id="resource-chart" viewBox="0 0 640 125" role="img" aria-label="Histórico de CPU e RAM" style="width:100%;max-height:180px"></svg><p class="muted">CPU: ciano · RAM: âmbar. Amostras do motor, mantidas durante uma hora em memória temporária. Reiniciar pode limpar os dados.</p><div class="scroll"><table><thead><tr><th>Disco</th><th>Espera média I/O</th><th>Ocupação I/O</th><th>Operações</th></tr></thead><tbody id="disks"></tbody></table></div><p class="muted">Contadores do kernel; podem incluir outros serviços e discos. Não é um teste de velocidade nem de SMART.</p></section>
+<section><h2>Teste comparativo de estabilidade</h2><p>Compara duas amostras da mesma câmara, por exemplo ronda ativa e ronda desativada. Muda a ronda manualmente fora deste painel. O teste utiliza apenas as estatísticas existentes enquanto esta página está visível, até 30 minutos por amostra. Não altera streams, gravações ou ronda.</p><div class="controls"><select id="test-camera" aria-label="Câmara a comparar"></select><button id="test-a" disabled>Iniciar A — ronda ativa</button><button id="test-b" disabled>Iniciar B — ronda desativada</button><button id="test-stop" disabled>Terminar amostra</button><button id="test-reset">Limpar comparação</button></div><p id="test-status" role="status" class="muted">Seleciona uma câmara. Recomenda-se comparar períodos semelhantes.</p><div class="scroll"><table><thead><tr><th>Amostra</th><th>Duração observada</th><th>Amostras válidas</th><th>FPS médio</th><th>FPS mínimo</th><th>FPS abaixo de 80% do alvo</th><th>FPS zero</th><th>Pico interrupções/h</th><th>Pico reconexões/h</th></tr></thead><tbody id="test-results"></tbody></table></div><p class="muted">Contadores/hora são janelas móveis: não representam o número de falhas durante o teste. Amostras não equivalem a tempo de indisponibilidade. Um reinício invalida a comparação. Os dados ficam apenas nesta página; mudar de módulo ou recarregar elimina as amostras. As etiquetas A/B são declaradas pelo utilizador, não verificadas automaticamente.</p></section><section><h2>Recursos — última hora</h2><p id="monitor-info" class="muted">A recolher amostras…</p><div class="metrics" id="monitor-metrics"></div><svg id="resource-chart" viewBox="0 0 640 125" role="img" aria-label="Histórico de CPU e RAM" style="width:100%;max-height:180px"></svg><p class="muted">CPU: ciano · RAM: âmbar. Amostras do motor, mantidas durante uma hora em memória temporária. Reiniciar pode limpar os dados.</p><div class="scroll"><table><thead><tr><th>Disco</th><th>Espera média I/O</th><th>Ocupação I/O</th><th>Operações</th></tr></thead><tbody id="disks"></tbody></table></div><p class="muted">Contadores do kernel; podem incluir outros serviços e discos. Não é um teste de velocidade nem de SMART.</p></section>
 <section><h2>Histórico — latência da API</h2><div class="scroll"><table><thead><tr><th>Operação</th><th>Pedidos</th><th>Média</th><th>Máximo</th><th>Respostas de erro</th></tr></thead><tbody id="history-timings"></tbody></table></div><p class="muted">Consultas de gravações e geração VOD fora do ciclo principal da API, com limite de duas simultâneas. Tempos incluem espera; não incluem transferência dos segmentos para o navegador. Não são efetuados testes de vídeo automaticamente.</p></section>
 <section><h2>Diagnóstico de câmaras e OSD</h2><p id="camera-alerts" class="status"></p><div class="controls"><select id="osd-camera" aria-label="Câmara para consultar OSD"></select><button id="osd-test" disabled>Consultar OSD por ONVIF</button></div><p id="osd-result" class="status" role="status">Consulta manual; não muda nomes nem configurações.</p></section>
 <section><h2>Gestão NAS — arquivo incremental</h2><p>Para usar NASBACKUP, cria uma segunda montagem de tipo Multimédia chamada ALIENVISIONBACKUP, apontando para a mesma partilha BACKUP. Não alteres a montagem de backups do HA. Apenas são apresentadas montagens de rede identificadas dentro do contentor. Não são recolhidas credenciais.</p><div class="controls"><select id="nas" aria-label="Partilha NAS"></select><button id="simulate" disabled>Simular lote</button><button id="copy" disabled>Backup agora (lote)</button></div><p id="schedule" class="status" role="status" aria-live="polite"></p><p id="archive" class="status" role="status" aria-live="polite">A verificar montagens…</p><p class="muted">Máximo de 32 gravações ou 128 MiB por lote, com limitação de escrita e verificação SHA-256. Só ficheiros estabilizados há mais de dois minutos. Os originais não são removidos; ficheiros já existentes com o mesmo tamanho são ignorados, não revalidados. O NAS tem de suportar publicação sem substituição por hard link. A tarefa diária tem limite de 24 GiB ou duas horas; só é armada após uma primeira cópia verificada na montagem dedicada. Retenção de 7 dias planeada; limpeza ainda desativada. Não copia a base de dados nem elimina arquivos antigos.</p></section>
@@ -55,8 +55,39 @@ async function osdTest(){
  $("osd-result").textContent=lines.join("\n");
  }catch(e){$("osd-result").textContent="Não foi possível consultar a câmara.";}finally{osdBusy=false;$("osd-camera").disabled=false;$("osd-test").disabled=!$("osd-camera").value;}
 }
+const comparison={a:null,b:null,active:null};
+function drawComparison(){
+ const active=comparison.active,select=$("test-camera"),body=$("test-results");
+ select.disabled=!!active||!!comparison.a||!!comparison.b;
+ $("test-a").disabled=!!active||!select.value||!latest;
+ $("test-b").disabled=!!active||!select.value||!latest;
+ $("test-stop").disabled=!active;
+ body.replaceChildren();
+ for(const k of ["a","b"]){const s=comparison[k];if(!s)continue;const q=AVStability.summarize(s.rows),tr=el("tr");
+ const duration=s.rows.length>1?s.rows.at(-1).ts-s.rows[0].ts:0;
+ for(const v of [s.label+" · "+s.camera+(s.reset?" (reinício: inválida)":""),fmt(duration/60," min"),q.valid+"/"+q.samples,fmt(q.mean),fmt(q.min),q.known?q.below+"/"+q.known:"—",fmt(q.zero,"",0),fmt(q.peakStalls,"",0),fmt(q.peakReconnects,"",0)])tr.append(el("td",v));
+ body.append(tr);}
+}
+function startComparison(k){
+ if(comparison.active||!latest||!$("test-camera").value)return;
+ const camera=$("test-camera").value,label=k==="a"?"A — ronda ativa":"B — ronda desativada";
+ if(!confirm("Confirmas o estado da ronda indicado para "+camera+"? O teste não altera a ronda."))return;
+ comparison[k]=AVStability.session(camera,label);comparison.active=k;
+ $("test-status").textContent="A recolher "+label+". Mantém esta página aberta.";
+ drawComparison();
+}
+function updateComparison(d){
+ const select=$("test-camera");
+ if(!comparison.a&&!comparison.b){const old=select.value;select.replaceChildren();for(const name of Object.keys(d.cameras||{})){const op=el("option",name);op.value=name;select.append(op);}if(Array.from(select.options).some(o=>o.value===old))select.value=old;else if(Array.from(select.options).some(o=>o.value==="Camera-Sul"))select.value="Camera-Sul";}
+ if(comparison.active){const s=comparison[comparison.active];AVStability.collect(s,d);if(s.ended!==null){comparison.active=null;$("test-status").textContent=s.reset?"Serviço reiniciado; limpa a comparação e começa de novo.":"Limite de amostragem atingido.";}else $("test-status").textContent=s.label+" · "+s.rows.length+" amostras. Mantém esta página visível.";}
+ drawComparison();
+}
+$("test-a").onclick=()=>startComparison("a");$("test-b").onclick=()=>startComparison("b");
+$("test-stop").onclick=()=>{if(comparison.active){comparison[comparison.active].ended=Date.now();comparison.active=null;$("test-status").textContent="Amostra terminada. Podes iniciar a outra condição.";drawComparison();}};
+$("test-reset").onclick=()=>{comparison.a=comparison.b=comparison.active=null;$("test-status").textContent="Comparação limpa.";drawComparison();};
 function render(d){
  latest=d;
+ updateComparison(d);
  renderMonitor(d);
  const det=Object.values(d.detectors||{}).map(x=>number(x.inference_speed)).filter(x=>x!==null&&x>0);
  const system=d.system||{},storage=d.storage||{};

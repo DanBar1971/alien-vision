@@ -83,8 +83,26 @@ def patch_live_aspect(root):
     p.write_text(s[:m.start()]+replacement+s[m.end():])
     print("ALIEN VISION: live display aspect preference patched",p.name)
 
+def patch_grid_aspect(root):
+    # Default/mobile camera grid only. Identify the ratio by the adjacent
+    # wide/tall layout branches. Leave birdseye and custom group layouts alone.
+    pattern=re.compile(r'(?P<cam>[\w$]+)\.detect\.width\s*/\s*(?P=cam)\.detect\.height(?=[\s\S]{0,350}aspect-wide[\s\S]{0,350}aspect-tall)')
+    hits=[]
+    for p in root.rglob("*.js"):
+        if p.name.startswith("av-"):continue
+        s=p.read_text()
+        for m in pattern.finditer(s):hits.append((p,s,m))
+    if len(hits)!=1:
+        raise RuntimeError(f"Expected exactly one default live grid aspect expression, found {len(hits)}")
+    p,s,m=hits[0]
+    expr=m.group()
+    replacement=f'(globalThis.__avLiveAspect?.({m.group("cam")}.name,({expr}))??({expr}))'
+    p.write_text(s[:m.start()]+replacement+s[m.end():])
+    print("ALIEN VISION: default live grid aspect preference patched",p.name)
+
 if __name__=="__main__":
     root=Path("/opt/frigate/web")
     patch(root)
     patch_seek_controller(root)
     patch_live_aspect(root)
+    patch_grid_aspect(root)
