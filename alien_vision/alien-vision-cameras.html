@@ -27,7 +27,7 @@ for(const [label,page] of native[tab]||[])nativeLink(label,url("./settings",{pag
 if(tab==="general"){$("note").textContent="Abre uma configuração avançada aqui, com a câmara escolhida já selecionada.";const r=rows.find(x=>x.name===camera);const p=document.createElement("p");p.textContent="Áudio configurado: "+(r?.audio_configured?"sim":"não")+" · Nome: "+camera;$("overview").append(p);return}
 if(tab==="ptz"||tab==="test"){showFrame("./alien-vision-settings.html",{embedded:1,camera,view:tab});return}
 if(tab==="audio"||tab==="voice"){showFrame("./alien-vision-audio.html",{embedded:1,camera,view:tab});return}
-if(tab==="history"){showFrame("./alien-vision-history.html",{camera});return}
+if(tab==="history"){showFrame("./alien-vision-history.html",{camera,locked:1});return}
 if(tab==="record"){showFrame("./alien-vision-sd.html",{embedded:1,camera});return}
 if(tab==="recognition"){$("note").textContent="Reconhecimento facial, objetos, matrículas e zonas: os botões acima abrem as configurações nativas desta câmara dentro do gestor. O OCR externo NEXO tem autorização individual abaixo; bibliotecas e treino permanecem gerais.";showFrame("./alien-vision-agents.html",{embedded:1,camera,view:"dispatch"});}
 }

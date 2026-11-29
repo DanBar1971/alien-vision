@@ -48,3 +48,19 @@ class HistoryTests(unittest.TestCase):
                 with patch.object(h,"MAX_ORIGINAL",4):
                     with self.assertRaises(ValueError):h.original(p)
                 with self.assertRaises(ValueError):h.original(Path(d)/"outside.mp4")
+
+
+    def test_real_h264_segment_conversion(self):
+        import shutil,subprocess
+        ffmpeg=shutil.which("ffmpeg")
+        if not ffmpeg:self.skipTest("ffmpeg unavailable")
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"recordings";root.mkdir()
+            p=root/"clip.mp4"
+            subprocess.run([ffmpeg,"-v","error","-f","lavfi","-i","color=size=128x96:rate=8","-t","2","-c:v","libx264","-threads","1","-pix_fmt","yuv420p",str(p)],check=True)
+            with patch.object(h,"ROOT",root):
+                f,size,begin,end,offset=h.segment(ffmpeg,p,100,102,100.5,"h264")
+                with f:data=f.read()
+                self.assertEqual((begin,end,offset),(100.5,102,0))
+                self.assertEqual(size,len(data))
+                subprocess.run([ffmpeg,"-v","error","-f","mp4","-i","pipe:0","-f","null","-"],input=data,check=True)
