@@ -51,3 +51,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.44: prioritize user-managed sound library before SD playback. Existing sounds preserved; explicit restore only; real browser upload/playback validation pending.
 
 0.1.45: address individual recording startup stalls, preserve manual pause, expose errors and manual recovery; confirm on real HEVC playback. SD playback remains pending.
+
+0.1.46: native per-file HLS discontinuity compatibility mode for individual recordings; tested real playlist endpoints, browser playback still requires operator validation. NAS partial backup and camera transport faults are independent follow-ups.

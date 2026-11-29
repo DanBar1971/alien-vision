@@ -1,3 +1,9 @@
+## 0.1.46 (development)
+
+- Individual recording HLS: optional native discontinuity-aware VOD route, automatic preference for Norte/Sul, normal mode remains selectable. Browser-local choice and explicit reload. No transcoding or recording changes.
+- Health telemetry reports image build version instead of stale 0.1.24.
+- Physical Chrome HEVC playback validation remains pending. Discontinuities may increase requests; normal route remains available.
+
 ## 0.1.45 (development)
 
 - Recording startup/seek recovery: restore native temporary mute fallback, surface HLS/media errors, bounded watchdog for play-intent stalls including seeking, explicit Recover video action.

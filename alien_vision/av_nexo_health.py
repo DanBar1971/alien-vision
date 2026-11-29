@@ -1,5 +1,6 @@
 """Optional, bounded NEXO telemetry using the existing Frigate MQTT dispatcher."""
 import json
+import os
 import math
 import re
 from pathlib import Path
@@ -40,7 +41,7 @@ def envelope(health, interval):
         return v if isinstance(v, str) and v in STATES else None
     mounts = health.get("nas_mounts") or []
     mount = schedule.get("mount")
-    return {"schema": "nexo.alien_vision.health.v1", "version": "0.1.24",
+    return {"schema": "nexo.alien_vision.health.v1", "version": os.environ.get("ALIEN_VISION_VERSION", "development"),
             "sample_timestamp": numeric(health.get("sample_timestamp")),
             "interval": numeric(interval), "uptime": numeric(health.get("uptime")),
             "cameras": named(health.get("cameras"), CAM),

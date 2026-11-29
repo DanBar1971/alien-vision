@@ -5,6 +5,19 @@ const bound=new WeakMap();
 const records=new Map();
 const pending=new WeakMap();
 const byVideo=new WeakMap();
+// Only individual, full-recording VOD URLs; never motion preview or event clips.
+const SOURCE_RE=/\/vod\/(?!clip\/)([^/?#]+)\/start\/[0-9.]+\/end\/[0-9.]+\/master\.m3u8(?:[?#].*)?$/;
+const modeKey="av-recording-vod-mode-v1";
+function mode(){try{const m=localStorage.getItem(modeKey);return ["auto","normal","compat"].includes(m)?m:"auto";}catch{return "auto";}}
+function historySource(url,selection=mode()){
+  if(typeof url!=="string")return url;
+  const m=SOURCE_RE.exec(url);
+  if(!m)return url;
+  const dual=m[1]==="Camera-Norte"||m[1]==="Camera-Sul";
+  return selection==="compat"||(selection==="auto"&&dual)?url.slice(0,m.index)+url.slice(m.index).replace("/vod/","/vod/clip/"):url;
+}
+globalThis.__avHistorySource=historySource;
+
 async function requestPlay(video){
   try{await video.play();return true;}catch(e){
     if(e?.name==="NotAllowedError"&&!video.muted){
@@ -82,9 +95,18 @@ function display(){
     card=document.createElement("section");card.id="av-history-diagnostics";card.style.cssText="position:fixed;right:86px;bottom:40px;z-index:25;background:#14251e;color:#edf6ee;border:1px solid #536e61;border-radius:8px;padding:7px 10px;font:12px system-ui;max-width:min(310px,80vw)";
     const button=document.createElement("button");button.type="button";button.textContent="Diagnóstico histórico";button.setAttribute("aria-expanded","false");button.onclick=()=>{details=!details;button.setAttribute("aria-expanded",String(details));display();};card.append(button);
     const recover=document.createElement("button");recover.type="button";recover.textContent="Recuperar vídeo";recover.style.cssText="margin-left:8px;padding:4px 8px;border:1px solid #87978b;border-radius:5px;background:#35453d;color:white";recover.onclick=()=>{const current=active();if(current)retry(current,true);};card.append(recover);
+    const modeRow=document.createElement("div");modeRow.style.cssText="margin-top:7px;display:flex;flex-wrap:wrap;gap:5px;align-items:center";
+    const modeSelect=document.createElement("select");modeSelect.id="av-history-mode";modeSelect.setAttribute("aria-label","Modo de reprodução do histórico");modeSelect.style.cssText="background:#35453d;color:white;border:1px solid #87978b;border-radius:4px;padding:4px";
+    for(const [key,label] of [["auto","Automático (Norte/Sul compatível)"],["normal","Normal (original)"],["compat","Compatível (por ficheiro)"]]){const opt=document.createElement("option");opt.value=key;opt.textContent=label;modeSelect.append(opt);}
+    modeSelect.value=mode();modeRow.append(modeSelect);
+    const apply=document.createElement("button");apply.type="button";apply.textContent="Aplicar";apply.style.cssText="padding:4px 8px;background:#35453d;color:white;border:1px solid #87978b;border-radius:4px";
+    apply.onclick=()=>{if(modeSelect.value===mode())return;if(!confirm("Mudar o modo e recarregar a página? Podes ter de selecionar novamente a hora."))return;try{localStorage.setItem(modeKey,modeSelect.value);location.reload();}catch{const current=active();if(current){current.message="Não foi possível guardar o modo neste browser.";display();}}};modeRow.append(apply);card.append(modeRow);
+    const sourceInfo=document.createElement("small");sourceInfo.id="av-history-source";sourceInfo.style.cssText="display:block;margin-top:5px";card.append(sourceInfo);
     const info=document.createElement("div");info.style.whiteSpace="pre-line";info.id="av-history-values";card.append(info);document.body.append(card);
   }
   const v=r.video,quality=v.getVideoPlaybackQuality?.(),info=card.querySelector("#av-history-values");
+  const sourceInfo=card.querySelector("#av-history-source");const sourceLabel=r.originalSource&&SOURCE_RE.test(r.originalSource)?(r.selectedSource===r.originalSource?"Playlist normal":"Playlist compatível — descontinuidades por ficheiro"):"A preparar playlist";
+  if(sourceInfo.textContent!==sourceLabel)sourceInfo.textContent=sourceLabel;
   info.hidden=!details&&!r.fatal&&!r.message;
   if(details||r.fatal||r.message){const msg="Velocidade: "+v.playbackRate+"× · buffer: "+ahead(v).toFixed(1)+" s\nEstado: "+(v.paused?"pausa":v.seeking?"procura":v.readyState<3?"a carregar":"reprodução")+"\nFrames perdidos: "+(quality?.droppedVideoFrames??"—")+" / "+(quality?.totalVideoFrames??"—")+"\nBloqueios: "+r.waits+" · recuperação: "+r.retries+"\n"+(r.message||"")+(r.fatal?" · HLS: "+r.fatal:"");
     if(info.textContent!==msg)info.textContent=msg;}
@@ -93,6 +115,15 @@ globalThis.__avBindHistoryHls=(hls,video)=>{
   if(!hls||!video||bound.has(hls))return;
   const r={hls,video,waits:0,retries:0,lastRecovery:-Infinity,timer:null,message:"",listeners:[],wantPlay:!!video.autoplay,startedAt:performance.now(),fatal:null,lastTime:video.currentTime,lastAdvance:performance.now()};
   bound.set(hls,r);records.set(hls,r);byVideo.set(video,r);
+  // This instance is identified at build time as the recording HLS player.
+  if(typeof hls.loadSource==="function"){
+    const original=hls.loadSource;
+    hls.loadSource=function(url){
+      const selected=historySource(url);
+      r.originalSource=url;r.selectedSource=selected;
+      return original.call(this,selected);
+    };
+  }
   const listen=(name,fn)=>{video.addEventListener(name,fn);r.listeners.push([name,fn]);};
   const cancel=()=>{if(r.timer!==null)clearTimeout(r.timer);r.timer=null;};
   const tune=()=>{Object.assign(hls.config,profile(video.playbackRate));display();};

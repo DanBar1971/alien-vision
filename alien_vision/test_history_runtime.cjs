@@ -62,3 +62,22 @@ console.log("Seeking stall recovery respects pause");
   assert.equal(attempts,2);assert(mutedVideo.muted);
   console.log("Autoplay mute fallback restored");
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+
+const north="http://ha/api/hassio_ingress/session/vod/Camera-Norte/start/1795939200/end/1795942800/master.m3u8";
+const south="/vod/Camera-Sul/start/10/end/20/master.m3u8";
+const other="/vod/Camera-Cozinha/start/10/end/20/master.m3u8";
+const compat=x=>x.replace("/vod/","/vod/clip/");
+assert.equal(context.__avHistorySource(north,"auto"),compat(north));
+assert.equal(context.__avHistorySource(south,"auto"),compat(south));
+assert.equal(context.__avHistorySource(other,"auto"),other);
+assert.equal(context.__avHistorySource(other,"compat"),compat(other));
+assert.equal(context.__avHistorySource(north,"normal"),north);
+assert.equal(context.__avHistorySource(compat(north),"compat"),compat(north));
+for(const u of ["/vod/event/123/master.m3u8","/api/preview/all/start/10/end/20","/vod/Camera-Norte/start/10/end/20/index.m3u8"]){assert.equal(context.__avHistorySource(u,"compat"),u);}
+let loaded;
+const sourceHls={config:{},on(){},loadSource(u){loaded=u;}};
+const sourceVideo={...v,autoplay:false};
+context.__avBindHistoryHls(sourceHls,sourceVideo);
+sourceHls.loadSource(north);assert.equal(loaded,compat(north));
+console.log("Recording-only compatible VOD routing passed");
