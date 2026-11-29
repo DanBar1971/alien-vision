@@ -1,3 +1,10 @@
+## 0.1.39 (development)
+
+- Recording-only HLS buffer profiles and bounded stall recovery; native live player untouched.
+- Browser-local history diagnostics: buffer, speed, dropped frames, stalls and recovery attempts.
+- Avoid custom sidebar reconciliation for high-frequency history timeline mutations.
+- Preserve all recording settings, files and camera configuration. Physical browser/Ingress performance remains to be tested.
+
 ## 0.1.38 (development)
 
 - Always place camera control selection menu last, with hamburger icon.

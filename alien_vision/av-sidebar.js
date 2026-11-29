@@ -305,6 +305,11 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   window.addEventListener("popstate",closePanel);
   document.addEventListener("keydown",e=>{if(active&&e.key==="Escape"&&!modal&&!nativePopupOpen())closePanel();},true);
   function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;reconcile();});}
-  new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true});
+  new MutationObserver(records=>{
+    // The historical timeline mutates constantly while playing. It does not
+    // need custom sidebar reconciliation on every frame.
+    if(/\/(?:review|recordings?)(?:\/|$)/.test(location.pathname)&&!active&&records.every(r=>r.target instanceof Element&&r.target.closest("#pageRoot")&&!r.target.closest('[role="menu"],[role="dialog"]')))return;
+    schedule();
+  }).observe(document.documentElement,{childList:true,subtree:true});
   schedule();
 })();

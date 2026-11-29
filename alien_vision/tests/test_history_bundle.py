@@ -1,0 +1,22 @@
+import tempfile
+import unittest
+from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import patch_history_bundle as p
+
+class HistoryBundleTests(unittest.TestCase):
+    def test_exact_pinned_config_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);assets=root/"assets";assets.mkdir()
+            f=assets/"x.js"
+            f.write_text("const a={maxBufferLength:10,maxBufferSize:2e7,startPosition:b.startPosition};r.current=new H(a),r.current.attachMedia(v.current),r.current.loadSource(b.playlist);")
+            p.patch(root)
+            s=f.read_text()
+            self.assertIn("maxBufferLength:30",s)
+            self.assertIn("globalThis.__avBindHistoryHls?.(r.current,v.current)",s)
+    def test_unknown_bundle_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/"assets").mkdir()
+            (root/"assets"/"x.js").write_text("maxBufferLength:10,maxBufferSize:2e7,startPosition:1")
+            with self.assertRaises(RuntimeError):p.patch(root)
