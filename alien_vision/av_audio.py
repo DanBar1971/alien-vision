@@ -97,16 +97,27 @@ def save(cameras,body):
 def status(cameras,camera):
     camera_name(cameras,camera)
     with LOCK:
-        row=read().get(camera,{})
+        cfg=read()
+        row=cfg.get(camera,{})
+        reserved={v for k,m in cfg.items() if k!=camera and isinstance(m,dict) for v in m.values() if isinstance(v,str) and v}
+        detected={}
         result={}
         for field in FIELDS:
             entity=validate_entity(field,row.get(field,""))
-            if not entity:continue
-            try:result[field]=entity_state(entity)
-            except ValueError:result[field]={"entity":entity,"available":False,"state":"unavailable"}
+            if not entity:
+                candidate=suggestions(camera).get(field,"")
+                if candidate and candidate not in reserved:
+                    try:
+                        state=entity_state(candidate)
+                        detected[field]=candidate
+                        result[field]={**state,"associated":False}
+                    except ValueError:pass
+                continue
+            try:result[field]={**entity_state(entity),"associated":True}
+            except ValueError:result[field]={"entity":entity,"available":False,"state":"unavailable","associated":True}
         try:piper=entity_state("tts.piper")["available"]
         except ValueError:piper=False
-        return {"camera":camera,"entities":result,"piper":piper,"siren_control":False}
+        return {"camera":camera,"entities":result,"piper":piper,"siren_control":False,"detected":detected}
 
 def command(cameras,body):
     if not isinstance(body,dict) or set(body)!={"camera","action","value","confirmed"} or body["confirmed"] is not True:raise ValueError("Confirma o comando manual.")

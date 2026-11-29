@@ -176,6 +176,36 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             assert scanner.locator("#av-preview-inputs").is_visible()
             assert not scanner_errors, scanner_errors
             scanner.close()
+            (base / "alien-vision-audio.html").write_bytes((root / "alien-vision-audio.html").read_bytes())
+            audio=browser.new_page(viewport={"width":1280,"height":800})
+            audio_errors=[]
+            audio.on("pageerror",lambda e:audio_errors.append(str(e)))
+            mapping={"speaker":"media_player.test_speaker","speaker_volume":"number.test_speaker_volume","microphone_volume":"number.test_microphone_volume","siren":""}
+            calls=[]
+            def audio_route(route):
+                req=route.request
+                if req.url.endswith("/audio/status"):
+                    route.fulfill(json={"piper":True,"detected":{},"entities":{"microphone_volume":{"state":"50","available":True,"associated":True,"min":1,"max":100,"step":1},"speaker_volume":{"state":"10","available":True,"associated":True,"min":0,"max":100,"step":1}}})
+                elif req.url.endswith("/audio/command"):
+                    calls.append(req.post_data_json)
+                    route.fulfill(json={"entity":{"state":"60"}})
+                else:
+                    route.fulfill(json={"cameras":[{"name":"Camera-Sul","mapping":mapping,"suggestions":{},"audio_configured":True}]})
+            audio.route("**/api/alien-vision/audio**",audio_route)
+            audio.on("dialog",lambda dialog:dialog.accept())
+            audio.goto(url+"alien-vision-audio.html")
+            slider=audio.locator("#slider-microphone_volume")
+            slider.wait_for()
+            audio.wait_for_function("!document.getElementById('slider-microphone_volume').disabled")
+            assert slider.input_value()=="50"
+            assert audio.locator("#slider-speaker_volume").input_value()=="10"
+            assert not audio.locator("#advanced").get_attribute("open")
+            slider.fill("60")
+            audio.locator(".vol").filter(has_text="Microfone").get_by_role("button",name="Aplicar").click()
+            audio.get_by_text("Pedido enviado. Estado HA: 60").wait_for()
+            assert calls==[{"camera":"Camera-Sul","action":"microphone_volume","value":60,"confirmed":True}]
+            assert not audio_errors,audio_errors
+            audio.close()
             browser.close()
     finally:
         server.shutdown()

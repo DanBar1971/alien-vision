@@ -1,3 +1,9 @@
+## 0.1.35 (development)
+
+- Audio-first camera panel with microphone and speaker volume sliders, automatic HA state query and one-click explicit association of detected compatible entities.
+- Advanced entity mapping collapsed; actual Assist controls explicitly pending, not simulated as active.
+- Browser tests verify initial slider values and explicit volume command.
+
 ## 0.1.34 (development)
 
 - Experimental manual five-second browser voice message, local preview and explicit send to a mapped camera with authenticated plain DVRIP Talk capability.

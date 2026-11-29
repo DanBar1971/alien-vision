@@ -37,3 +37,19 @@ class AudioTests(unittest.TestCase):
             ha.assert_not_called()
             self.assertEqual(m.command(self.cameras,{"camera":"Camera-Sul","action":"speak","value":"Olá","confirmed":True})["physical_confirmation"],False)
             ha.assert_called_once_with("POST","/services/tts/speak",{"entity_id":"tts.piper","media_player_entity_id":"media_player.test_speaker","message":"Olá","cache":False})
+
+
+    def test_detected_entities_read_only(self):
+        def state(entity):
+            return {"entity":entity,"available":True,"state":"50","min":1,"max":100,"step":1}
+        with patch.object(m,"read",return_value={}),patch.object(m,"entity_state",side_effect=state),patch.object(m.store,"atomic") as atomic,patch.object(m,"ha") as ha:
+            result=m.status(self.cameras,"Camera-Sul")
+            self.assertEqual(result["detected"]["microphone_volume"],"number.vigilancia_camera_sul_microphone_volume")
+            self.assertFalse(result["entities"]["microphone_volume"]["associated"])
+            atomic.assert_not_called()
+            ha.assert_not_called()
+    def test_saved_mapping_takes_priority(self):
+        with patch.object(m,"read",return_value={"Camera-Sul":self.mapping}),patch.object(m,"entity_state",return_value={"available":True,"state":"50"}):
+            result=m.status(self.cameras,"Camera-Sul")
+            self.assertTrue(result["entities"]["microphone_volume"]["associated"])
+            self.assertEqual(result["detected"],{})
