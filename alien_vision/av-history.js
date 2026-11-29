@@ -4,6 +4,39 @@
 const bound=new WeakMap();
 const records=new Map();
 const pending=new WeakMap();
+const byVideo=new WeakMap();
+async function requestPlay(video){
+  try{await video.play();return true;}catch(e){
+    if(e?.name==="NotAllowedError"&&!video.muted){
+      video.muted=true;
+      try{await video.play();return true;}catch(e2){e=e2;}
+    }
+    const r=byVideo.get(video);
+    if(r){r.message="Reprodução recusada: "+(e?.name||"erro do leitor")+". Usa Recuperar vídeo.";display();}
+    return false;
+  }
+}
+function intendedPosition(r){
+  const v=r.video, start=r.hls.config.startPosition;
+  return v.readyState===0&&v.currentTime===0&&Number.isFinite(start)&&start>=0?start:Math.max(0,v.currentTime||0);
+}
+function retry(r,manual=false){
+  const v=r.video,h=r.hls;
+  if(!v.isConnected||v.ended||(!manual&&!r.wantPlay))return;
+  if(!manual&&(r.retries>=2||performance.now()-r.lastRecovery<15000))return;
+  r.lastRecovery=performance.now();r.retries++;
+  const position=intendedPosition(r);
+  try{
+    if(r.fatal==="mediaError"&&typeof h.recoverMediaError==="function")h.recoverMediaError();
+    h.resumeBuffering?.();
+    h.stopLoad?.();h.startLoad(position);
+    r.message="Recuperação solicitada na posição "+position.toFixed(1)+" s.";
+    r.fatal=null;
+    if(manual){r.wantPlay=true;requestPlay(v);}
+  }catch{r.message="Recuperação indisponível. Abre novamente o histórico.";}
+  display();
+}
+
 globalThis.__avCancelSeekPlay=video=>{
   const task=pending.get(video);
   if(task)task.cancel();
@@ -22,7 +55,7 @@ globalThis.__avWaitAndPlay=video=>{
       video.removeEventListener("emptied",pause);
       if(pending.get(video)===task)pending.delete(video);
       if(play&&video.isConnected&&!video.ended){
-        try{Promise.resolve(video.play()).catch(()=>{});}catch{}
+        const r=byVideo.get(video);if(r){r.wantPlay=true;r.startedAt=performance.now();}requestPlay(video);
       }
       resolve(undefined);
     };
@@ -48,44 +81,54 @@ function display(){
   if(!card){
     card=document.createElement("section");card.id="av-history-diagnostics";card.style.cssText="position:fixed;right:86px;bottom:40px;z-index:25;background:#14251e;color:#edf6ee;border:1px solid #536e61;border-radius:8px;padding:7px 10px;font:12px system-ui;max-width:min(310px,80vw)";
     const button=document.createElement("button");button.type="button";button.textContent="Diagnóstico histórico";button.setAttribute("aria-expanded","false");button.onclick=()=>{details=!details;button.setAttribute("aria-expanded",String(details));display();};card.append(button);
+    const recover=document.createElement("button");recover.type="button";recover.textContent="Recuperar vídeo";recover.style.cssText="margin-left:8px;padding:4px 8px;border:1px solid #87978b;border-radius:5px;background:#35453d;color:white";recover.onclick=()=>{const current=active();if(current)retry(current,true);};card.append(recover);
     const info=document.createElement("div");info.style.whiteSpace="pre-line";info.id="av-history-values";card.append(info);document.body.append(card);
   }
   const v=r.video,quality=v.getVideoPlaybackQuality?.(),info=card.querySelector("#av-history-values");
-  info.hidden=!details;
-  if(details){const msg="Velocidade: "+v.playbackRate+"× · buffer: "+ahead(v).toFixed(1)+" s\nEstado: "+(v.paused?"pausa":v.seeking?"procura":v.readyState<3?"a carregar":"reprodução")+"\nFrames perdidos: "+(quality?.droppedVideoFrames??"—")+" / "+(quality?.totalVideoFrames??"—")+"\nBloqueios: "+r.waits+" · recuperação: "+r.retries+"\n"+(r.message||"");
+  info.hidden=!details&&!r.fatal&&!r.message;
+  if(details||r.fatal||r.message){const msg="Velocidade: "+v.playbackRate+"× · buffer: "+ahead(v).toFixed(1)+" s\nEstado: "+(v.paused?"pausa":v.seeking?"procura":v.readyState<3?"a carregar":"reprodução")+"\nFrames perdidos: "+(quality?.droppedVideoFrames??"—")+" / "+(quality?.totalVideoFrames??"—")+"\nBloqueios: "+r.waits+" · recuperação: "+r.retries+"\n"+(r.message||"")+(r.fatal?" · HLS: "+r.fatal:"");
     if(info.textContent!==msg)info.textContent=msg;}
 }
 globalThis.__avBindHistoryHls=(hls,video)=>{
   if(!hls||!video||bound.has(hls))return;
-  const r={hls,video,waits:0,retries:0,lastRecovery:-Infinity,timer:null,message:"",listeners:[]};
-  bound.set(hls,r);records.set(hls,r);
+  const r={hls,video,waits:0,retries:0,lastRecovery:-Infinity,timer:null,message:"",listeners:[],wantPlay:!!video.autoplay,startedAt:performance.now(),fatal:null,lastTime:video.currentTime,lastAdvance:performance.now()};
+  bound.set(hls,r);records.set(hls,r);byVideo.set(video,r);
   const listen=(name,fn)=>{video.addEventListener(name,fn);r.listeners.push([name,fn]);};
   const cancel=()=>{if(r.timer!==null)clearTimeout(r.timer);r.timer=null;};
   const tune=()=>{Object.assign(hls.config,profile(video.playbackRate));display();};
   const wait=()=>{
-    if(video.paused||video.ended||video.seeking||document.hidden||r.timer!==null)return;
+    if(!r.wantPlay||video.ended||document.hidden||r.timer!==null)return;
     r.waits++;
     const time=video.currentTime;
     r.timer=setTimeout(()=>{
       r.timer=null;
-      if(!video.isConnected||video.paused||video.ended||video.seeking||document.hidden||Math.abs(video.currentTime-time)>.15)return;
-      if(performance.now()-r.lastRecovery<30000||r.retries>=3){r.message="Bloqueio persistente: reduz a velocidade ou procura outro instante.";display();return;}
-      r.lastRecovery=performance.now();r.retries++;
-      try{
-        hls.resumeBuffering?.();
-        // Request loading only for starvation; no source reload or seek.
-        if(ahead(video)<.5)hls.startLoad(video.currentTime);
-        r.message="Recuperação solicitada sem alterar a posição.";
-      }catch{r.message="Recuperação indisponível.";}
-      display();
-    },4500);
+      if(!video.isConnected||!r.wantPlay||video.ended||document.hidden||Math.abs(video.currentTime-time)>.15)return;
+      if(r.retries>=2){r.message="O vídeo continua bloqueado. Usa Recuperar vídeo.";display();return;}
+      if(video.readyState<3||video.seeking||ahead(video)<.5)retry(r);
+    },5000);
   };
   listen("ratechange",()=>{tune();if(!video.paused){try{hls.resumeBuffering?.();}catch{}if(video.readyState<3)wait();}});
+  listen("play",()=>{r.wantPlay=true;r.startedAt=performance.now();r.lastAdvance=performance.now();wait();});
+  listen("playing",()=>{cancel();r.wantPlay=true;r.lastAdvance=performance.now();r.message="";r.fatal=null;display();});
+  listen("timeupdate",()=>{if(Math.abs(video.currentTime-r.lastTime)>.05){r.lastTime=video.currentTime;r.lastAdvance=performance.now();cancel();}});
+  listen("pause",()=>{r.wantPlay=false;cancel();display();});
+  listen("ended",()=>{r.wantPlay=false;cancel();display();});
+  listen("seeking",()=>{cancel();r.startedAt=performance.now();r.lastAdvance=performance.now();try{hls.resumeBuffering?.();}catch{}if(r.wantPlay)wait();});
   listen("waiting",wait);listen("stalled",wait);
-  for(const name of ["playing","pause","seeking","ended"])listen(name,()=>{cancel();display();});
-  const cleanup=()=>{globalThis.__avCancelSeekPlay(video);cancel();for(const [name,fn] of r.listeners)video.removeEventListener(name,fn);records.delete(hls);display();};
+  const error=(_,data)=>{if(!data)return;r.message="HLS: "+String(data.details||data.type||"erro").slice(0,100);if(data.fatal){r.fatal=data.type||"erro";if(r.wantPlay)wait();}display();};
+  const mediaError=()=>{r.message="Erro do vídeo: "+(video.error?.code||"desconhecido");display();};
+  listen("error",mediaError);
+  hls.on("hlsError",error);
+  const cleanup=()=>{globalThis.__avCancelSeekPlay(video);cancel();for(const [name,fn] of r.listeners)video.removeEventListener(name,fn);hls.off?.("hlsError",error);records.delete(hls);if(byVideo.get(video)===r)byVideo.delete(video);display();};
   hls.on("hlsDestroying",cleanup);
+  r.tick=()=>{
+    if(!r.wantPlay||video.ended||document.hidden)return;
+    if(performance.now()-r.lastAdvance>7000&&(video.readyState<3||video.seeking||video.paused)){
+      if(r.retries>=2){r.message="Sem progresso. Usa Recuperar vídeo.";display();}
+      else if(performance.now()-r.lastRecovery>=15000)retry(r);
+    }
+  };
   tune();
 };
-setInterval(()=>{if(!document.hidden)display();},1500);
+setInterval(()=>{if(!document.hidden){for(const r of records.values())if(r.video.isConnected)r.tick?.();display();}},1500);
 })();

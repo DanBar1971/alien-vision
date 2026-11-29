@@ -49,3 +49,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.43: manual isolated transport probe with existing configured credentials and private camera IP. Frame copy/progress metrics, not direct network loss or decoded FPS. No recording configuration change; long-duration transport and physical validation pending.
 
 0.1.44: prioritize user-managed sound library before SD playback. Existing sounds preserved; explicit restore only; real browser upload/playback validation pending.
+
+0.1.45: address individual recording startup stalls, preserve manual pause, expose errors and manual recovery; confirm on real HEVC playback. SD playback remains pending.

@@ -61,7 +61,7 @@ def brand(root):
             if "</body>" not in s:
                 raise RuntimeError("Pinned frontend body not found")
             s = s.replace("</body>", link + "</body>", 1)
-            s = s.replace("<head>", '<head><script src="/BASE_PATH/assets/av-history-0141.js"></script><script src="/BASE_PATH/assets/av-aspect-0141.js"></script>', 1)
+            s = s.replace("<head>", '<head><script src="/BASE_PATH/assets/av-history-0145.js"></script><script src="/BASE_PATH/assets/av-aspect-0141.js"></script>', 1)
         p.write_text(s)
     for p in root.rglob("*.webmanifest"):
         data=json.loads(p.read_text())

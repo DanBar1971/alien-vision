@@ -60,8 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'window.baseUrl="' + prefix + '/"' in html
         direct, _ = fetch("/", ingress=False)
         assert 'src="' + asset + '"' in direct, "Direct URL not rewritten"
-        assert 'src="' + prefix + '/assets/av-history-0141.js"' in html
-        history, mime = fetch("/assets/av-history-0141.js")
+        assert 'src="' + prefix + '/assets/av-history-0145.js"' in html
+        history, mime = fetch("/assets/av-history-0145.js")
         assert "__avBindHistoryHls" in history and mime == "application/javascript"
         script, mime = fetch(asset)
         assert mime == "application/javascript"

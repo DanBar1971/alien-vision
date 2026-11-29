@@ -1,3 +1,8 @@
+## 0.1.45 (development)
+
+- Recording startup/seek recovery: restore native temporary mute fallback, surface HLS/media errors, bounded watchdog for play-intent stalls including seeking, explicit Recover video action.
+- Preserve user pause; no recording, configuration or motion-preview changes. Real HEVC browser validation still needed.
+
 ## 0.1.44 (development)
 
 - User-controlled sound library: upload, rename, replace, delete, preview, enable/disable globally. Existing local sounds preserved.

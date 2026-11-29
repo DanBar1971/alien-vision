@@ -3,13 +3,13 @@ const timers=new Map();let seq=0,now=0;
 const context={globalThis:null,WeakMap,Map,Math,Object,document:{hidden:false},location:{pathname:"/live"},performance:{now:()=>now},setInterval:()=>0,setTimeout:fn=>{timers.set(++seq,fn);return seq;},clearTimeout:id=>timers.delete(id)};
 context.globalThis=context;
 vm.runInNewContext(fs.readFileSync("alien_vision/av-history.js","utf8"),context);
-const listeners={};const v={playbackRate:1,paused:false,ended:false,seeking:false,currentTime:8,isConnected:true,readyState:2,buffered:{length:0},addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
-let starts=0;let cleanup;const h={config:{},on:(name,fn)=>cleanup=fn,resumeBuffering(){},startLoad(t){assert.equal(t,8);starts++;}};
+const listeners={};const v={playbackRate:1,autoplay:true,paused:false,ended:false,seeking:false,currentTime:8,isConnected:true,readyState:2,buffered:{length:0},addEventListener:(k,fn)=>listeners[k]=fn,removeEventListener:k=>delete listeners[k]};
+let starts=0;let cleanup;const h={config:{},on:(name,fn)=>{if(name==="hlsDestroying")cleanup=fn;},resumeBuffering(){},startLoad(t){assert.equal(t,8);starts++;}};
 context.__avBindHistoryHls(h,v);assert.equal(h.config.maxBufferLength,20);
 v.playbackRate=16;listeners.ratechange();assert.equal(h.config.maxBufferLength,45);assert.equal(timers.size,1);
 for(const [id,fn] of timers){timers.delete(id);fn();}assert.equal(starts,1);
 listeners.waiting();for(const [id,fn] of timers){timers.delete(id);fn();}assert.equal(starts,1);
-v.paused=true;listeners.waiting();assert.equal(timers.size,0);
+v.paused=true;listeners.pause();listeners.waiting();assert.equal(timers.size,0);
 cleanup();assert.equal(Object.keys(listeners).length,0);
 console.log("History buffer and bounded recovery passed");
 
@@ -40,3 +40,25 @@ assert.equal(timers.size,0);assert.equal(plays,2);
 context.__avWaitAndPlay(video);context.__avCancelSeekPlay(video);
 assert.equal(timers.size,0);assert.equal(plays,2);
 console.log("Repeated history seeks and cancellation passed");
+
+
+// The watchdog may recover a pending seek, but never a user-paused video.
+const v2={...v,autoplay:true,paused:false,seeking:true,currentTime:8,readyState:2};
+let cleanup2;const h2={config:{startPosition:8},on:(name,fn)=>{if(name==="hlsDestroying")cleanup2=fn;},startLoad(t){assert.equal(t,8);starts++;}};
+context.__avBindHistoryHls(h2,v2);
+listeners.seeking();
+assert.equal(timers.size,1);
+for(const [id,fn] of [...timers]){timers.delete(id);fn();}
+assert.equal(starts,2);
+listeners.pause();listeners.seeking();assert.equal(timers.size,0);
+cleanup2();
+console.log("Seeking stall recovery respects pause");
+(async()=>{
+  let attempts=0;
+  const mutedVideo={...video,muted:false,seeking:false,play(){attempts++;return attempts===1?Promise.reject({name:"NotAllowedError"}):Promise.resolve();}};
+  context.__avWaitAndPlay(mutedVideo);
+  for(const fn of [...events.get("seeked")])fn();
+  await Promise.resolve();await Promise.resolve();
+  assert.equal(attempts,2);assert(mutedVideo.muted);
+  console.log("Autoplay mute fallback restored");
+})().catch(e=>{console.error(e);process.exitCode=1;});
