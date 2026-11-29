@@ -328,3 +328,34 @@ def alien_vision_sd_storage(request: AVRequest, body: dict = Body(...)):
     from frigate.api.av_sd_transfer import storage
     try:return JSONResponse(content=storage(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+
+@router.post("/alien-vision/history-preview", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_history_preview(request: AVRequest, body: dict = Body(...)):
+    from frigate.models import Recordings
+    from frigate.api.av_history_preview import validate,render
+    from fastapi.responses import StreamingResponse
+    config=request.app.frigate_config
+    try:
+        camera,ts=validate(config.cameras,body)
+        with Recordings._meta.database.connection_context():
+            row=(Recordings.select(Recordings.path,Recordings.start_time,Recordings.end_time)
+                .where((Recordings.camera==camera)&(Recordings.start_time<=ts)&(Recordings.end_time>ts))
+                .order_by(Recordings.start_time.desc()).first())
+            if row is None:raise ValueError("Não existe gravação local nesse instante.")
+            path,offset,duration=row.path,float(ts-row.start_time),min(15.0,float(row.end_time-ts))
+        f,size=render(config.ffmpeg.ffmpeg_path,path,offset,duration)
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    def chunks():
+        try:
+            while data:=f.read(65536):yield data
+        finally:f.close()
+    return StreamingResponse(chunks(),media_type="video/mp4",headers={"Content-Length":str(size),"Cache-Control":"no-store"})
+
+@router.post("/alien-vision/audio/preview", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_sound_preview(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_audio import preview_sound
+    from fastapi.responses import Response
+    try:data,kind=preview_sound(body)
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    return Response(content=data,media_type=kind,headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})

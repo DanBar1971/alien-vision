@@ -4,6 +4,7 @@
 - Restore bundled sound library on demand; never overwrite existing files.
 - Experimental bounded native DVRIP SD download, with server-side expiring references, and read-only StorageInfo maintenance.
 - Experimental MP4 export of supported native DVRIP video frames, original H.264/H.265 codec, no audio or transcoding. Original native file remains available.
+- Local sound preview in browser and manual H.264 compatibility preview of one indexed NVR segment; no changes to recording settings.
 - No formatting, deletion, or hardware compatibility claims.
 
 ## 0.1.37 (development)

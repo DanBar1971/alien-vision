@@ -23,6 +23,7 @@ COPY alien-vision-audio.html /opt/frigate/web/alien-vision-audio.html
 COPY alien-vision-sd.html /opt/frigate/web/alien-vision-sd.html
 COPY av_sd_index.py /opt/frigate/frigate/api/av_sd_index.py
 COPY av_sd_transfer.py /opt/frigate/frigate/api/av_sd_transfer.py
+COPY av_history_preview.py /opt/frigate/frigate/api/av_history_preview.py
 COPY av_audio.py /opt/frigate/frigate/api/av_audio.py
 COPY av_talk.py /opt/frigate/frigate/api/av_talk.py
 COPY av_ptt.py /opt/frigate/frigate/api/av_ptt.py

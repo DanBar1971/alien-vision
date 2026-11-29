@@ -37,6 +37,18 @@ def sound_library():
     except OSError:return []
     return sorted(result,key=lambda x:x['name'].casefold())
 
+def preview_sound(body):
+    if set(body)!={"name"} or not isinstance(body["name"],str):raise ValueError("Som inválido.")
+    name=body["name"]
+    if name not in {x["name"] for x in sound_library()}:raise ValueError("Som não encontrado.")
+    path=SOUND_ROOT/name
+    try:
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+        with os.fdopen(fd,"rb") as f:data=f.read(SOUND_MAX+1)
+    except OSError:raise ValueError("Som indisponível.") from None
+    if not 0<len(data)<=SOUND_MAX:raise ValueError("Som inválido.")
+    return data,{".mp3":"audio/mpeg",".wav":"audio/wav",".ogg":"audio/ogg",".flac":"audio/flac"}[path.suffix.lower()]
+
 def ha(method,path,body=None):
     token=os.environ.get("SUPERVISOR_TOKEN")
     if not token:raise ValueError("Ligação Supervisor indisponível.")

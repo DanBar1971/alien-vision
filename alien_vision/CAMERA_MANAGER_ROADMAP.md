@@ -35,3 +35,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.37: mobile module menu, per-camera toolbar selection, manual quick sounds, Ingress session recovery guidance. Camera-Sul RTP sequence errors require controlled comparison with patrol stopped and native DVRIP restream; no automatic configuration changes.
 
 0.1.38: toolbar hamburger always last; on-demand restoration of bundled sounds; experimental native SD download and read-only storage capacity. MP4 playback, non-destructive repair diagnostics beyond StorageInfo, Voice Bridge and stream stability still pending.
+
+0.1.38 additions: video-only MP4 export of supported native SD files; bounded H.264 preview of one locally indexed NVR segment; local sound preview. Physical playback and SD transfer remain unverified.
