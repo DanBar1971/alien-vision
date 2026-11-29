@@ -21,3 +21,14 @@ class TransferTests(unittest.TestCase):
         with self.assertRaises(ValueError):s.receive(session,io.BytesIO())
     def test_storage(self):
         self.assertEqual(s.partitions([{"Partition":[{"TotalSpace":"0x100","RemainSpace":"0x80","Status":"Normal"}]}]),[{"disk":0,"partition":0,"total_mib":256,"free_mib":128,"status":"Normal"}])
+
+
+    def test_video_frames(self):
+        import struct
+        nal=b"\x00\x00\x00\x01\x40\x01"
+        native=io.BytesIO(b"\x00\x00\x01\xfc"+struct.pack("<BBBBII",3,12,100,100,0,len(nal))+nal)
+        out=io.BytesIO()
+        self.assertEqual(s.video_es(native,out),("hevc",12))
+        self.assertEqual(out.read(),nal)
+    def test_bad_frame(self):
+        with self.assertRaises(ValueError):s.video_es(io.BytesIO(b"bad!"),io.BytesIO())

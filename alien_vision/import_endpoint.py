@@ -309,15 +309,19 @@ def alien_vision_sd_index(request: AVRequest, body: dict = Body(...)):
 
 @router.post("/alien-vision/sd-download", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_sd_download(request: AVRequest, body: dict = Body(...)):
-    from frigate.api.av_sd_transfer import download
+    from frigate.api.av_sd_transfer import download, export_mp4
     from fastapi.responses import StreamingResponse
-    try:f,size=download(request.app.frigate_config.cameras,body)
+    config=request.app.frigate_config
+    fmt=body.get("format","native")
+    body={k:v for k,v in body.items() if k!="format"}
+    if fmt not in ("native","mp4"):return JSONResponse(status_code=400,content={"message":"Formato inválido."})
+    try:f,size=export_mp4(config.cameras,config.ffmpeg.ffmpeg_path,body) if fmt=="mp4" else download(config.cameras,body)
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
     def chunks():
         try:
             while data:=f.read(65536):yield data
         finally:f.close()
-    return StreamingResponse(chunks(),media_type="application/octet-stream",headers={"Content-Length":str(size),"Cache-Control":"no-store","Content-Disposition":'attachment; filename="recording.dvrip"'})
+    return StreamingResponse(chunks(),media_type="video/mp4" if fmt=="mp4" else "application/octet-stream",headers={"Content-Length":str(size),"Cache-Control":"no-store","Content-Disposition":'attachment; filename="recording.'+("mp4" if fmt=="mp4" else "dvrip")+'"'})
 
 @router.post("/alien-vision/sd-storage", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_sd_storage(request: AVRequest, body: dict = Body(...)):

@@ -6,6 +6,9 @@ import json
 import socket
 import tempfile
 import time
+import struct
+import subprocess
+import threading
 try:
     from frigate.api import av_camera_manager as cm, av_sd_index as idx
 except ImportError:
@@ -108,3 +111,77 @@ def partitions(raw):
             if total is not None and free is not None and free>total:free=None
             rows.append({"disk":i,"partition":j,"total_mib":total,"free_mib":free,"status":str(p.get("Status","desconhecido"))[:60] if isinstance(p.get("Status"),(str,int)) else "desconhecido"})
     return rows
+
+
+# Frame layout adapted from hiago-santos/icsee-playback, MIT.
+# Preserve native capture separately; MP4 export is video-only, no transcoding.
+CONVERT_LOCK=threading.Lock()
+
+def video_es(source,dest):
+    codec=None
+    fps=None
+    total=0
+    while True:
+        marker=source.read(4)
+        if not marker:break
+        if len(marker)!=4:raise ValueError("Gravação nativa incompleta.")
+        kind=int.from_bytes(marker,"big")
+        if kind in (0x1FC,0x1FE):
+            h=source.read(12)
+            if len(h)!=12:raise ValueError("Cabeçalho de vídeo incompleto.")
+            media,rate,width,height,stamp,n=struct.unpack("<BBBBII",h)
+            this={2:"h264",3:"hevc"}.get(media)
+            if this is None or not 1<=rate<=60:raise ValueError("Codec ou FPS nativo não suportado.")
+            if codec is not None and (codec!=this or fps!=rate):raise ValueError("Codec/FPS mudou durante a gravação.")
+            codec,fps=this,rate
+        elif kind==0x1FD:
+            h=source.read(4)
+            if len(h)!=4:raise ValueError("Cabeçalho incompleto.")
+            n=int.from_bytes(h,"little")
+        elif kind in (0x1FA,0x1F9):
+            h=source.read(4)
+            if len(h)!=4:raise ValueError("Cabeçalho áudio incompleto.")
+            n=int.from_bytes(h[2:4],"little")
+        else:raise ValueError("Formato nativo desconhecido. Descarrega o original DVRIP.")
+        if n>LIMIT or n<1:raise ValueError("Comprimento de frame inválido.")
+        data=source.read(n)
+        if len(data)!=n:raise ValueError("Frame nativo incompleto.")
+        if kind in (0x1FA,0x1F9) or codec is None:continue
+        start=data.find(b"\x00\x00\x01")
+        if start<0:raise ValueError("Frame sem NAL Annex-B. Descarrega o original.")
+        if start>0 and data[start-1]==0:start-=1
+        data=data[start:]
+        dest.write(data)
+        total+=len(data)
+        if total>LIMIT:raise ValueError("Vídeo demasiado grande.")
+    if not codec or not total:raise ValueError("Nenhum vídeo compatível encontrado.")
+    dest.seek(0)
+    return codec,fps
+
+def export_mp4(cameras,executable,body):
+    if not CONVERT_LOCK.acquire(blocking=False):raise ValueError("Já existe uma exportação MP4 em curso.")
+    native=elementary=output=None
+    try:
+        native,_=download(cameras,body)
+        elementary=tempfile.TemporaryFile()
+        codec,fps=video_es(native,elementary)
+        native.close();native=None
+        output=tempfile.TemporaryFile()
+        argv=[executable,"-nostdin","-hide_banner","-loglevel","error","-fflags","+genpts",
+              "-protocol_whitelist","pipe","-f",codec,"-framerate",str(fps),"-i","pipe:0",
+              "-map","0:v:0","-c:v","copy","-an","-sn","-dn"]
+        if codec=="hevc":argv+=["-tag:v","hvc1"]
+        argv+=["-movflags","frag_keyframe+empty_moov+default_base_moof","-f","mp4","pipe:1"]
+        p=subprocess.run(argv,stdin=elementary,stdout=output,stderr=subprocess.DEVNULL,timeout=12,check=False)
+        size=output.tell()
+        if p.returncode!=0 or not 0<size<=LIMIT:raise ValueError("Não foi possível gerar MP4. Tenta o original.")
+        output.seek(0)
+        if b"ftyp" not in output.read(32):raise ValueError("MP4 inválido.")
+        output.seek(0)
+        result=output;output=None
+        return result,size
+    except (OSError,subprocess.TimeoutExpired):raise ValueError("Exportação MP4 indisponível. Tenta o original.") from None
+    finally:
+        for f in (native,elementary,output):
+            if f is not None:f.close()
+        CONVERT_LOCK.release()
