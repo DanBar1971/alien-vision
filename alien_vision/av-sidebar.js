@@ -6,7 +6,7 @@
   const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html",objects:"alien-vision-objects.html",scanner:"alien-vision-scanner.html",audio:"alien-vision-audio.html",sd:"alien-vision-sd.html"};
   const NS = "http://www.w3.org/2000/svg";
   let active = null, panel = null, frame = null, pending = false, preferredSidebar = null, coveredPage = null, wasInert = false;
-  const mobileMode=()=>innerWidth<768;
+  const mobileMode=()=>innerWidth<768||(matchMedia("(pointer:coarse)").matches&&!document.querySelector("aside.scrollbar-container"));
   function sidebar() {
     if(preferredSidebar?.isConnected && preferredSidebar.getBoundingClientRect().width>0)return preferredSidebar;
     const candidates = [...document.querySelectorAll("aside.scrollbar-container,[data-sidebar=sidebar]")];

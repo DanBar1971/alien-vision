@@ -3,6 +3,7 @@
 - Mobile module launcher for all custom modules; preserve native navigation.
 - Per-browser, per-camera PTZ toolbar visibility; hide zoom by default; quick sound selector uses explicitly mapped HA speaker and local library.
 - Check Ingress session while visible and on resume; report 401 and reopen authenticated HA shell. No bypass or automatic command retries.
+- Initial sound library: CC0 dogs barking/howling and door knock plus original synthetic doorbell. Verified at image build, copied locally on startup without overwriting existing files.
 - Stream instability remains under diagnosis; no automatic changes to camera or recording config.
 
 ## 0.1.36 (consolidated development; not published)

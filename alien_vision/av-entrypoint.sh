@@ -7,6 +7,7 @@ mountpoint -q /av_media || { echo "[ALIEN VISION] Missing media mount"; exit 1; 
 target=/av_media/alien_vision
 if [ -L "$target" ]; then echo "[ALIEN VISION] Refusing symbolic media target"; exit 1; fi
 mkdir -p "$target" /media /tmp/cache
+python3 /opt/frigate/av_seed_sounds.py install || echo "[ALIEN VISION] Sound library seed unavailable; continuing NVR startup"
 if [ -L /media/frigate ]; then
   [ "$(readlink /media/frigate)" = "$target" ] || exit 1
 else

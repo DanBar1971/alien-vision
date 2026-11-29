@@ -34,6 +34,9 @@ COPY alien-vision-performance.html /opt/frigate/web/alien-vision-performance.htm
 COPY import_endpoint.py /tmp/av_import_endpoint.py
 COPY alien-vision-import.html /opt/frigate/web/alien-vision-import.html
 COPY av-entrypoint.sh /usr/local/bin/av-entrypoint.sh
+COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
+COPY SOUNDS.md /opt/frigate/av-sound-credits.md
+RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
 COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0137.js
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0124.js
