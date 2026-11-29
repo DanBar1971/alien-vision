@@ -1,6 +1,9 @@
 """Opt-in local HA audio bridge. Only explicitly mapped camera audio entities.
 No microphone capture, wake-word activation, automatic sound or siren activation.
 """
+import base64
+import stat
+import tempfile
 import http.client
 import json
 import math
@@ -23,24 +26,131 @@ SOUND_ROOT=Path('/av_media/ALIEN_AUDIO')
 SOUND_EXT={'.wav','.mp3','.ogg','.flac'}
 SOUND_MAX=5*1024*1024
 
+# Library management is deliberately independent of a camera or speaker mapping.
+SOUND_PREFS=store.ROOT/"av_sound_preferences.json"
+SOUND_LIMIT=100
+
+def sound_name(name):
+    if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,119}",name) or Path(name).suffix.lower() not in SOUND_EXT:
+        raise ValueError("Nome inválido. Usa letras sem acentos, números, espaços, hífen ou underscore e uma extensão MP3, WAV, OGG ou FLAC.")
+    return name
+
+def sound_disabled():
+    raw=store.read_json(SOUND_PREFS,[])
+    if not isinstance(raw,list) or len(raw)>1000 or any(not isinstance(n,str) for n in raw):
+        raise ValueError("Preferências de sons inválidas.")
+    return set(raw)
+
+def sound_inventory():
+    with LOCK:
+        disabled=sound_disabled()
+        result=[]
+        try:
+            if SOUND_ROOT.is_symlink():return result
+            for item in sorted(SOUND_ROOT.iterdir(),key=lambda x:x.name.casefold()):
+                try:
+                    sound_name(item.name)
+                    st=item.lstat()
+                    if not stat.S_ISREG(st.st_mode) or not 0<st.st_size<=SOUND_MAX:continue
+                    result.append({"name":item.name,"bytes":st.st_size,"enabled":item.name not in disabled,
+                                   "revision":str(st.st_ino)+":"+str(st.st_mtime_ns)+":"+str(st.st_size)})
+                except (OSError,ValueError):continue
+        except FileNotFoundError:pass
+        return result
+
 def sound_library():
-    # No recursion, symlinks, external URLs or automatic audio playback.
-    result=[]
+    return [{"name":x["name"],"bytes":x["bytes"]} for x in sound_inventory() if x["enabled"]]
+
+def sound_check_bytes(data,ext,ffmpeg_path):
+    if not 0<len(data)<=SOUND_MAX:raise ValueError("O ficheiro deve ter entre 1 byte e 5 MiB.")
+    # Force the declared audio demuxer and prohibit network or external files.
+    kind={".mp3":"mp3",".wav":"wav",".ogg":"ogg",".flac":"flac"}[ext]
+    probe=str(Path(ffmpeg_path).with_name("ffprobe"))
     try:
-        if SOUND_ROOT.is_symlink():return result
-        for item in SOUND_ROOT.iterdir():
-            if len(result)>=100:break
-            if item.is_symlink() or not item.is_file() or item.suffix.lower() not in SOUND_EXT:continue
-            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 _.-]{0,119}',item.name):continue
-            size=item.stat().st_size
-            if 0<size<=SOUND_MAX:result.append({'name':item.name,'bytes':size})
-    except OSError:return []
-    return sorted(result,key=lambda x:x['name'].casefold())
+        p=subprocess.run([probe,"-v","error","-protocol_whitelist","pipe","-f",kind,
+            "-show_entries","stream=codec_type,codec_name","-of","json","pipe:0"],
+            input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=8)
+        streams=json.loads(p.stdout).get("streams",[])
+        if p.returncode or not any(s.get("codec_type")=="audio" for s in streams):
+            raise ValueError("Não foi reconhecido áudio válido neste ficheiro.")
+    except (OSError,subprocess.TimeoutExpired,ValueError,TypeError,AttributeError):
+        raise ValueError("Não foi possível validar o formato de áudio.") from None
+
+def sound_data(value,name,ffmpeg_path):
+    if not isinstance(value,str) or len(value)>((SOUND_MAX+2)//3)*4:
+        raise ValueError("Ficheiro demasiado grande.")
+    try:data=base64.b64decode(value,validate=True)
+    except (ValueError,TypeError):raise ValueError("Ficheiro inválido.") from None
+    sound_check_bytes(data,Path(name).suffix.lower(),ffmpeg_path)
+    return data
+
+def sound_manage(body,ffmpeg_path):
+    if not isinstance(body,dict) or body.get("confirmed") is not True:
+        raise ValueError("Confirma a alteração à biblioteca.")
+    action=body.get("action")
+    shapes={"upload":{"action","name","data","confirmed"},
+            "replace":{"action","name","revision","data","confirmed"},
+            "rename":{"action","name","revision","new_name","confirmed"},
+            "delete":{"action","name","revision","confirmed"},
+            "enabled":{"action","name","revision","enabled","confirmed"}}
+    if not isinstance(action,str) or action not in shapes or set(body)!=shapes[action]:
+        raise ValueError("Pedido inválido.")
+    name=sound_name(body["name"])
+    new=sound_name(body["new_name"]) if action=="rename" else None
+    if new and Path(new).suffix.lower()!=Path(name).suffix.lower():
+        raise ValueError("Renomear não converte o formato de áudio.")
+    if action=="enabled" and type(body["enabled"]) is not bool:raise ValueError("Estado inválido.")
+    # Validate outside the lock; no file changes until all inputs pass.
+    data=sound_data(body["data"],name,ffmpeg_path) if action in ("upload","replace") else None
+    with LOCK:
+        if SOUND_ROOT.is_symlink():raise ValueError("Pasta de áudio inválida.")
+        SOUND_ROOT.mkdir(exist_ok=True)
+        items={x["name"]:x for x in sound_inventory()}
+        disabled=sound_disabled()
+        path=SOUND_ROOT/name
+        if action=="upload":
+            if os.path.lexists(path):raise ValueError("O nome já existe. Usa Substituir.")
+            if len(items)>=SOUND_LIMIT:raise ValueError("Limite de 100 sons atingido.")
+        elif name not in items or body["revision"]!=items[name]["revision"]:
+            raise ValueError("O ficheiro foi alterado. Atualiza a biblioteca antes de repetir.")
+        if action=="enabled":
+            if body["enabled"]:disabled.discard(name)
+            else:disabled.add(name)
+            store.atomic(SOUND_PREFS,sorted(disabled))
+        elif action=="delete":
+            path.unlink()
+            if name in disabled:
+                disabled.discard(name);store.atomic(SOUND_PREFS,sorted(disabled))
+        elif action=="rename":
+            if new==name:return {"sounds":sound_inventory()}
+            destination=SOUND_ROOT/new
+            if os.path.lexists(destination):raise ValueError("O nome já existe.")
+            # Exclusive destination; never overwrite another sound.
+            os.link(path,destination,follow_symlinks=False)
+            try:path.unlink()
+            except OSError:
+                destination.unlink();raise
+            if name in disabled:
+                disabled.discard(name);disabled.add(new)
+                store.atomic(SOUND_PREFS,sorted(disabled))
+        else:
+            fd,tmp=tempfile.mkstemp(prefix=".av-audio-",dir=SOUND_ROOT)
+            try:
+                with os.fdopen(fd,"wb") as f:
+                    f.write(data);f.flush();os.fsync(f.fileno())
+                os.chmod(tmp,0o644)
+                if action=="replace":os.replace(tmp,path)
+                else:os.link(tmp,path)
+            finally:
+                if os.path.exists(tmp):os.unlink(tmp)
+            if action=="upload" and name in disabled:
+                disabled.discard(name);store.atomic(SOUND_PREFS,sorted(disabled))
+        return {"sounds":sound_inventory()}
 
 def preview_sound(body):
     if set(body)!={"name"} or not isinstance(body["name"],str):raise ValueError("Som inválido.")
     name=body["name"]
-    if name not in {x["name"] for x in sound_library()}:raise ValueError("Som não encontrado.")
+    if name not in {x["name"] for x in sound_inventory()}:raise ValueError("Som não encontrado.")
     path=SOUND_ROOT/name
     try:
         fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)

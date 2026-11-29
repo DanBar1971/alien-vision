@@ -1,3 +1,9 @@
+## 0.1.44 (development)
+
+- User-controlled sound library: upload, rename, replace, delete, preview, enable/disable globally. Existing local sounds preserved.
+- No automatic restoration on startup; explicit restoration remains available. Disabled sounds are excluded from camera playback and quick menus.
+- Audio validation via bounded ffprobe, admin-only endpoint, explicit mutations, no automatic sound playback.
+
 ## 0.1.43 (development)
 
 - Manual isolated RTSP/DVRIP comparison for a configured camera and matching profile. Embedded go2rtc uses loopback-only RTSP, temporary private config, other listeners disabled; FFmpeg stream copy, no video files.

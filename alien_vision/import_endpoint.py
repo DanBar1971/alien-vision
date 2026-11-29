@@ -371,3 +371,17 @@ def alien_vision_stream_probe(request: AVRequest, body: dict = Body(...)):
     from frigate.api.av_stream_probe import probe
     try:return JSONResponse(content=probe(request.app.frigate_config,body),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+
+@router.get("/alien-vision/audio/library", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_sound_library(request: AVRequest):
+    from frigate.api.av_audio import sound_inventory
+    try:return JSONResponse(content={"sounds":sound_inventory()},headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError):return JSONResponse(status_code=400,content={"message":"Biblioteca indisponível."})
+
+@router.post("/alien-vision/audio/library", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_sound_manage(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_audio import sound_manage
+    try:return JSONResponse(content=sound_manage(body,request.app.frigate_config.ffmpeg.ffmpeg_path),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    except OSError:return JSONResponse(status_code=409,content={"message":"Operação não confirmada. Atualiza a biblioteca e verifica os ficheiros."})
