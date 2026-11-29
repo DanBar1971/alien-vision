@@ -1,3 +1,9 @@
+# 0.1.23 — Menus nativos sobre os módulos
+- Corrige a prioridade visual dos módulos integrados (z-index 9), abaixo da barra lateral (10) e dos menus/diálogos nativos (50). A página anterior permanece oculta e inerte.
+- Abrir o menu de Definições ou Conta não fecha o módulo; Escape fecha primeiro o menu ou diálogo. Selecionar navegação nativa restaura a página.
+- Testes Chromium de cliques e sobreposição em Desempenho, NEXO IA, Definições ALIEN VISION, Matrículas e NEXO CLASSIFY. URLs de recursos versionadas para evitar a cache anterior.
+- Sem alterações ao processamento, PTZ, gravação, reconhecimento, NAS ou permissões.
+
 # 0.1.22 — Botão de ronda PTZ
 - Botão por câmara na barra PTZ, junto da luz, com autorização persistente independente dos perfis solares. Verde ativo, neutro desligado, amarelo regresso pendente ou pausa. Desligar solicita posição 1; aguarda fim de movimento/pessoa/ronda legada, sem desativar deteção. Pausa manual e desativação dos perfis também solicitam posição 1. Comando enviado não confirma posição física.
 
