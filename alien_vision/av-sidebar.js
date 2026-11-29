@@ -30,6 +30,11 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function cover(aside){const page=document.getElementById("pageRoot");if(page===coveredPage && aside?.matches("aside.scrollbar-container") && !page?.contains(aside))return;uncover();if(page&&aside?.matches("aside.scrollbar-container")&&!page.contains(aside)){coveredPage=page;wasInert=page.inert;page.inert=true;page.classList.add("av-page-covered");}}
   function updateSelection(){for(const a of document.querySelectorAll(".av-custom-nav,.av-settings-menu,[data-av-nexo-agent-menu]")){const selected=active&&(a.dataset.avKind===active||(a.matches(".av-settings-menu")&&active==="settings")||(a.matches("[data-av-nexo-agent-menu]")&&active==="agents"));if(selected){if(a.getAttribute("aria-current")!=="page")a.setAttribute("aria-current","page");}else if(a.matches(".av-custom-nav,.av-settings-menu"))a.removeAttribute("aria-current");}}
 
+  // Native portaled menus/dialogs use z-50, and the sidebar uses z-10.
+  // The covered page is already inert; keep the module below both layers.
+  function nativePopupOpen() {
+    return !!document.querySelector('[role="menu"][data-state="open"],[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]');
+  }
   function closePanel() {
     active = null;
     preferredSidebar=null;delete document.body.dataset.avModule;uncover();
@@ -47,7 +52,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     active = kind;document.body.dataset.avModule=kind;
     panel = document.createElement("div");
     panel.id = "av-nexo-panel";
-    panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:2147483000;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
+    panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
     frame = document.createElement("iframe");
     frame.title = kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":"NEXO IA";
     frame.src = new URL(targets[kind] + "?embedded=1", root).href;
@@ -213,14 +218,23 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       e.preventDefault();e.stopImmediatePropagation();
       showPanel(a.classList.contains("av-performance-entry")?"performance":a.matches(".av-settings-entry,.av-settings-menu")?"settings":a.matches(".av-plates-entry")?"plates":"agents",a.closest("aside.scrollbar-container,[data-sidebar=sidebar]"));schedule();return;
     }
-    if (active && e.target.closest("aside.scrollbar-container,[data-sidebar=sidebar]")) closePanel();
+    if (!active) return;
+    // Radix settings/account triggers must open over the current module.
+    if (e.target.closest('[aria-haspopup="menu"],[aria-haspopup="dialog"]')) return;
+    // Native navigation, including links inside body-portaled menus, restores the page.
+    const link=e.target.closest('a[href]');
+    if(link && e.button===0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+      const url=new URL(link.href,location.href);
+      if(url.origin===location.origin && !link.target && !link.hasAttribute("download")) {closePanel();return;}
+    }
+    if (e.target.closest("aside.scrollbar-container,[data-sidebar=sidebar]") && !e.target.closest('[role="menu"],[role="dialog"]')) closePanel();
   },true);
   window.addEventListener("message",e=>{
     if(frame && e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==="av-close-panel") closePanel();
   });
   window.addEventListener("resize",layout);
   window.addEventListener("popstate",closePanel);
-  document.addEventListener("keydown",e=>{if(active&&e.key==="Escape")closePanel();});
+  document.addEventListener("keydown",e=>{if(active&&e.key==="Escape"&&!nativePopupOpen())closePanel();});
   function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;reconcile();});}
   new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true});
   schedule();
