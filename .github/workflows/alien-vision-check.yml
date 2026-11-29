@@ -28,7 +28,7 @@ jobs:
           python - <<'PY'
           import re, subprocess, tempfile
           from pathlib import Path
-          for file in ('alien-vision-agents.html','alien-vision-performance.html','alien-vision-settings.html','alien-vision-import.html','alien-vision-plates.html','alien-vision-objects.html','alien-vision-scanner.html','alien-vision-audio.html'):
+          for file in ('alien-vision-agents.html','alien-vision-performance.html','alien-vision-settings.html','alien-vision-import.html','alien-vision-plates.html','alien-vision-objects.html','alien-vision-scanner.html','alien-vision-audio.html','alien-vision-sd.html'):
               text = (Path('alien_vision') / file).read_text()
               for script in re.findall(r'<script>(.*?)</script>', text, re.S):
                   with tempfile.NamedTemporaryFile(suffix='.js', mode='w') as f:

@@ -297,3 +297,11 @@ def alien_vision_audio_talk(request: AVRequest, body: dict = Body(...)):
     config=request.app.frigate_config
     try:return JSONResponse(content=speak(config.cameras,config.ffmpeg.ffmpeg_path,body))
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+
+@router.post("/alien-vision/sd-index", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_sd_index(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_sd_index import query
+    try:return JSONResponse(content=query(request.app.frigate_config.cameras,body),
+        headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})

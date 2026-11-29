@@ -19,6 +19,8 @@ COPY patch_ptz.py /tmp/patch_ptz.py
 COPY alien-vision-settings.html /opt/frigate/web/alien-vision-settings.html
 COPY alien-vision-scanner.html /opt/frigate/web/alien-vision-scanner.html
 COPY alien-vision-audio.html /opt/frigate/web/alien-vision-audio.html
+COPY alien-vision-sd.html /opt/frigate/web/alien-vision-sd.html
+COPY av_sd_index.py /opt/frigate/frigate/api/av_sd_index.py
 COPY av_audio.py /opt/frigate/frigate/api/av_audio.py
 COPY av_talk.py /opt/frigate/frigate/api/av_talk.py
 COPY av_ptt.py /opt/frigate/frigate/api/av_ptt.py
@@ -47,7 +49,7 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && rm /tmp/patch_ptz.py \
     && python3 /tmp/patch_record_worker.py \
     && rm /tmp/patch_record_worker.py \
-    && python3 -m py_compile /opt/frigate/frigate/api/av_monitor.py /opt/frigate/frigate/api/av_osd.py /opt/frigate/frigate/api/av_camera_manager.py /opt/frigate/frigate/api/av_camera_scanner.py /opt/frigate/frigate/api/av_camera_preview.py /opt/frigate/frigate/api/av_audio.py /opt/frigate/frigate/api/av_talk.py /opt/frigate/frigate/api/av_ptt.py /opt/frigate/frigate/api/av_record_worker.py /opt/frigate/frigate/api/record.py /opt/frigate/frigate/api/media.py \
+    && python3 -m py_compile /opt/frigate/frigate/api/av_monitor.py /opt/frigate/frigate/api/av_osd.py /opt/frigate/frigate/api/av_camera_manager.py /opt/frigate/frigate/api/av_camera_scanner.py /opt/frigate/frigate/api/av_camera_preview.py /opt/frigate/frigate/api/av_audio.py /opt/frigate/frigate/api/av_talk.py /opt/frigate/frigate/api/av_ptt.py /opt/frigate/frigate/api/av_sd_index.py /opt/frigate/frigate/api/av_record_worker.py /opt/frigate/frigate/api/record.py /opt/frigate/frigate/api/media.py \
     && python3 /tmp/patch_nexo_health.py \
     && python3 -m py_compile /opt/frigate/frigate/stats/emitter.py /opt/frigate/frigate/api/av_nexo_health.py \
     && rm /tmp/patch_nexo_health.py \

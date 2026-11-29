@@ -3,6 +3,7 @@
 - Correct native menu GitHub link and restart label.
 - Scanner displays existing local ARP MAC entries when available; bounded ONVIF WS-Discovery with advertised metadata and local-only endpoint validation.
 - Manual local sound library through HA media source; bounded native-duration siren test and stop; unsupported devices remain disabled.
+- ALIEN ARCHIVE SD: read-only native DVRIP index, one channel, bounded time interval and up to 64 entries; playback pending.
 - Consolidated release acceptance roadmap; no intermediate promotion.
 
 ## 0.1.35 (development)

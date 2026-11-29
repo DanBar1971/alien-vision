@@ -29,3 +29,5 @@ Do not promote intermediate branches to alien-vision-dev; leave installed 0.1.35
 - Final acceptance: recording continuity, safe permissions, real camera compatibility, microphone/speaker, rollback, CI + ARM64, and operator-controlled installation.
 
 Implemented in 0.1.36 staging: bounded WS-Discovery multicast with local response filtering, no credentials or advertised URL requests. Multicast visibility on HA network and profile lookup still require validation.
+
+Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/delete/playback yet; camera validation required.
