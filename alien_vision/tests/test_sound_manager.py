@@ -67,3 +67,28 @@ class SoundManagerTests(unittest.TestCase):
         with patch.object(m,"sound_check_bytes",self.original_check):
             m.sound_check_bytes(stream.getvalue(),".wav",str(Path(probe).with_name("ffmpeg")))
             with self.assertRaises(ValueError):m.sound_check_bytes(b"not audio",".wav",str(Path(probe).with_name("ffmpeg")))
+
+
+    def test_real_mono_conversion_preserves_original(self):
+        import io,wave,shutil
+        ffmpeg=shutil.which("ffmpeg")
+        if not ffmpeg or not shutil.which("ffprobe"):self.skipTest("ffmpeg unavailable")
+        stream=io.BytesIO()
+        with wave.open(stream,"wb") as w:
+            w.setnchannels(2);w.setsampwidth(2);w.setframerate(44100)
+            w.writeframes(b"\x00"*44100*4)
+        original=stream.getvalue()
+        file=self.root/"Campainha.wav"
+        file.write_bytes(original)
+        row=self.row(file.name)
+        d=m.sound_manage({"action":"analyze","name":file.name,"revision":row["revision"],"confirmed":True},ffmpeg)
+        self.assertEqual(d["analysis"]["channels"],2)
+        d=m.sound_manage({"action":"optimize","name":file.name,"revision":row["revision"],"confirmed":True},ffmpeg)
+        self.assertEqual(d["optimization"]["converted"]["channels"],1)
+        self.assertEqual(d["optimization"]["converted"]["sample_rate"],8000)
+        self.assertLess(d["optimization"]["mono_bytes"],len(original))
+        self.assertEqual(file.read_bytes(),original)
+        self.assertTrue(m.sound_play_path(file.name).startswith("CameraMono/"))
+        self.change("original",file.name)
+        self.assertEqual(m.sound_play_path(file.name),file.name)
+        self.assertEqual(file.read_bytes(),original)

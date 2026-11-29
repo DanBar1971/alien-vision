@@ -1,3 +1,8 @@
+## 0.1.48 (development)
+
+- User-triggered single/batch audio conversion to MP3 mono 8 kHz 24 kbps with -3 dB headroom. Original files preserved; valid derived copies selected for camera playback, reversible per sound. Five-minute conversion limit, sequential bounded processing, format analysis.
+- No automatic camera playback. Physical audio delivery and DVRIP pacing still require testing.
+
 ## 0.1.47 (development)
 
 - Isolate recurring recording playback regression: restore original Frigate HLS buffer, seek controller, playlist selection and playback behavior. Remove custom history runtime from the image. Preserve live aspect patches and all other modules.

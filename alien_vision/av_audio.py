@@ -2,6 +2,7 @@
 No microphone capture, wake-word activation, automatic sound or siren activation.
 """
 import base64
+import hashlib
 import stat
 import tempfile
 import http.client
@@ -41,6 +42,113 @@ def sound_disabled():
         raise ValueError("Preferências de sons inválidas.")
     return set(raw)
 
+
+# Derived copies are independent of the user library and never replace originals.
+MONO_DIR="CameraMono"
+MONO_LOCK=threading.Lock()
+MONO_PROFILE="mono8k24-v1"
+MONO_MAX_DURATION=300
+
+def mono_prefix(name):
+    return hashlib.sha256(name.encode()).hexdigest()[:32]+"-"
+
+def mono_path(name,revision):
+    token=hashlib.sha256((MONO_PROFILE+":"+revision).encode()).hexdigest()[:32]
+    return SOUND_ROOT/MONO_DIR/(mono_prefix(name)+token+".mp3")
+
+def mono_existing(name,revision):
+    if SOUND_ROOT.is_symlink():return None
+    p=mono_path(name,revision)
+    try:
+        if p.parent.is_symlink():return None
+        st=p.lstat()
+        if stat.S_ISREG(st.st_mode) and 0<st.st_size<=SOUND_MAX:return p
+    except OSError:pass
+    return None
+
+def mono_clear(name,keep=None):
+    root=SOUND_ROOT/MONO_DIR
+    if SOUND_ROOT.is_symlink() or root.is_symlink() or not root.is_dir():return
+    prefix=mono_prefix(name)
+    for p in root.glob(prefix+"*.mp3"):
+        if p!=keep and re.fullmatch(re.escape(prefix)+r"[a-f0-9]{32}\.mp3",p.name):
+            p.unlink(missing_ok=True)
+
+def mono_read(name,revision):
+    name=sound_name(name)
+    with LOCK:
+        items={x["name"]:x for x in sound_inventory()}
+        if name not in items or items[name]["revision"]!=revision:
+            raise ValueError("O ficheiro mudou. Atualiza a biblioteca.")
+        fd=os.open(SOUND_ROOT/name,os.O_RDONLY|os.O_NOFOLLOW)
+        with os.fdopen(fd,"rb") as f:
+            st=os.fstat(f.fileno())
+            if not stat.S_ISREG(st.st_mode) or str(st.st_ino)+":"+str(st.st_mtime_ns)+":"+str(st.st_size)!=revision:raise ValueError("O ficheiro mudou.")
+            data=f.read(SOUND_MAX+1)
+        if not 0<len(data)<=SOUND_MAX:raise ValueError("Ficheiro vazio ou superior a 5 MiB.")
+    return data
+
+def mono_probe(ffmpeg_path,data,ext):
+    kind={".mp3":"mp3",".wav":"wav",".ogg":"ogg",".flac":"flac"}[ext]
+    probe=str(Path(ffmpeg_path).with_name("ffprobe"))
+    p=subprocess.run([probe,"-v","error","-protocol_whitelist","pipe","-f",kind,"-select_streams","a:0","-show_entries","stream=codec_name,channels,sample_rate,bit_rate","-of","json","pipe:0"],input=data,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=8)
+    streams=json.loads(p.stdout).get("streams",[])
+    if p.returncode or not streams:raise ValueError("Não foi possível reconhecer o áudio.")
+    a=streams[0]
+    def integer(k):
+        try:return int(a[k])
+        except (ValueError,TypeError,KeyError):return None
+    return {"codec":a.get("codec_name"),"channels":integer("channels"),"sample_rate":integer("sample_rate"),"bit_rate":integer("bit_rate")}
+
+def mono_optimize(name,revision,ffmpeg_path):
+    if not MONO_LOCK.acquire(blocking=False):raise ValueError("Já existe uma conversão em curso.")
+    tmp=None
+    try:
+        data=mono_read(name,revision)
+        ext=Path(name).suffix.lower()
+        info=mono_probe(ffmpeg_path,data,ext)
+        existing=mono_existing(name,revision)
+        if existing:return {"original":info,"original_bytes":len(data),"mono_bytes":existing.stat().st_size,"cached":True}
+        root=SOUND_ROOT/MONO_DIR
+        with LOCK:
+            if SOUND_ROOT.is_symlink() or root.is_symlink():raise ValueError("Pasta de áudio inválida.")
+            root.mkdir(mode=0o755,exist_ok=True)
+            fd,tmp=tempfile.mkstemp(prefix=".convert-",dir=root)
+            os.close(fd)
+        kind={".mp3":"mp3",".wav":"wav",".ogg":"ogg",".flac":"flac"}[ext]
+        result=subprocess.run([ffmpeg_path,"-nostdin","-hide_banner","-loglevel","error","-y","-protocol_whitelist","pipe,file","-f",kind,"-threads","1","-i","pipe:0","-map","0:a:0","-vn","-sn","-dn","-map_metadata","-1","-t",str(MONO_MAX_DURATION+1),"-ac","1","-ar","8000","-af","volume=-3dB","-c:a","libmp3lame","-b:a","24k","-threads","1","-f","mp3",tmp],input=data,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=20)
+        if result.returncode:raise ValueError("Conversão mono falhou.")
+        output=Path(tmp).read_bytes()
+        if not 0<len(output)<=SOUND_MAX:raise ValueError("Resultado inválido.")
+        converted=mono_probe(ffmpeg_path,output,".mp3")
+        if converted["channels"]!=1 or converted["sample_rate"]!=8000:raise ValueError("Perfil mono não confirmado.")
+        probe=str(Path(ffmpeg_path).with_name("ffprobe"))
+        p=subprocess.run([probe,"-v","error","-protocol_whitelist","file","-f","mp3","-show_entries","format=duration","-of","json",tmp],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=5)
+        duration=float(json.loads(p.stdout)["format"]["duration"])
+        if p.returncode or not math.isfinite(duration) or not 0<duration<=MONO_MAX_DURATION+0.15:raise ValueError("Sons acima de cinco minutos não são convertidos.")
+        with LOCK:
+            items={x["name"]:x for x in sound_inventory()}
+            if name not in items or items[name]["revision"]!=revision:raise ValueError("O original mudou durante a conversão.")
+            destination=mono_path(name,revision)
+            os.chmod(tmp,0o644)
+            os.replace(tmp,destination);tmp=None
+            mono_clear(name,keep=destination)
+        return {"original":info,"original_bytes":len(data),"mono_bytes":len(output),"duration":round(duration,2),"converted":converted}
+    except (OSError,subprocess.TimeoutExpired,KeyError,TypeError,ValueError) as e:
+        if isinstance(e,ValueError) and not isinstance(e,json.JSONDecodeError):raise
+        raise ValueError("Conversão ou análise indisponível.") from None
+    finally:
+        if tmp is not None:Path(tmp).unlink(missing_ok=True)
+        MONO_LOCK.release()
+
+def sound_play_path(name):
+    for x in sound_inventory():
+        if x["name"]==name and x["enabled"]:
+            p=mono_existing(name,x["revision"])
+            if p is not None:return MONO_DIR+"/"+p.name
+    return name
+
+
 def sound_inventory():
     with LOCK:
         disabled=sound_disabled()
@@ -52,8 +160,10 @@ def sound_inventory():
                     sound_name(item.name)
                     st=item.lstat()
                     if not stat.S_ISREG(st.st_mode) or not 0<st.st_size<=SOUND_MAX:continue
+                    revision=str(st.st_ino)+":"+str(st.st_mtime_ns)+":"+str(st.st_size)
+                    mono=mono_existing(item.name,revision)
                     result.append({"name":item.name,"bytes":st.st_size,"enabled":item.name not in disabled,
-                                   "revision":str(st.st_ino)+":"+str(st.st_mtime_ns)+":"+str(st.st_size)})
+                                   "revision":revision,"mono_bytes":mono.stat().st_size if mono is not None else None})
                 except (OSError,ValueError):continue
         except FileNotFoundError:pass
         return result
@@ -92,10 +202,21 @@ def sound_manage(body,ffmpeg_path):
             "replace":{"action","name","revision","data","confirmed"},
             "rename":{"action","name","revision","new_name","confirmed"},
             "delete":{"action","name","revision","confirmed"},
-            "enabled":{"action","name","revision","enabled","confirmed"}}
+            "enabled":{"action","name","revision","enabled","confirmed"},
+            "analyze":{"action","name","revision","confirmed"},
+            "optimize":{"action","name","revision","confirmed"},
+            "original":{"action","name","revision","confirmed"}}
     if not isinstance(action,str) or action not in shapes or set(body)!=shapes[action]:
         raise ValueError("Pedido inválido.")
     name=sound_name(body["name"])
+    if action=="analyze":
+        data=mono_read(name,body["revision"])
+        try:info=mono_probe(ffmpeg_path,data,Path(name).suffix.lower())
+        except (OSError,subprocess.TimeoutExpired,ValueError,TypeError):raise ValueError("Análise indisponível.") from None
+        return {"sounds":sound_inventory(),"analysis":info}
+    if action=="optimize":
+        result=mono_optimize(name,body["revision"],ffmpeg_path)
+        return {"sounds":sound_inventory(),"optimization":result}
     new=sound_name(body["new_name"]) if action=="rename" else None
     if new and Path(new).suffix.lower()!=Path(name).suffix.lower():
         raise ValueError("Renomear não converte o formato de áudio.")
@@ -113,12 +234,15 @@ def sound_manage(body,ffmpeg_path):
             if len(items)>=SOUND_LIMIT:raise ValueError("Limite de 100 sons atingido.")
         elif name not in items or body["revision"]!=items[name]["revision"]:
             raise ValueError("O ficheiro foi alterado. Atualiza a biblioteca antes de repetir.")
-        if action=="enabled":
+        if action=="original":
+            mono_clear(name)
+        elif action=="enabled":
             if body["enabled"]:disabled.discard(name)
             else:disabled.add(name)
             store.atomic(SOUND_PREFS,sorted(disabled))
         elif action=="delete":
             path.unlink()
+            mono_clear(name)
             if name in disabled:
                 disabled.discard(name);store.atomic(SOUND_PREFS,sorted(disabled))
         elif action=="rename":
@@ -130,6 +254,7 @@ def sound_manage(body,ffmpeg_path):
             try:path.unlink()
             except OSError:
                 destination.unlink();raise
+            mono_clear(name)
             if name in disabled:
                 disabled.discard(name);disabled.add(new)
                 store.atomic(SOUND_PREFS,sorted(disabled))
@@ -139,7 +264,9 @@ def sound_manage(body,ffmpeg_path):
                 with os.fdopen(fd,"wb") as f:
                     f.write(data);f.flush();os.fsync(f.fileno())
                 os.chmod(tmp,0o644)
-                if action=="replace":os.replace(tmp,path)
+                if action=="replace":
+                    os.replace(tmp,path)
+                    mono_clear(name)
                 else:os.link(tmp,path)
             finally:
                 if os.path.exists(tmp):os.unlink(tmp)
@@ -311,7 +438,7 @@ def command(cameras,body):
             if not isinstance(value,str) or value not in {x["name"] for x in sound_library()}:
                 raise ValueError("Seleciona um ficheiro da biblioteca local.")
             # HA resolves a local media source ID; no arbitrary URL from the browser.
-            ha("POST","/services/media_player/play_media",{"entity_id":entity,"media_content_id":"media-source://media_source/local/ALIEN_AUDIO/"+quote(value,safe=""),"media_content_type":"music"})
+            ha("POST","/services/media_player/play_media",{"entity_id":entity,"media_content_id":"media-source://media_source/local/ALIEN_AUDIO/"+quote(sound_play_path(value),safe="/"),"media_content_type":"music"})
             return {"status":"requested","physical_confirmation":False}
         if action in ("speak","stop"):
             entity=validate_entity("speaker",row.get("speaker",""))

@@ -55,3 +55,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.46: native per-file HLS discontinuity compatibility mode for individual recordings; tested real playlist endpoints, browser playback still requires operator validation. NAS partial backup and camera transport faults are independent follow-ups.
 
 0.1.47: native-history isolation/rollback only. Audio mono optimization is a separate pending branch; do not combine diagnosis with codec conversion.
+
+0.1.48: manual camera audio optimization, original preservation and profile analysis. Does not change DVRIP packet bitrate; evaluate physical dropouts separately.
