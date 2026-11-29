@@ -4,26 +4,60 @@
 <style>
 :root{color-scheme:dark;--bg:#0b1520;--card:#122433;--ink:#e7f2f7;--muted:#a9bfcc;--line:#294353;--cyan:#56d9ff;--green:#73e0ad;--amber:#ffca76}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:24px}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}header img{width:44px}h1{font-size:clamp(23px,4vw,36px);line-height:1.15;margin:0;color:var(--cyan)}h2{font-size:18px;margin:0 0 14px}small,.muted{color:var(--muted)}a{color:var(--cyan)}header a{margin-left:auto}section{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:18px;margin-bottom:16px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}.metric{border:1px solid var(--line);background:var(--card);padding:16px;border-radius:12px}.metric strong{display:block;font-size:26px;font-variant-numeric:tabular-nums;color:var(--cyan)}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}td:not(:first-child){font-variant-numeric:tabular-nums}.ok{color:var(--green)}.warn{color:var(--amber)}button,select{font:inherit;border:1px solid var(--line);background:#193b4a;color:var(--ink);padding:10px 14px;border-radius:8px}button{cursor:pointer}button:disabled,select:disabled{opacity:.5;cursor:default}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.controls select{max-width:100%}#notice{min-height:1.5em;margin:8px 0 16px}.status{border-left:3px solid var(--cyan);padding-left:12px;white-space:pre-wrap}p{margin:8px 0}footer{color:var(--muted);font-size:12px}
-</style><link rel="stylesheet" href="./assets/av-theme-0123.css"><script src="./assets/av-theme-0123.js"></script></head>
+</style><link rel="stylesheet" href="./assets/av-theme-0124.css"><script src="./assets/av-theme-0124.js"></script></head>
 <body><main>
-<header><img src="./alien-vision.svg" alt=""><div><small>THE EYES OF NEXO · v0.1.23</small><h1>Desempenho</h1></div></header>
+<header><img src="./alien-vision.svg" alt=""><div><small>THE EYES OF NEXO · v0.1.24</small><h1>Desempenho</h1></div></header>
 <p id="notice" role="status" aria-live="polite">A consultar o motor NVR…</p>
 <div class="metrics" id="metrics"></div>
 <section><h2>Câmaras e estabilidade</h2><div class="scroll"><table><thead><tr><th>Câmara</th><th>FPS</th><th>FPS perdidos</th><th>Ligação</th><th>Interrupções/h</th><th>CPU FFmpeg</th><th>Deteção</th></tr></thead><tbody id="cams"></tbody></table></div><p class="muted">Os FPS apresentados são do processamento, não da gravação em alta definição. Os contadores podem reiniciar quando o serviço reinicia.</p></section>
+<section><h2>Recursos — última hora</h2><p id="monitor-info" class="muted">A recolher amostras…</p><div class="metrics" id="monitor-metrics"></div><svg id="resource-chart" viewBox="0 0 640 125" role="img" aria-label="Histórico de CPU e RAM" style="width:100%;max-height:180px"></svg><p class="muted">CPU: ciano · RAM: âmbar. Amostras do motor, mantidas durante uma hora em memória temporária. Reiniciar pode limpar os dados.</p><div class="scroll"><table><thead><tr><th>Disco</th><th>Espera média I/O</th><th>Ocupação I/O</th><th>Operações</th></tr></thead><tbody id="disks"></tbody></table></div><p class="muted">Contadores do kernel; podem incluir outros serviços e discos. Não é um teste de velocidade nem de SMART.</p></section>
+<section><h2>Histórico — latência da API</h2><div class="scroll"><table><thead><tr><th>Operação</th><th>Pedidos</th><th>Média</th><th>Máximo</th><th>Respostas de erro</th></tr></thead><tbody id="history-timings"></tbody></table></div><p class="muted">Consultas de gravações e geração VOD fora do ciclo principal da API, com limite de duas simultâneas. Tempos incluem espera; não incluem transferência dos segmentos para o navegador. Não são efetuados testes de vídeo automaticamente.</p></section>
+<section><h2>Diagnóstico de câmaras e OSD</h2><p id="camera-alerts" class="status"></p><div class="controls"><select id="osd-camera" aria-label="Câmara para consultar OSD"></select><button id="osd-test" disabled>Consultar OSD por ONVIF</button></div><p id="osd-result" class="status" role="status">Consulta manual; não muda nomes nem configurações.</p></section>
 <section><h2>Gestão NAS — arquivo incremental</h2><p>Para usar NASBACKUP, cria uma segunda montagem de tipo Multimédia chamada ALIENVISIONBACKUP, apontando para a mesma partilha BACKUP. Não alteres a montagem de backups do HA. Apenas são apresentadas montagens de rede identificadas dentro do contentor. Não são recolhidas credenciais.</p><div class="controls"><select id="nas" aria-label="Partilha NAS"></select><button id="simulate" disabled>Simular lote</button><button id="copy" disabled>Backup agora (lote)</button></div><p id="schedule" class="status" role="status" aria-live="polite"></p><p id="archive" class="status" role="status" aria-live="polite">A verificar montagens…</p><p class="muted">Máximo de 32 gravações ou 128 MiB por lote, com limitação de escrita e verificação SHA-256. Só ficheiros estabilizados há mais de dois minutos. Os originais não são removidos; ficheiros já existentes com o mesmo tamanho são ignorados, não revalidados. O NAS tem de suportar publicação sem substituição por hard link. A tarefa diária tem limite de 24 GiB ou duas horas; só é armada após uma primeira cópia verificada na montagem dedicada. Retenção de 7 dias planeada; limpeza ainda desativada. Não copia a base de dados nem elimina arquivos antigos.</p></section>
 <section><h2>Interface NEXO</h2><p>Telemetria JSON de saúde, sem conteúdo de câmaras, tokens ou URLs de streams. Via Ingress de administrador ou proxy interno autorizado do Supervisor, apenas leitura. O NEXO pode utilizar este contrato através do acesso autorizado ao Home Assistant; não executa ações automaticamente.</p><a href="./api/alien-vision/health">Consultar JSON de diagnóstico</a></section>
 <footer>Dados instantâneos do motor Frigate 0.18.3 · atualização a cada 10 segundos enquanto a página está visível · sem alteração de configurações.</footer>
 </main><script>
 "use strict";
 const $=id=>document.getElementById(id);
-let pending=false,loading=false,timer=null,latest=null;
+let pending=false,loading=false,timer=null,latest=null,osdBusy=false;
 const number=v=>v===null||v===undefined||v===""||!Number.isFinite(Number(v))?null:Number(v);
 const fmt=(v,suffix="",digits=1)=>number(v)===null?"—":Number(v).toLocaleString("pt-PT",{maximumFractionDigits:digits})+suffix;
 const mib=v=>number(v)===null?"—":fmt(Number(v)/1048576," MiB");
 function el(tag,txt,cls){const node=document.createElement(tag);if(txt!==undefined)node.textContent=txt;if(cls)node.className=cls;return node;}
 function metric(label,value){const d=el("div",undefined,"metric");d.append(el("small",label),el("strong",value));return d;}
+function renderMonitor(d){
+ const m=d.monitor||{}, c=m.cpu||{}, r=m.ram||{};
+ $("monitor-info").textContent=m.unavailable?"Monitor indisponível.":fmt(m.samples," amostras",0)+" na última hora";
+ $("monitor-metrics").replaceChildren(metric("CPU média",fmt(c.mean,"%")),metric("CPU máximo",fmt(c.peak,"%")),metric("RAM média",fmt(r.mean,"%")),metric("RAM máximo",fmt(r.peak,"%")));
+ const chart=$("resource-chart"), ns="http://www.w3.org/2000/svg";chart.replaceChildren();
+ function svg(tag,attrs){const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);return node;}
+ for(const p of [0,25,50,75,100]){const y=110-p;chart.append(svg("line",{x1:35,x2:635,y1:y,y2:y,stroke:"currentColor",opacity:.15}));const t=svg("text",{x:2,y:y+4,fill:"currentColor","font-size":10});t.textContent=p+"%";chart.append(t);}
+ const series=m.series||[], now=Date.now()/1000;
+ for(const [key,color] of [["cpu","#56d9ff"],["ram","#ffca76"]]){let points=[];for(const x of series){const v=number(x[key]);if(v===null){if(points.length)chart.append(svg("polyline",{points:points.join(" "),stroke:color,fill:"none","stroke-width":2}));points=[];continue;}points.push((35+600*Math.max(0,Math.min(1,(x.timestamp-now+3600)/3600)))+","+(110-Math.min(100,v)));}if(points.length)chart.append(svg("polyline",{points:points.join(" "),stroke:color,fill:"none","stroke-width":2}));}
+ const disks=$("disks");disks.replaceChildren();for(const [name,v] of Object.entries(m.disks||{})){const tr=el("tr");tr.append(el("td",name),el("td",fmt(v.await_ms," ms",2)),el("td",fmt(v.busy_percent,"%")),el("td",fmt(v.operations,"",0)));disks.append(tr);}
+ if(!disks.children.length){const tr=el("tr");const td=el("td","Ainda sem duas amostras de disco");td.colSpan=4;tr.append(td);disks.append(tr);}
+ const times=$("history-timings");times.replaceChildren();for(const [k,label] of [["recordings","Gravações"],["recordings_summary","Resumo horário"],["no_recordings","Intervalos sem gravação"],["vod_ts","Preparação VOD"]]){const v=m.history_requests?.[k]||{},tr=el("tr");tr.append(el("td",label),el("td",fmt(v.count,"",0)),el("td",fmt(v.mean_ms," ms")),el("td",fmt(v.peak_ms," ms")),el("td",fmt(v.errors,"",0)));times.append(tr);}
+ const cameras=Object.entries(d.cameras||{}), alerts=[];
+ for(const [name,v] of cameras){const stalls=number(v.stalls_last_hour),lost=number(v.skipped_fps),quality=v.connection_quality;if(stalls!==null&&stalls>=5||lost!==null&&lost>=0.2||["fair","poor","unusable"].includes(quality)){alerts.push(name+": "+fmt(stalls," interrupções/h",0)+" · "+fmt(lost," FPS perdidos")+". Verificar ligação, alimentação e stream RTSP.");}}
+ $("camera-alerts").textContent=alerts.length?alerts.join("\n"):"Sem avisos de ligação pelos limiares atuais.";
+ const select=$("osd-camera"), previous=select.value;
+ if(!osdBusy){select.replaceChildren();for(const [name] of cameras){const o=el("option",name);o.value=name;select.append(o);}if(cameras.some(([n])=>n===previous))select.value=previous;else if(cameras.some(([n])=>n==="Camera-Norte"))select.value="Camera-Norte";}
+ $("osd-test").disabled=osdBusy||!select.value;
+}
+async function osdTest(){
+ if(osdBusy||!$("osd-camera").value)return;
+ osdBusy=true;$("osd-camera").disabled=true;$("osd-test").disabled=true;
+ const name=$("osd-camera").value;
+ $("osd-result").textContent="A consultar "+name+"…";
+ try{const response=await fetch("./api/alien-vision/osd?camera="+encodeURIComponent(name),{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(15000)});const d=await response.json();
+ const labels={not_ready:"Sessão ONVIF ainda não inicializada",not_configured:"ONVIF não configurado",busy:"Outra consulta em curso",unavailable:"Consulta não suportada ou indisponível",readable:"OSD consultável"};
+ let lines=[name+" — "+(labels[d.status]||"Resposta indisponível")];for(const p of d.profiles||[]){lines.push(p.profile+": "+(labels[p.status]||p.status)+(p.options?" · opções consultáveis":""));for(const x of p.osds||[])lines.push("  "+x.type+(x.text?": "+x.text:""));}lines.push("Não foram efetuadas alterações.");
+ $("osd-result").textContent=lines.join("\n");
+ }catch(e){$("osd-result").textContent="Não foi possível consultar a câmara.";}finally{osdBusy=false;$("osd-camera").disabled=false;$("osd-test").disabled=!$("osd-camera").value;}
+}
 function render(d){
  latest=d;
+ renderMonitor(d);
  const det=Object.values(d.detectors||{}).map(x=>number(x.inference_speed)).filter(x=>x!==null&&x>0);
  const system=d.system||{},storage=d.storage||{};
  $("metrics").replaceChildren(metric("Câmaras",fmt(d.camera_count,"",0)),metric("Coral / inferência",det.length?det.map(x=>fmt(x," ms",2)).join(" / "):"—"),metric("CPU global",fmt(system.cpu_percent,"%")),metric("RAM global",fmt(system.memory_percent,"%")),metric("SSD livre",number(storage.free)===null?"—":fmt(Number(storage.free)/1024," GiB")),metric("Base de dados",mib(d.database_bytes)));
@@ -45,6 +79,7 @@ function render(d){
 function controls(){const busy=pending||!latest||latest.archive?.state==="running"||!$("nas").value;$("simulate").disabled=busy;$("copy").disabled=busy;$("nas").disabled=pending||latest?.archive?.state==="running";}
 async function refresh(){if(loading||document.hidden)return;loading=true;try{const r=await fetch("./api/alien-vision/health",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(d.schema!=="nexo.alien_vision.health.v1")throw Error();render(d);}catch(e){latest=null;controls();$("notice").textContent="Não foi possível consultar a API. Verifica a autenticação e a disponibilidade do NVR.";$("notice").className="warn";}finally{loading=false;}}
 async function start(dry){if(pending||!$("nas").value)return;if(!dry&&!confirm("Copiar um lote de gravações para a partilha selecionada, sem apagar os originais?"))return;pending=true;controls();try{const r=await fetch("./api/alien-vision/archive",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},credentials:"same-origin",body:JSON.stringify({mount:$("nas").value,dry_run:dry}),signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();$("archive").textContent="Pedido aceite. A consultar progresso…";}catch(e){$("archive").textContent="Pedido não confirmado. Consulta o estado antes de repetir.";}finally{pending=false;await refresh();controls();}}
+$("osd-test").addEventListener("click",osdTest);
 $("nas").addEventListener("change",controls);$("simulate").addEventListener("click",()=>start(true));$("copy").addEventListener("click",()=>start(false));
 document.addEventListener("visibilitychange",()=>{clearInterval(timer);if(!document.hidden){refresh();timer=setInterval(refresh,10000);}});
 
