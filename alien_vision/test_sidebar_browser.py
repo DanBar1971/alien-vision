@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (base / "assets" / "av-sidebar-0144.js").write_bytes((root / "av-sidebar.js").read_bytes())
     (base / "assets" / "av-theme-0124.js").write_bytes((root / "av-theme.js").read_bytes())
     (base / "assets" / "av-theme-0124.css").write_bytes((root / "av-theme.css").read_bytes())
-    for name in ("performance", "agents", "settings", "plates", "objects", "scanner", "audio", "sd"):
+    for name in ("performance", "agents", "settings", "plates", "objects", "scanner", "audio", "sd", "cameras"):
         (base / f"alien-vision-{name}.html").write_text(
             '<html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/av-theme-0124.css"><script src="./assets/av-theme-0124.js"></script></head><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
         )
@@ -55,7 +55,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             assert page.url==url
             # Reproduce the actual bug: native settings dropdown portals to body
             # at z-50 and extends horizontally over the embedded module.
-            for selector in (".av-plates-entry", ".av-performance-entry", ".av-agent-entry", ".av-settings-entry", ".av-scanner-entry", ".av-audio-entry", ".av-sd-entry", "#classify"):
+            for selector in (".av-plates-entry", ".av-performance-entry", ".av-agent-entry", ".av-settings-entry", ".av-scanner-entry", ".av-audio-entry", ".av-cameras-entry", "#classify"):
                 page.locator(selector).click()
                 page.locator("#av-nexo-panel iframe").wait_for()
                 page.locator("#native-settings").click()
@@ -76,8 +76,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
                 page.locator("#popup-settings").click()
                 page.locator("#av-nexo-panel").wait_for(state="detached")
                 page.evaluate("history.replaceState({},'', './')")
-            page.locator(".av-sd-entry").click()
-            page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="sd").wait_for()
+            page.locator(".av-cameras-entry").click()
+            page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="cameras").wait_for()
             page.locator(".av-audio-entry").click()
             page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="audio").wait_for()
             page.locator(".av-scanner-entry").click()
@@ -185,7 +185,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             mobile.goto(url)
             mobile.evaluate("document.querySelector('aside').remove();document.getElementById('pageRoot').style.left='0'")
             mobile.get_by_role("button",name="Módulos ALIEN VISION").click()
-            mobile.get_by_role("button",name="ALIEN AUDIO / TALK").click()
+            mobile.get_by_role("button",name="ALIEN SOUND LIBRARY").click()
             mobile.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="audio").wait_for()
             mobile.get_by_role("button",name="Módulos ALIEN VISION").click()
             mobile.get_by_role("button",name="Voltar ao vídeo / navegação original").click()

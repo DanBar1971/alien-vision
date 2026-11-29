@@ -66,9 +66,11 @@ def save(value,cameras):
             if entity and entity!=old.get(row["name"]):entity_state(entity)
             if entity and not ENTITY.fullmatch(entity):raise ValueError("Entidade inválida.")
             new[row["name"]]=entity
-        selected=[v for v in new.values() if v]
+        # Partial camera updates preserve associations of other cameras.
+        merged={**old,**new}
+        selected=[v for v in merged.values() if v]
         if len(set(selected))!=len(selected):raise ValueError("Uma entidade não pode controlar duas câmaras.")
-        d.atomic(d.ROOT/"av_lights.json",new)
+        d.atomic(d.ROOT/"av_lights.json",merged)
         return public(cameras)
 
 def command(value,cameras):

@@ -3,7 +3,7 @@
   "use strict";
   const root = new URL("../", document.currentScript.src);
   const logo = new URL("alien-vision.svg", root).href;
-  const targets = {performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html",objects:"alien-vision-objects.html",scanner:"alien-vision-scanner.html",audio:"alien-vision-audio.html",sd:"alien-vision-sd.html"};
+  const targets = {cameras:"alien-vision-cameras.html",performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html",objects:"alien-vision-objects.html",scanner:"alien-vision-scanner.html",audio:"alien-vision-audio.html",sd:"alien-vision-sd.html"};
   const NS = "http://www.w3.org/2000/svg";
   let active = null, panel = null, frame = null, pending = false, preferredSidebar = null, coveredPage = null, wasInert = false;
   const mobileMode=()=>innerWidth<768||(matchMedia("(pointer:coarse)").matches&&!document.querySelector("aside.scrollbar-container"));
@@ -73,8 +73,8 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     panel.id = "av-nexo-panel";
     panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
     frame = document.createElement("iframe");
-    frame.title = kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN SCANNER PRO":kind==="audio"?"ALIEN AUDIO":kind==="sd"?"ALIEN ARCHIVE":"NEXO IA";
-    frame.src = new URL(targets[kind] + "?embedded=1", root).href;
+    frame.title = kind==="cameras"?"Configuração das câmaras":kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN SCANNER PRO":kind==="audio"?"ALIEN AUDIO":kind==="sd"?"ALIEN ARCHIVE":"NEXO IA";
+    frame.src = new URL(targets[kind] + "?embedded=1"+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":""), root).href;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
     panel.append(frame);
     document.body.append(panel);
@@ -97,7 +97,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function createEntry(kind, label, iconPath) {
     const a = document.createElement("button");
     a.type = "button";
-    a.className = kind === "performance" ? "av-performance-entry" : kind==="settings"?"av-settings-entry":kind==="plates"?"av-plates-entry":kind==="scanner"?"av-scanner-entry":kind==="audio"?"av-audio-entry":kind==="sd"?"av-sd-entry":"av-agent-entry";
+    a.className = kind==="cameras"?"av-cameras-entry":kind === "performance" ? "av-performance-entry" : kind==="settings"?"av-settings-entry":kind==="plates"?"av-plates-entry":kind==="scanner"?"av-scanner-entry":kind==="audio"?"av-audio-entry":kind==="sd"?"av-sd-entry":"av-agent-entry";
     a.title = label;
     a.setAttribute("aria-label", label);
     a.classList.add("av-custom-nav");a.dataset.avKind=kind;
@@ -191,7 +191,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     paintPatrol();
   }
 
-  const moduleLabels={scanner:"ALIEN SCANNER PRO",audio:"ALIEN AUDIO / TALK",sd:"ALIEN ARCHIVE",plates:"Biblioteca de matrículas",objects:"NEXO CLASSIFY",performance:"Desempenho",agents:"NEXO IA",settings:"Definições ALIEN VISION"};
+  const moduleLabels={cameras:"Configuração das câmaras",audio:"ALIEN SOUND LIBRARY",scanner:"Descobrir / adicionar câmaras",plates:"Biblioteca de matrículas",objects:"NEXO CLASSIFY",performance:"Desempenho",agents:"NEXO IA",settings:"Definições ALIEN VISION"};
   let mobileLaunch=null,modal=null,lastFocus=null;
   function dismissModal(){if(!modal)return;modal.remove();modal=null;lastFocus?.focus();lastFocus=null;}
   function modalCard(title){
@@ -215,7 +215,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     actionButton(card,"Aplicar proporção e recarregar visualização",()=>{try{localStorage.setItem(aspectKey(camera),select.value);location.reload();}catch{note.textContent="Não foi possível guardar a proporção.";}});actionButton(card,"Concluir",dismissModal);}
   async function audioRequest(path,body){const res=await fetch(new URL("api/alien-vision/audio/"+path,root),{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},body:JSON.stringify(body),signal:AbortSignal.timeout(85000)});if(res.status===401){sessionWarning();throw Error("Sessão expirada.");}const d=await res.json();if(!res.ok)throw Error(d.message||"Pedido recusado.");return d;}
   function currentCamera(){try{if(location.pathname===root.pathname||location.pathname===root.pathname.replace(/\/$/,""))return decodeURIComponent(location.hash.slice(1));}catch{}return "";}
-  async function openSounds(camera){const card=modalCard("Sons rápidos — "+camera),note=document.createElement("p");note.textContent="A consultar altifalante e biblioteca…";card.append(note);const close=actionButton(card,"Fechar",dismissModal);try{const d=await audioRequest("status",{camera});if(!card.isConnected)return;const speaker=d.entities?.speaker;const ready=!!(speaker?.associated&&speaker?.available&&speaker?.state==="idle");note.textContent=ready?"Seleciona um som. A reprodução exige confirmação.":"Altifalante não associado, ocupado ou sem reprodução/paragem compatível. Abre ALIEN AUDIO para configurar.";const sounds=d.sounds||[];if(!sounds.length)note.textContent+=" Sem sons disponíveis: ativa ou adiciona sons no ALIEN AUDIO.";for(const s of sounds){const b=actionButton(card,s.name,async()=>{if(currentCamera()!==camera||!confirm("Reproduzir "+s.name+" em "+camera+"?"))return;for(const x of card.querySelectorAll("button"))x.disabled=true;stop.disabled=false;try{await audioRequest("native",{camera,name:s.name,engine:"go2rtc",confirmed:true});note.textContent="Pedido enviado. Confirma o som na câmara.";}catch(e){note.textContent=e.message;}finally{close.disabled=false;stop.disabled=false;for(const x of card.querySelectorAll("button"))x.disabled=false;}});b.disabled=!ready;}const stop=actionButton(card,"Parar som",async()=>{if(currentCamera()!==camera||!confirm("Parar reprodução em "+camera+"?"))return;try{await audioRequest("native-stop",{camera,confirmed:true});note.textContent="Pedido de paragem enviado.";}catch(e){note.textContent=e.message;}});stop.disabled=!speaker?.associated||!speaker?.stop;actionButton(card,"Gerir biblioteca no ALIEN AUDIO",()=>{dismissModal();showPanel("audio");});}catch(e){note.textContent=e.message;}}
+  async function openSounds(camera){const card=modalCard("Sons rápidos — "+camera),note=document.createElement("p");note.textContent="A consultar altifalante e biblioteca…";card.append(note);const close=actionButton(card,"Fechar",dismissModal);try{const d=await audioRequest("status",{camera});if(!card.isConnected)return;const speaker=d.entities?.speaker;const ready=!!(speaker?.associated&&speaker?.available&&speaker?.state==="idle");note.textContent=ready?"Seleciona um som. A reprodução exige confirmação.":"Altifalante não associado, ocupado ou sem reprodução/paragem compatível. Abre Configuração das câmaras para configurar.";const sounds=d.sounds||[];if(!sounds.length)note.textContent+=" Sem sons disponíveis: ativa ou adiciona sons no ALIEN AUDIO.";for(const s of sounds){const b=actionButton(card,s.name,async()=>{if(currentCamera()!==camera||!confirm("Reproduzir "+s.name+" em "+camera+"?"))return;for(const x of card.querySelectorAll("button"))x.disabled=true;stop.disabled=false;try{await audioRequest("native",{camera,name:s.name,engine:"go2rtc",confirmed:true});note.textContent="Pedido enviado. Confirma o som na câmara.";}catch(e){note.textContent=e.message;}finally{close.disabled=false;stop.disabled=false;for(const x of card.querySelectorAll("button"))x.disabled=false;}});b.disabled=!ready;}const stop=actionButton(card,"Parar som",async()=>{if(currentCamera()!==camera||!confirm("Parar reprodução em "+camera+"?"))return;try{await audioRequest("native-stop",{camera,confirmed:true});note.textContent="Pedido de paragem enviado.";}catch(e){note.textContent=e.message;}});stop.disabled=!speaker?.associated||!speaker?.stop;actionButton(card,"Gerir ALIEN SOUND LIBRARY",()=>{dismissModal();showPanel("audio");});}catch(e){note.textContent=e.message;}}
   let controlsCamera="",settingsButton=null,soundButton=null;
   function reconcileControls(){const camera=!active?currentCamera():"";const control=camera?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")):null;
     if(camera!==controlsCamera){controlsCamera=camera;settingsButton?.remove();soundButton?.remove();settingsButton=soundButton=null;}
@@ -266,8 +266,8 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
           img.src = logo;img.alt = "ALIEN VISION";img.className = "av-brand-image";
           img.style.cssText = "width:32px;height:32px;display:block;margin:0 0 24px";home.append(img);
         }
-        if (!nav.querySelector(".av-sd-entry")) nav.append(createEntry("sd","ALIEN ARCHIVE","M4 3h16v6H4zM5 9v12h14V9M9 14h6"));
-        if (!nav.querySelector(".av-audio-entry")) nav.append(createEntry("audio","ALIEN AUDIO","M3 9v6h4l5 4V5L7 9H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"));
+        if (!nav.querySelector(".av-cameras-entry")) nav.append(createEntry("cameras","Configuração das câmaras","M3 5h14v11H3zM17 8l4-3v11l-4-3M8 16v4m-3 0h8"));
+        if (!nav.querySelector(".av-audio-entry")) nav.append(createEntry("audio","ALIEN SOUND LIBRARY","M3 9v6h4l5 4V5L7 9H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"));
         if (!nav.querySelector(".av-scanner-entry")) nav.append(createEntry("scanner","ALIEN SCANNER PRO","M12 12l8-8M20 12a8 8 0 1 1-8-8M16 12a4 4 0 1 1-4-4M12 12h.01"));
         if (!nav.querySelector(".av-plates-entry")) nav.append(createEntry("plates","Biblioteca de Matrículas","M3 16v-4l2-5h14l2 5v4M3 16h18M5 16v3m14-3v3M5 12h14M7 14h1m8 0h1"));
         if (!nav.querySelector(".av-performance-entry")) nav.append(createEntry("performance","Desempenho","M3 16a9 9 0 1 1 18 0M12 12l4-4M7 17h10M6 12h1m10 0h1M12 6v1"));
@@ -300,11 +300,11 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     if(native&&e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&new URL(native.href,location.href).pathname.replace(/\/$/,"").endsWith("/classification")){
       e.preventDefault();e.stopImmediatePropagation();native.classList.add("av-native-classify");showPanel("objects",native.closest("aside"));schedule();return;
     }
-    const a=e.target.closest(".av-performance-entry,.av-agent-entry,.av-settings-entry,.av-settings-menu,.av-plates-entry,.av-scanner-entry,.av-audio-entry,.av-sd-entry,[data-av-nexo-agent-menu]");
+    const a=e.target.closest(".av-cameras-entry,.av-performance-entry,.av-agent-entry,.av-settings-entry,.av-settings-menu,.av-plates-entry,.av-scanner-entry,.av-audio-entry,.av-sd-entry,[data-av-nexo-agent-menu]");
     if (a) {
       if(e.button!==0) return;
       e.preventDefault();e.stopImmediatePropagation();
-      showPanel(a.classList.contains("av-performance-entry")?"performance":a.matches(".av-settings-entry,.av-settings-menu")?"settings":a.matches(".av-plates-entry")?"plates":a.matches(".av-scanner-entry")?"scanner":a.matches(".av-audio-entry")?"audio":a.matches(".av-sd-entry")?"sd":"agents",a.closest("aside.scrollbar-container,[data-sidebar=sidebar]"));schedule();return;
+      showPanel(a.classList.contains("av-cameras-entry")?"cameras":a.classList.contains("av-performance-entry")?"performance":a.matches(".av-settings-entry,.av-settings-menu")?"settings":a.matches(".av-plates-entry")?"plates":a.matches(".av-scanner-entry")?"scanner":a.matches(".av-audio-entry")?"audio":a.matches(".av-sd-entry")?"sd":"agents",a.closest("aside.scrollbar-container,[data-sidebar=sidebar]"));schedule();return;
     }
     if (!active) return;
     // Radix settings/account triggers must open over the current module.

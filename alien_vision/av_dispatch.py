@@ -82,6 +82,17 @@ def save(value,cameras):
         atomic(ROOT/"av_dispatch.json",new)
         return public(cameras)
 
+def save_camera(value,cameras):
+    if not isinstance(value,dict) or set(value)!={"camera","selected","confirmed"} or value["confirmed"] is not True or type(value["selected"]) is not bool or not isinstance(value["camera"],str) or value["camera"] not in cameras:
+        raise ValueError("Pedido inválido.")
+    with LOCK:
+        old=config()
+        selected=[x for x in old["cameras"] if x!=value["camera"]]
+        if value["selected"]:selected.append(value["camera"])
+        if old["enabled"] and not selected:
+            raise ValueError("Desativa primeiro o encaminhamento geral em NEXO IA.")
+        return save({"enabled":old["enabled"],"cameras":selected,"server":old["server"]},cameras)
+
 def local_get(path,limit):
     conn=http.client.HTTPConnection("127.0.0.1",5000,timeout=8)
     try:

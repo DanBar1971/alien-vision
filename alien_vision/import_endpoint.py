@@ -104,6 +104,12 @@ def alien_vision_dispatch_get(request: AVRequest):
     except (ValueError,OSError):
         return JSONResponse(status_code=500,content={"message":"Estado do encaminhamento indisponível."})
 
+@router.post("/alien-vision/agents/dispatch-camera", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_dispatch_camera(request: AVRequest, body: dict = Body(...)):
+    from frigate.api import av_dispatch
+    try:return JSONResponse(content=av_dispatch.save_camera(body,request.app.frigate_config.cameras),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
 @router.put("/alien-vision/agents/dispatch", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_dispatch_save(request: AVRequest, body: dict = Body(...)):
     try:

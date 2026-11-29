@@ -70,3 +70,5 @@ Implemented in 0.1.36 staging: read-only SD index via OPFileQuery, no download/d
 0.1.55: operator-selected Home Assistant Cloud / DuarteNeural (pt-PT) announcements via go2rtc. Preserve this voice preference for future NEXO/Assist work. No global TTS setting changes.
 
 0.1.55 revised: query the actual HA Cloud PT-PT voice list over authenticated internal WebSocket; persist explicit per-camera voice choices independently of audio entity mappings. Duarte is only the default, no silent fallback.
+
+0.1.56: central camera hub, one selector, mini image preview, scoped existing controls and deep links to native camera settings; global libraries remain independent. Native recognition forms remain in Frigate, not recreated. Pending real satellite, wake word, full-duplex talk and hardware validation.

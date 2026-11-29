@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.55
+ARG BUILD_VERSION=0.1.56
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
@@ -18,6 +18,7 @@ COPY alien-vision-objects.html /opt/frigate/web/alien-vision-objects.html
 COPY alien-vision-plates.html /opt/frigate/web/alien-vision-plates.html
 COPY av_ptz.py /opt/frigate/frigate/ptz/av_ptz.py
 COPY patch_ptz.py /tmp/patch_ptz.py
+COPY alien-vision-cameras.html /opt/frigate/web/alien-vision-cameras.html
 COPY alien-vision-settings.html /opt/frigate/web/alien-vision-settings.html
 COPY alien-vision-scanner.html /opt/frigate/web/alien-vision-scanner.html
 COPY alien-vision-audio.html /opt/frigate/web/alien-vision-audio.html

@@ -1,3 +1,9 @@
+## 0.1.56 — THE REORGANIZATION / CAMERA HUB
+
+- One camera selector and bounded 1 FPS still preview, pause/resume, responsive layout. Camera-scoped PTZ inversion, light mapping, patrol, audio, voice, SD and diagnostics; global sound library separate. Native Frigate settings deep links preselect camera for recognition, zones, recording and ONVIF; advanced native screens are not duplicated.
+- Per-camera partial light updates preserve other cameras; scoped external OCR authorization preserves global server and enable state. No new automatic actions or camera settings migration.
+- Assist satellite/wake word remain pending; actual PTZ movement continues on native live view. Existing global libraries and native UI preserved.
+
 ## 0.1.55 — DUARTE CLOUD VOICE
 
 - HA Cloud TTS, pt-PT, live HA voice catalog with a separately persisted voice for each camera; DuarteNeural is the initial default only. Reject unavailable saved voices instead of falling back. Preserve isolated go2rtc playback; no automatic voice/provider fallback. Internet needed only for cloud synthesis; no change to global HA settings, local sound library, microphone or Whisper.
