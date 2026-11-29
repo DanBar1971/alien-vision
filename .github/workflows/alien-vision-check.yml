@@ -38,7 +38,7 @@ jobs:
       - run: python alien_vision/patch_pt_locale.py web/public/locales/pt alien_vision/pt_pt_overrides.json
       - run: git diff --exit-code -- web/public/locales/pt
   build:
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/alien-vision-0110-build-fix' || github.ref == 'refs/heads/alien-vision-0112-ingress' || github.ref == 'refs/heads/alien-vision-dev' || github.ref == 'refs/heads/alien-vision-0113-ocr-photo' || github.ref == 'refs/heads/alien-vision-0114-distributed' || github.ref == 'refs/heads/alien-vision-0115-dispatch' || github.ref == 'refs/heads/alien-vision-0116-ptz-start' || github.ref == 'refs/heads/alien-vision-0117-plates' || github.ref == 'refs/heads/alien-vision-0118-ui' || github.ref == 'refs/heads/alien-vision-0119-light' || github.ref == 'refs/heads/alien-vision-0120-classify' || github.ref == 'refs/heads/alien-vision-0121-patrol' || github.ref == 'refs/heads/alien-vision-0122-patrol-button' || github.ref == 'refs/heads/alien-vision-0123-menu-layer' || github.ref == 'refs/heads/alien-vision-0124-stability' || github.ref == 'refs/heads/alien-vision-0125-camera-manager' || github.ref == 'refs/heads/alien-vision-0126-camera-control' || github.ref == 'refs/heads/alien-vision-0127-camera-scanner' || github.ref == 'refs/heads/alien-vision-0128-dvrip-diagnostics' || github.ref == 'refs/heads/alien-vision-0129-scanner-preview' || github.ref == 'refs/heads/alien-vision-0130-scanner-menu' || github.ref == 'refs/heads/alien-vision-0131-preview-fix' || github.ref == 'refs/heads/alien-vision-0132-audio'
+    # All branches triggering this workflow require the ARM64 build.
     needs: checks
     runs-on: ubuntu-latest
     strategy:
