@@ -16,7 +16,7 @@ try:
         page.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"Norte","mapping":{},"suggestions":{},"audio_configured":True},{"name":"Sul","mapping":{},"suggestions":{},"audio_configured":True}]}))
         page.route("**/api/*/latest.jpg?*",lambda r:r.fulfill(body=png,content_type="image/png"))
         page.route("**/settings?page=*&camera=*",lambda r:r.fulfill(body="<html><body><h1>Native settings fixture</h1></body></html>",content_type="text/html"))
-        page.route("**/api/alien-vision/audio/status",lambda r:r.fulfill(json={"cloud_tts":True,"entities":{},"sounds":[],"detected":{}}))
+        page.route("**/api/alien-vision/audio/status",lambda r:r.fulfill(json={"cloud_tts":True,"entities":{"speaker":{"state":"idle","available":True,"associated":True,"play_media":True,"stop":True}},"sounds":[],"detected":{}}))
         page.route("**/api/alien-vision/audio/voices",lambda r:r.fulfill(json={"voice":"DuarteNeural","voices":[{"id":"DuarteNeural","name":"Duarte"},{"id":"RaquelNeural","name":"Raquel"}],"available":True}))
         page.route("**/api/alien-vision/audio/stt",lambda r:r.fulfill(json={"available":True}))
         page.route("**/api/alien-vision/audio/library",lambda r:r.fulfill(json={"sounds":[]}))

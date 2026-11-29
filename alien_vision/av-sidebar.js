@@ -63,10 +63,10 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     panel = frame = null;
     updateSelection();
   }
-  function showPanel(kind, sourceSidebar=null, selectedCamera="") {
+  function showPanel(kind, sourceSidebar=null, selectedCamera="", approved=false) {
     if (!targets[kind]) return;
     if (active === kind && panel?.isConnected && !selectedCamera) return;
-    if(!canLeavePanel())return;
+    if(!approved&&active==="cameras"&&typeof frame?.contentWindow?.avRequestLeave==="function"){frame.contentWindow.avRequestLeave(()=>showPanel(kind,sourceSidebar,selectedCamera,true));return;}
     closePanel();
     preferredSidebar=sourceSidebar;
     const aside = sidebar();
