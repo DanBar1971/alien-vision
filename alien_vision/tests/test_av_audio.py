@@ -36,7 +36,7 @@ class AudioTests(unittest.TestCase):
             with self.assertRaises(ValueError):m.command(self.cameras,{"camera":"Camera-Sul","action":"siren","value":True,"confirmed":True})
             ha.assert_not_called()
             self.assertEqual(m.command(self.cameras,{"camera":"Camera-Sul","action":"speak","value":"Olá","confirmed":True})["physical_confirmation"],False)
-            ha.assert_called_once_with("POST","/services/tts/speak",{"entity_id":"tts.piper","media_player_entity_id":"media_player.test_speaker","message":"Olá","cache":False})
+            ha.assert_called_once_with("POST","/services/tts/speak",{"entity_id":"tts.piper","media_player_entity_id":"media_player.test_speaker","message":"Olá","cache":False,"language":"pt_PT","options":{"voice":"pt_PT-tugão-medium"}})
 
 
     def test_detected_entities_read_only(self):
