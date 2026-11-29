@@ -27,3 +27,5 @@ Do not promote intermediate branches to alien-vision-dev; leave installed 0.1.35
 - VOICE BRIDGE: shared VOICE_INTEROP.md contract; real Assist satellite, select HA pipeline, FIVE EARS authorization, then local wake word and NEXO response voice. No fake entities or enabled controls before functional bridge.
 - NETWORK WATCH: router/firewall/switch telemetry, outbound destinations and byte counts; no claim of complete visibility from bridged add-on.
 - Final acceptance: recording continuity, safe permissions, real camera compatibility, microphone/speaker, rollback, CI + ARM64, and operator-controlled installation.
+
+Implemented in 0.1.36 staging: bounded WS-Discovery multicast with local response filtering, no credentials or advertised URL requests. Multicast visibility on HA network and profile lookup still require validation.

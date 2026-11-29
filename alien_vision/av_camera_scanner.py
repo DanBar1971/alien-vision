@@ -3,6 +3,9 @@ No credential attempts, no media downloads, no automatic changes.
 Port matches identify candidates, not verified cameras.
 """
 import ipaddress
+import uuid
+import xml.etree.ElementTree as ET
+from urllib.parse import urlsplit, unquote
 import re
 from pathlib import Path
 import socket
@@ -53,6 +56,74 @@ def local_neighbors():
             result[ip]=mac.lower()
     return result
 
+def discovery_reply(raw, peer, subnet, message_id):
+    """Treat multicast XML as untrusted; never follow advertised URLs."""
+    if len(raw)>16384 or b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
+        return None
+    try:
+        if ipaddress.IPv4Address(peer) not in subnet or peer in (str(subnet.network_address),str(subnet.broadcast_address)):
+            return None
+        root=ET.fromstring(raw)
+    except (ValueError,ET.ParseError,RecursionError):
+        return None
+    ns={"s":"http://www.w3.org/2003/05/soap-envelope","a":"http://schemas.xmlsoap.org/ws/2004/08/addressing","d":"http://schemas.xmlsoap.org/ws/2005/04/discovery"}
+    relates=root.findtext("s:Header/a:RelatesTo",namespaces=ns)
+    if relates!=message_id:return None
+    for match in root.findall("s:Body/d:ProbeMatches/d:ProbeMatch",ns)[:8]:
+        types=(match.findtext("d:Types",default="",namespaces=ns)).split()
+        if not any(t.rsplit(":",1)[-1] in ("NetworkVideoTransmitter","NetworkVideoDisplay") for t in types):
+            continue
+        endpoints=[]
+        for item in match.findtext("d:XAddrs",default="",namespaces=ns).split()[:8]:
+            try:
+                u=urlsplit(item)
+                if u.scheme in ("http","https") and u.hostname==peer and not u.username and not u.password and not u.query and not u.fragment and len(item)<=512:
+                    port=u.port
+                    if port is None or 1<=port<=65535:endpoints.append(item)
+            except ValueError:continue
+        scopes={}
+        for scope in match.findtext("d:Scopes",default="",namespaces=ns).split()[:32]:
+            for field in ("name","hardware"):
+                prefix="onvif://www.onvif.org/"+field+"/"
+                if scope.startswith(prefix):
+                    value=unquote(scope[len(prefix):])[:100]
+                    scopes[field]="".join(c for c in value if c.isprintable())
+        return {"endpoints":endpoints,"scopes":scopes}
+    return None
+
+def ws_discover(subnet):
+    """One bounded local multicast probe; does not authenticate or alter cameras."""
+    net=ipaddress.ip_network(subnet)
+    if net.prefixlen!=24 or target(str(net.network_address))!=str(net.network_address):
+        return {}
+    mid="urn:uuid:"+str(uuid.uuid4())
+    packet=('<?xml version="1.0" encoding="UTF-8"?>'
+        '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" '
+        'xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing" '
+        'xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" '
+        'xmlns:dn="http://www.onvif.org/ver10/network/wsdl">'
+        '<s:Header><a:MessageID>'+mid+'</a:MessageID>'
+        '<a:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To>'
+        '<a:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</a:Action></s:Header>'
+        '<s:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></s:Body></s:Envelope>').encode()
+    found={}
+    try:
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM,socket.IPPROTO_UDP) as sock:
+            sock.setsockopt(socket.IPPROTO_IP,socket.IP_MULTICAST_TTL,1)
+            sock.bind(("",0))
+            sock.sendto(packet,("239.255.255.250",3702))
+            deadline=time.monotonic()+2.5
+            for _ in range(256):
+                remaining=deadline-time.monotonic()
+                if remaining<=0:break
+                sock.settimeout(remaining)
+                try:raw,peer=sock.recvfrom(16385)
+                except socket.timeout:break
+                entry=discovery_reply(raw,peer[0],net,mid)
+                if entry is not None:found[peer[0]]=entry
+    except OSError:pass
+    return found
+
 def inventory(cameras):
     return {"networks":networks(cameras),"ports":PORTS,"max_hosts":254,"automatic":False,"known_cameras":[{"ip":ip,"names":names} for ip,names in sorted(known(cameras).items())]}
 
@@ -85,6 +156,16 @@ def scan(cameras,subnet):
                 if ports:
                     hits.append({"ip":ip,"ports":ports,"protocols":[PORTS[p] for p in ports],
                                  "known":registered.get(ip,[]),"status":"candidate"})
+        discovered=ws_discover(subnet)
+        by_ip={hit["ip"]:hit for hit in hits}
+        for ip,info in discovered.items():
+            hit=by_ip.get(ip)
+            if hit is None:
+                hit={"ip":ip,"ports":[],"protocols":[],"known":registered.get(ip,[]),"status":"candidate"}
+                hits.append(hit)
+            hit["protocols"].append("ONVIF WS-Discovery")
+            hit["onvif"]=info
+        hits.sort(key=lambda hit:ipaddress.IPv4Address(hit["ip"]))
         neighbors=local_neighbors()
         for hit in hits:hit["mac"]=neighbors.get(hit["ip"])
         LAST_FINISHED=time.monotonic()
