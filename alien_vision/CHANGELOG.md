@@ -1,3 +1,9 @@
+## 0.1.53 — ALIEN TALK / LOCAL HA HEARING
+
+- Manual bounded 30-second camera microphone streaming via configured loopback restream and Web Audio. Explicit start/stop, no persistent recording, bounded server process and browser queue.
+- Manual five-second camera-to-HA transcription via local Whisper STT entity only, capability check and no cloud fallback, no conversation or commands. Not an Assist satellite.
+- Remove inactive Assist/Wake Word checkboxes in favor of accurate status. Direct speaker A/B and SD features preserved; physical and Ingress streaming verification pending.
+
 ## 0.1.52 — NATIVE TALK ENGINE
 
 - Manual A/B playback engines: existing HA/ICSee, direct plain DVRIP single socket, split control/audio session, isolated go2rtc backchannel. Same prepared PCM source; direct trials limited to 30 seconds; explicit stop, no auto retry.

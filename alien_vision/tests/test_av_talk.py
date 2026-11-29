@@ -33,3 +33,23 @@ class TalkTests(unittest.TestCase):
         with t.LOCK,patch.object(t.subprocess,"run") as run:
             with self.assertRaises(ValueError):t.listen(self.config(),"ffmpeg",{"camera":"Sul","confirmed":True})
             run.assert_not_called()
+
+
+    def test_live_requires_explicit_confirmation(self):
+        with patch.object(t.subprocess,"Popen") as run:
+            with self.assertRaises(ValueError):t.live(self.config(),"ffmpeg",{"camera":"Sul","confirmed":False})
+            run.assert_not_called()
+
+    def test_live_yields_and_releases_lock_on_close(self):
+        import subprocess
+        import sys
+        real=subprocess.Popen
+        def producer(*args,**kwargs):
+            return real([sys.executable,"-c","import sys,time;sys.stdout.buffer.write(b'x'*4096);sys.stdout.flush();time.sleep(10)"],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+        with patch.object(t.subprocess,"Popen",side_effect=producer):
+            chunks=t.live(self.config(),"ffmpeg",{"camera":"Sul","confirmed":True})
+            try:
+                self.assertEqual(len(next(chunks)),4096)
+                self.assertTrue(t.LOCK.locked())
+            finally:chunks.close()
+            self.assertFalse(t.LOCK.locked())

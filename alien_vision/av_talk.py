@@ -2,6 +2,9 @@
 No background capture, audio file persistence, direct camera login, or cloud use.
 """
 import re
+import os
+import time
+import select
 import subprocess
 import threading
 import wave
@@ -47,3 +50,46 @@ def listen(cameras,executable,body):
             w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000);w.writeframes(pcm)
         return out.getvalue()
     finally:LOCK.release()
+
+
+LIVE_SECONDS=30
+LIVE_RATE=16000
+LIVE_MAX=LIVE_SECONDS*LIVE_RATE*2
+
+def live(cameras,executable,body):
+    """Bounded raw PCM stream, on-demand only. Caller must close the iterator."""
+    if not isinstance(body,dict) or set(body)!={"camera","confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Confirma a escuta manual em direto.")
+    url=source(cameras,body["camera"])
+    return live_chunks(executable,url)
+
+def live_chunks(executable,url):
+    # Acquire inside generator, so an unconsumed HTTP response leaks no lock/process.
+    if not LOCK.acquire(blocking=False):
+        raise ValueError("Já existe um teste de áudio em curso.")
+    p=None
+    try:
+        p=subprocess.Popen([executable,"-nostdin","-hide_banner","-loglevel","error",
+            "-rtsp_transport","tcp","-timeout","3000000","-protocol_whitelist","rtsp,tcp,rtp",
+            "-allowed_media_types","audio","-i",url,"-map","0:a:0","-vn","-sn","-dn",
+            "-t",str(LIVE_SECONDS),"-ac","1","-ar",str(LIVE_RATE),"-c:a","pcm_s16le","-f","s16le","pipe:1"],
+            stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+        deadline=time.monotonic()+LIVE_SECONDS+5
+        total=0
+        while total<LIVE_MAX and time.monotonic()<deadline:
+            ready,_,_=select.select([p.stdout],[],[],.25)
+            if not ready:
+                if p.poll() is not None:break
+                continue
+            data=os.read(p.stdout.fileno(),min(4096,LIVE_MAX-total))
+            if not data:break
+            total+=len(data)
+            yield data
+    finally:
+        if p is not None:
+            try:
+                if p.poll() is None:p.kill()
+                p.wait(timeout=2)
+            except (OSError,subprocess.TimeoutExpired):pass
+            if p.stdout is not None:p.stdout.close()
+        LOCK.release()

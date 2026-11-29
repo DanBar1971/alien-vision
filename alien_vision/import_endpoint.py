@@ -309,6 +309,37 @@ def alien_vision_audio_listen(request: AVRequest, body: dict = Body(...)):
     return Response(content=audio,media_type="audio/wav",headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
 
+@router.post("/alien-vision/audio/live", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_live(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_talk import live
+    from fastapi.responses import StreamingResponse
+    config=request.app.frigate_config
+    try:chunks=live(config.cameras,config.ffmpeg.ffmpeg_path,body)
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    # Prime one chunk so startup failures are returned as normal JSON errors.
+    try:first=next(chunks)
+    except (StopIteration,ValueError,OSError):
+        chunks.close()
+        return JSONResponse(status_code=409,content={"message":"Escuta indisponível ou ocupada."})
+    def stream():
+        try:
+            yield first
+            yield from chunks
+        finally:chunks.close()
+    return StreamingResponse(stream(),media_type="application/octet-stream",headers={"Cache-Control":"no-store","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff","X-Audio-Format":"pcm_s16le;rate=16000;channels=1"})
+
+@router.get("/alien-vision/audio/stt", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_stt_status():
+    from frigate.api.av_voice_stt import readiness
+    return JSONResponse(content=readiness(),headers={"Cache-Control":"no-store"})
+
+@router.post("/alien-vision/audio/stt", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_audio_stt(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_voice_stt import transcribe
+    config=request.app.frigate_config
+    try:return JSONResponse(content=transcribe(config.cameras,config.ffmpeg.ffmpeg_path,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
 @router.post("/alien-vision/audio/talk", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_audio_talk(request: AVRequest, body: dict = Body(...)):
     from frigate.api.av_ptt import speak
