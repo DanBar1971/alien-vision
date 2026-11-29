@@ -219,3 +219,12 @@ def alien_vision_camera_manager_probe(request: AVRequest, body: dict = Body(...)
         return JSONResponse(status_code=400,content={"message":"Pedido inválido."})
     try:return JSONResponse(content=av_camera_discover(request.app.frigate_config.cameras,body["camera"]))
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+
+
+@router.post("/alien-vision/camera-manager/title", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_camera_manager_title(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_camera_manager import change_title
+    if set(body)!={"camera","expected","title","confirmed"} or body["confirmed"] is not True:
+        return JSONResponse(status_code=400,content={"message":"Confirma a alteração explícita do título."})
+    try:return JSONResponse(content=change_title(request.app.frigate_config.cameras,body["camera"],body["expected"],body["title"]))
+    except (ValueError,UnicodeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})

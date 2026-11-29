@@ -1,4 +1,4 @@
-"""Bounded local DVRIP discovery. No stream changes or automatic commands.
+"""Bounded local DVRIP discovery and explicit channel-title editing. No stream changes or automatic commands.
 Protocol reference: OpenIPC/python-dvr (MIT). No firmware modifications.
 Only explicitly selected, configured ONVIF hosts and credentials are used.
 """
@@ -107,10 +107,52 @@ def discover(cameras,name):
                 return result
             result["authenticated"]=True
             result["status"]="authenticated"
-            result["capabilities"]=capabilities(s.query("SystemFunction"))
-            result["channel_titles"]=clean_titles(s.query("ChannelTitle"))
-            result["status"]="readable"
+            raw=s.query("SystemFunction")
+            titles=s.query("ChannelTitle")
+            result["capabilities"]=capabilities(raw)
+            result["channel_titles"]=clean_titles(titles)
+            result["title_editable"]=valid_titles(titles) and len(titles)==1
+            result["status"]="readable" if isinstance(raw,dict) and valid_titles(titles) else "partial"
     except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError):
         result["status"]="partial" if result["authenticated"] else ("protocol_unavailable" if result["tcp"] else "unreachable")
     finally:LOCK.release()
     return result
+
+
+def valid_titles(value):
+    return isinstance(value,list) and 1<=len(value)<=32 and all(isinstance(s,str) and len(s)<=80 and all(c.isprintable() for c in s) for s in value)
+
+def change_title(cameras,name,expected,title):
+    """Compare before writing; no automatic retry or rollback after ambiguous response."""
+    if not isinstance(name,str) or name not in cameras:
+        raise ValueError("Câmara inexistente.")
+    if not valid_titles([expected]) or not isinstance(title,str) or not title.strip() or len(title.encode("utf-8"))>32 or not all(c.isprintable() for c in title):
+        raise ValueError("Título inválido (máximo 32 bytes UTF-8).")
+    config=cameras[name].onvif
+    host=target(config.host)
+    if not config.user:raise ValueError("Configura primeiro o utilizador ONVIF.")
+    if not LOCK.acquire(blocking=False):return {"status":"busy"}
+    attempted=False
+    try:
+        with socket.create_connection((host,34567),timeout=2.5) as sock:
+            s=Session(sock)
+            if not s.login(str(config.user),str(config.password or "")):
+                return {"status":"authentication_rejected_or_encrypted"}
+            before=s.query("ChannelTitle")
+            if not valid_titles(before) or len(before)!=1:
+                return {"status":"unsupported_title_layout"}
+            if before!=[expected]:
+                return {"status":"conflict","channel_titles":before}
+            if before==[title]:
+                return {"status":"unchanged","channel_titles":before}
+            attempted=True
+            reply=s.exchange(1046,{"Name":"ChannelTitle","SessionID":"0x%08X"%s.session,"ChannelTitle":[title]})
+            after=s.query("ChannelTitle")
+            if after==[title]:
+                return {"status":"verified","channel_titles":after,"previous_title":expected}
+            if valid_titles(after) and after==before and reply.get("Ret") not in OK:
+                return {"status":"rejected","channel_titles":after}
+            return {"status":"unverified","channel_titles":clean_titles(after),"previous_title":expected}
+    except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError):
+        return {"status":"unverified" if attempted else "unavailable","previous_title":expected}
+    finally:LOCK.release()

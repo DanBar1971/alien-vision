@@ -1,3 +1,8 @@
+## 0.1.26 (development)
+
+- Explicit single-channel OSD title editing; fresh comparison, read-back confirmation, previous name and no automatic retry.
+- Refine partial diagnostic status.
+
 ## 0.1.25 (development; not released)
 
 - Manual read-only DVRIP diagnostic in Camera Manager.

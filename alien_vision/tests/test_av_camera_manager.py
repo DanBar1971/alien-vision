@@ -39,3 +39,39 @@ class CameraManagerTests(unittest.TestCase):
             session.return_value.login.return_value=False
             self.assertEqual(m.discover(cameras,"Sul")["status"],"authentication_rejected_or_encrypted")
             session.return_value.query.assert_not_called()
+
+
+    def test_title_conflict_no_write(self):
+        cameras={"Sul":SimpleNamespace(onvif=SimpleNamespace(host="192.168.1.20",user="admin",password="secret"))}
+        with patch.object(m.socket,"create_connection"),patch.object(m,"Session") as session:
+            session.return_value.login.return_value=True
+            session.return_value.query.return_value=["Other"]
+            self.assertEqual(m.change_title(cameras,"Sul","CAM01","Sul")["status"],"conflict")
+            session.return_value.exchange.assert_not_called()
+    def test_title_verified(self):
+        cameras={"Sul":SimpleNamespace(onvif=SimpleNamespace(host="192.168.1.20",user="admin",password="secret"))}
+        with patch.object(m.socket,"create_connection"),patch.object(m,"Session") as session:
+            session.return_value.login.return_value=True
+            session.return_value.session=1
+            session.return_value.query.side_effect=[["CAM01"],["Sul"]]
+            session.return_value.exchange.return_value={"Ret":100}
+            result=m.change_title(cameras,"Sul","CAM01","Sul")
+            self.assertEqual(result["status"],"verified")
+            self.assertEqual(result["previous_title"],"CAM01")
+            session.return_value.exchange.assert_called_once_with(1046,{"Name":"ChannelTitle","SessionID":"0x00000001","ChannelTitle":["Sul"]})
+    def test_multi_channel_no_write(self):
+        cameras={"Sul":SimpleNamespace(onvif=SimpleNamespace(host="192.168.1.20",user="admin",password="secret"))}
+        with patch.object(m.socket,"create_connection"),patch.object(m,"Session") as session:
+            session.return_value.login.return_value=True
+            session.return_value.query.return_value=["CAM01","CAM02"]
+            self.assertEqual(m.change_title(cameras,"Sul","CAM01","Sul")["status"],"unsupported_title_layout")
+            session.return_value.exchange.assert_not_called()
+    def test_title_timeout_does_not_retry(self):
+        cameras={"Sul":SimpleNamespace(onvif=SimpleNamespace(host="192.168.1.20",user="admin",password="secret"))}
+        with patch.object(m.socket,"create_connection"),patch.object(m,"Session") as session:
+            session.return_value.login.return_value=True
+            session.return_value.session=1
+            session.return_value.query.return_value=["CAM01"]
+            session.return_value.exchange.side_effect=TimeoutError()
+            self.assertEqual(m.change_title(cameras,"Sul","CAM01","Sul")["status"],"unverified")
+            session.return_value.exchange.assert_called_once()
