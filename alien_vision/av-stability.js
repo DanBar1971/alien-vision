@@ -17,6 +17,11 @@ function summarize(rows){
 function session(camera,label,now=Date.now()){
   return {camera,label,started:now,ended:null,last:null,uptime:null,reset:false,rows:[]};
 }
+function restarted(s,d){
+  const ts=num(d.sample_timestamp),up=num(d.uptime);
+  if(ts===null||up===null||s.last===null||s.uptime===null)return false;
+  return ts>=s.last&&(up<s.uptime||Math.abs((ts-up)-(s.last-s.uptime))>90);
+}
 function collect(s,d,now=Date.now()){
   if(s.ended!==null)return false;
   if(now-s.started>=30*60000||s.rows.length>=180){s.ended=now;return false;}
@@ -25,10 +30,10 @@ function collect(s,d,now=Date.now()){
   const c=d.cameras?.[s.camera];
   if(!c)return false;
   const up=num(d.uptime);
-  if(up!==null&&s.uptime!==null&&up<s.uptime){s.reset=true;s.ended=now;return false;}
+  if(restarted(s,d)){s.reset=true;s.ended=now;return false;}
   s.uptime=up;s.last=ts;
   s.rows.push({ts,fps:num(c.camera_fps),expected:num(c.expected_fps),stalls:num(c.stalls_last_hour),reconnects:num(c.reconnects_last_hour)});
   return true;
 }
-globalThis.AVStability={session,collect,summarize};
+globalThis.AVStability={session,collect,summarize,restarted};
 })();
