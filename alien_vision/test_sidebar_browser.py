@@ -11,23 +11,33 @@ with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp) / "ingress" / "test"
     base.mkdir(parents=True)
     (base / "assets").mkdir()
-    (base / "assets" / "av-sidebar-0122.js").write_bytes((root / "av-sidebar.js").read_bytes())
-    (base / "assets" / "av-theme-0122.js").write_bytes((root / "av-theme.js").read_bytes())
-    (base / "assets" / "av-theme-0122.css").write_bytes((root / "av-theme.css").read_bytes())
+    (base / "assets" / "av-sidebar-0123.js").write_bytes((root / "av-sidebar.js").read_bytes())
+    (base / "assets" / "av-theme-0123.js").write_bytes((root / "av-theme.js").read_bytes())
+    (base / "assets" / "av-theme-0123.css").write_bytes((root / "av-theme.css").read_bytes())
     for name in ("performance", "agents", "settings", "plates", "objects"):
         (base / f"alien-vision-{name}.html").write_text(
-            '<html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/av-theme-0122.css"><script src="./assets/av-theme-0122.js"></script></head><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
+            '<html><head><meta charset="utf-8"><link rel="stylesheet" href="./assets/av-theme-0123.css"><script src="./assets/av-theme-0123.js"></script></head><body><h1>' + name + '</h1><button onclick="parent.postMessage({type:\'av-close-panel\'},location.origin)">Back</button></body></html>'
         )
     (base / "index.html").write_text("""<!doctype html><html class="dark" style="--background:0 0% 0%;--foreground:0 0% 100%;--secondary:0 0% 15%;--secondary-foreground:0 0% 42%;--selected:228 89% 63%"><head><meta charset="utf-8"></head><body>
       <div id="root" style="position:relative;height:100vh">
         <aside class="scrollbar-container scrollbar-hidden" style="position:absolute;top:0;bottom:0;left:0;width:52px;z-index:10;display:flex;flex-direction:column;justify-content:space-between;background:#111">
           <span tabindex="0"></span>
           <div><a href="./"><svg></svg></a><div><button id="native" type="button">Live</button><a id="faces" href="#faces" aria-current="page" style="background:blue">Faces</a><a id="classify" href="./classification">Classify</a></div></div>
-          <div><button type="button">Settings</button></div>
+          <div><button id="native-settings" type="button" aria-haspopup="menu" onclick="openNativeMenu()">Settings</button></div>
         </aside>
         <main id="pageRoot" style="position:absolute;left:52px;top:0;right:0;bottom:32px"><button data-sidebar="menu-button">Frigate+</button><button id="ghost" style="position:absolute;z-index:50;top:150px;left:100px">Face icon</button></main>
       </div>
-      <script src="/ingress/test/assets/av-sidebar-0122.js" defer></script></body></html>""")
+      <script>
+function openNativeMenu(){
+  const old=document.querySelector('#native-popup'); if(old){old.remove();return;}
+  const wrap=document.createElement('div');wrap.id='native-popup';wrap.style.cssText='position:fixed;left:8px;top:350px;width:260px;z-index:50;background:#222;color:white';
+  wrap.innerHTML='<div role="menu" data-state="open"><button id="popup-appearance" role="menuitem">Appearance</button><a id="popup-settings" href="./settings" role="menuitem">Native settings</a></div>';
+  document.body.append(wrap);
+  document.getElementById('popup-appearance').onclick=()=>{wrap.remove();const d=document.createElement('div');d.id='native-dialog';d.setAttribute('role','dialog');d.setAttribute('data-state','open');d.style.cssText='position:fixed;left:400px;top:200px;width:300px;height:120px;background:#444;z-index:50';d.innerHTML='<button id="dialog-close">Close dialog</button>';document.body.append(d);document.getElementById('dialog-close').onclick=()=>d.remove();};
+  document.getElementById('popup-settings').onclick=e=>{e.preventDefault();history.pushState({},'','./settings');wrap.remove();};
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelector('#native-popup')?.remove();document.querySelector('#native-dialog')?.remove();}});
+</script><script src="/ingress/test/assets/av-sidebar-0123.js" defer></script></body></html>""")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=tmp)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -43,6 +53,27 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator("#classify").click()
             page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="objects").wait_for()
             assert page.url==url
+            # Reproduce the actual bug: native settings dropdown portals to body
+            # at z-50 and extends horizontally over the embedded module.
+            for selector in (".av-plates-entry", ".av-performance-entry", ".av-agent-entry", ".av-settings-entry", "#classify"):
+                page.locator(selector).click()
+                page.locator("#av-nexo-panel iframe").wait_for()
+                page.locator("#native-settings").click()
+                item=page.locator("#popup-appearance")
+                item.wait_for()
+                assert page.locator("#av-nexo-panel").count()==1
+                assert item.evaluate("(e)=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.right-4,r.y+r.height/2));}")
+                page.keyboard.press("Escape")
+                assert page.locator("#native-popup").count()==0
+                assert page.locator("#av-nexo-panel").count()==1
+                page.locator("#native-settings").click()
+                item.click()
+                page.locator("#dialog-close").click()
+                assert page.locator("#av-nexo-panel").count()==1
+                page.locator("#native-settings").click()
+                page.locator("#popup-settings").click()
+                page.locator("#av-nexo-panel").wait_for(state="detached")
+                page.evaluate("history.replaceState({},'', './')")
             page.locator(".av-plates-entry").click()
             page.frame_locator("#av-nexo-panel iframe").get_by_role("heading",name="plates").wait_for()
             assert page.locator(".av-plates-entry").get_attribute("aria-current")=="page"
