@@ -14,6 +14,7 @@ try:
         page.on("dialog",lambda d:d.accept())
         page.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"Norte","mapping":{},"suggestions":{},"audio_configured":True},{"name":"Sul","mapping":{},"suggestions":{},"audio_configured":True}]}))
         page.route("**/api/*/latest.jpg?*",lambda r:r.fulfill(body=png,content_type="image/png"))
+        page.route("**/settings?page=*&camera=*",lambda r:r.fulfill(body="<html><body><h1>Native settings fixture</h1></body></html>",content_type="text/html"))
         page.route("**/api/alien-vision/audio/status",lambda r:r.fulfill(json={"cloud_tts":True,"entities":{},"sounds":[],"detected":{}}))
         page.route("**/api/alien-vision/audio/voices",lambda r:r.fulfill(json={"voice":"DuarteNeural","voices":[{"id":"DuarteNeural","name":"Duarte"}],"available":True}))
         page.route("**/api/alien-vision/audio/stt",lambda r:r.fulfill(json={"available":True}))
@@ -36,6 +37,11 @@ try:
         page.get_by_role("button",name="Reconhecimento",exact=True).click()
         assert "camera=Sul" in page.get_by_role("link",name="Reconhecimento facial").get_attribute("href")
         assert "page=cameraFaceRecognition" in page.get_by_role("link",name="Reconhecimento facial").get_attribute("href")
+        page.get_by_role("link",name="Reconhecimento facial").click()
+        assert "camera=Sul" in page.locator("#native-frame").get_attribute("src")
+        page.frame_locator("#native-frame").get_by_role("heading",name="Native settings fixture").wait_for()
+        page.get_by_role("button",name="Fechar configuração nativa").click()
+        assert not page.locator("#native-panel").is_visible()
         frame.locator("#dispatch-cameras input").wait_for(state="visible")
         assert frame.locator("#dispatch-cameras input").count()==1
         assert frame.locator("#dispatch-cameras input").input_value()=="Sul"

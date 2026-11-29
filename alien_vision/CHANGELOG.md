@@ -1,6 +1,6 @@
 ## 0.1.56 — THE REORGANIZATION / CAMERA HUB
 
-- One camera selector and bounded 1 FPS still preview, pause/resume, responsive layout. Camera-scoped PTZ inversion, light mapping, patrol, audio, voice, SD and diagnostics; global sound library separate. Native Frigate settings deep links preselect camera for recognition, zones, recording and ONVIF; advanced native screens are not duplicated.
+- One camera selector and bounded 1 FPS still preview, pause/resume, responsive layout. Camera-scoped PTZ inversion, light mapping, patrol, audio, voice, SD and diagnostics; global sound library separate. Native Frigate settings open on demand inside a separate embedded pane, preselecting the camera for recognition, zones, recording and ONVIF; full-screen link available. Native live/PTZ controls can open in the pane too. Native UI has its own camera selector.
 - Per-camera partial light updates preserve other cameras; scoped external OCR authorization preserves global server and enable state. No new automatic actions or camera settings migration.
 - Assist satellite/wake word remain pending; actual PTZ movement continues on native live view. Existing global libraries and native UI preserved.
 
