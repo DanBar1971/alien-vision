@@ -174,7 +174,7 @@ def discover(cameras,name):
         result["reason"]=str(e) if isinstance(e,ProtocolError) else ("timeout" if isinstance(e,TimeoutError) else "connection_closed" if isinstance(e,ConnectionError) else "dependency_unavailable" if isinstance(e,ImportError) else "unexpected_response")
     finally:
         if s is not None:
-            result.update({"phase":s.phase,"wire_version":s.reply_version if type(s.reply_version) is int else None,"login_ret":s.login_ret if type(s.login_ret) is int else None,"encrypted":s.encrypted is True})
+            result.update({"phase":s.phase if isinstance(s.phase,str) else None,"wire_version":s.reply_version if type(s.reply_version) is int else None,"login_ret":s.login_ret if type(s.login_ret) is int else None,"encrypted":s.encrypted is True})
         LOCK.release()
     return result
 
