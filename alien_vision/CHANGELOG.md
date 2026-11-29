@@ -1,3 +1,10 @@
+# 0.1.24 — Performance & Stability
+- Processa quatro consultas de histórico/VOD fora do ciclo assíncrono da API, com limite de duas simultâneas e ligações SQLite por thread. Mantém consultas, permissões e respostas originais. Não elimina nem altera a base de dados.
+- Desempenho: amostras de CPU/RAM durante uma hora, média e máximo, latência/ocupação I/O dos discos observáveis no kernel, tempos de execução do histórico, avisos por câmara.
+- Consulta OSD por ONVIF, manual, limitada e só de leitura. Não altera nomes nem reinicia câmaras. Suporte real depende do equipamento.
+- Sem alterações automáticas ao RTSP, áudio, rondas PTZ, agentes, retenção ou NAS.
+- Testes unitários e teste de concorrência FastAPI/SQLite na imagem ARM64. Ganhos reais e compatibilidade OSD a validar no equipamento.
+
 # 0.1.23 — Menus nativos sobre os módulos
 - Corrige a prioridade visual dos módulos integrados (z-index 9), abaixo da barra lateral (10) e dos menus/diálogos nativos (50). A página anterior permanece oculta e inerte.
 - Abrir o menu de Definições ou Conta não fecha o módulo; Escape fecha primeiro o menu ou diálogo. Selecionar navegação nativa restaura a página.
