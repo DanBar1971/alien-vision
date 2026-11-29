@@ -7,7 +7,7 @@ import av_voice_stt as s
 
 class VoiceTests(unittest.TestCase):
     def test_capability(self):
-        with patch.object(s.audio,"entity_state",return_value={"available":True}),patch.object(s.audio,"ha",return_value={"languages":["pt"],"formats":["wav"],"codecs":["pcm"],"sample_rates":[16000],"bit_rates":[16],"channels":[1]}):
+        with patch.object(s.audio,"entity_state",return_value={"available":False,"state":"unknown"}),patch.object(s.audio,"ha",return_value={"languages":["pt"],"formats":["wav"],"codecs":["pcm"],"sample_rates":[16000],"bit_rates":[16],"channels":[1]}):
             self.assertTrue(s.readiness()["available"])
         with patch.object(s.audio,"entity_state",side_effect=ValueError()):
             self.assertFalse(s.readiness()["available"])

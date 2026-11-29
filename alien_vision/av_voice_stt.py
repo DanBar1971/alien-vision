@@ -17,7 +17,7 @@ def readiness():
     try:
         state=audio.entity_state(ENGINE)
         caps=audio.ha("GET","/stt/"+ENGINE)
-        available=state["available"] and LANGUAGE in caps.get("languages",[]) and "wav" in caps.get("formats",[]) and "pcm" in caps.get("codecs",[]) and 16000 in caps.get("sample_rates",[]) and 16 in caps.get("bit_rates",[]) and 1 in caps.get("channels",[])
+        available=state["state"]!="unavailable" and LANGUAGE in caps.get("languages",[]) and "wav" in caps.get("formats",[]) and "pcm" in caps.get("codecs",[]) and 16000 in caps.get("sample_rates",[]) and 16 in caps.get("bit_rates",[]) and 1 in caps.get("channels",[])
         return {"available":bool(available),"engine":ENGINE,"language":LANGUAGE}
     except (ValueError,TypeError,KeyError,AttributeError):
         return {"available":False,"engine":ENGINE,"language":LANGUAGE}
