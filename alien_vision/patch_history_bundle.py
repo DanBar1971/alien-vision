@@ -223,15 +223,7 @@ def patch_manual_history(root):
     # Native controls start in the playing state even if autoplay is off.
     # Locate the state pair immediately preceding the persisted mute state.
     state=exactly(r'\[(?P<playing>[\w$]+),(?P<set>[\w$]+)\]\s*=\s*[\w$.]+\(\s*(?:!0|true)\s*\)(?=\s*[,;]\s*(?:const\s+|let\s+)?\[[^\]]+\]\s*=\s*[\w$.]+\(\s*["\']hlsPlayerMuted["\'])',s,"HLS initial playing state")
-    replacement=re.sub(r'\(\s*(?:!0|true)\s*\)
-    root=Path("/opt/frigate/web")
-    # Leave pinned Frigate recording playback and seek controller untouched.
-    patch_live_aspect(root)
-    patch_grid_aspect(root)
-    verify_native_history(root)
-    patch_manual_history(root)
-    version_native_assets(root)
-,f'(!{manual})',state.group())
+    replacement=re.sub(r'\(\s*(?:!0|true)\s*\)$',lambda _: f'(!{manual})',state.group())
     s=replace_match(s,state,replacement)
     playing=state.group("playing")
     # Keep Play and speed visible while the manual history is paused.
@@ -246,8 +238,9 @@ def patch_manual_history(root):
 
 if __name__=="__main__":
     root=Path("/opt/frigate/web")
-    # Leave pinned Frigate recording playback and seek controller untouched.
+    # Preserve the native buffer and patch only the recording play policy.
     patch_live_aspect(root)
     patch_grid_aspect(root)
     verify_native_history(root)
+    patch_manual_history(root)
     version_native_assets(root)
