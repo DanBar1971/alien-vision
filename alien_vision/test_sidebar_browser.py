@@ -156,12 +156,18 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
                                       {"ip":"192.168.1.20","ports":[554],"protocols":["RTSP"],"known":[]}],
                         "known_without_match":[]})
             scanner.route("**/api/alien-vision/camera-scanner",scan_route)
+            import base64
+            png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF8sAAAAASUVORK5CYII=")
+            scanner.route("**/api/Sul/latest.jpg?*",lambda route:route.fulfill(body=png,content_type="image/png"))
             scanner.on("dialog",lambda dialog:dialog.accept())
             scanner.goto(url+"alien-vision-scanner.html")
             scanner.get_by_text("Sul",exact=True).wait_for()
             scanner.get_by_role("button",name="Ver vídeo",exact=True).click()
             assert scanner.locator("#av-preview-panel").is_visible()
             assert not scanner.locator("#av-preview-inputs").is_visible()
+            scanner.locator("#av-preview-img").wait_for(state="visible")
+            scanner.wait_for_function("document.getElementById('av-preview-img').naturalWidth > 0")
+            assert "atualização 2 FPS" in scanner.locator("#av-preview-status").inner_text()
             scanner.get_by_role("button",name="Procurar câmaras").click()
             scanner.get_by_text("Dispositivo desconhecido",exact=True).wait_for()
             scanner.locator(".device-row").filter(has_text="Dispositivo desconhecido").get_by_role("button",name="Ver vídeo").click()

@@ -1,3 +1,9 @@
+## 0.1.31 (development)
+
+- Start configured-camera preview directly when selecting Ver vídeo; poll native latest.jpg at up to 2 FPS for 20 seconds, retain final image, report HTTP/image errors.
+- Hide broken image placeholder and add Chromium test of decoded image delivery.
+- Discovered candidates still require a documented RTSP path and authorized credentials if required.
+
 ## 0.1.30 (development)
 
 - Dedicated ALIEN SCANNER PRO sidebar module, responsive device list and video preview.
