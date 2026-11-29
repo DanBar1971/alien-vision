@@ -359,3 +359,15 @@ def alien_vision_sound_preview(request: AVRequest, body: dict = Body(...)):
     try:data,kind=preview_sound(body)
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
     return Response(content=data,media_type=kind,headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+
+@router.get("/alien-vision/stream-probe", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_stream_probe_inventory(request: AVRequest):
+    from frigate.api.av_stream_probe import inventory
+    return JSONResponse(content=inventory(request.app.frigate_config),headers={"Cache-Control":"no-store"})
+
+@router.post("/alien-vision/stream-probe", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_stream_probe(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_stream_probe import probe
+    try:return JSONResponse(content=probe(request.app.frigate_config,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})

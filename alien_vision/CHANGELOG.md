@@ -1,3 +1,8 @@
+## 0.1.43 (development)
+
+- Manual isolated RTSP/DVRIP comparison for a configured camera and matching profile. Embedded go2rtc uses loopback-only RTSP, temporary private config, other listeners disabled; FFmpeg stream copy, no video files.
+- One extra connection at a time, bounded sample, progress statistics and cleanup. No automatic stream switch. Hardware compatibility and impact of extra sessions must be tested.
+
 ## 0.1.42 (development)
 
 - Apply explicit per-camera display aspect preference to default/mobile live grid layout categories; custom groups unchanged.
