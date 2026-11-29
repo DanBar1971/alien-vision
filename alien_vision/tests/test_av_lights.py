@@ -22,3 +22,12 @@ class LightTests(unittest.TestCase):
             current["state"]="auto"
             with self.assertRaises(ValueError):l.command({"camera":"Camera-Sul","expected":"intelligent","mode":"keep_open"},["Camera-Sul"])
             with self.assertRaises(ValueError):l.save({"cameras":[{"name":"Camera-Sul","entity":"switch.siren"}]},["Camera-Sul"])
+
+
+    def test_partial_save_preserves_other_camera(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.object(l.d,"ROOT",Path(tmp)),patch.object(l,"entity_state",return_value="intelligent"):
+            cams=["Norte","Sul"]
+            l.save({"cameras":[{"name":"Norte","entity":"select.norte_white_light"},{"name":"Sul","entity":"select.sul_white_light"}]},cams)
+            l.save({"cameras":[{"name":"Sul","entity":""}]},cams)
+            self.assertEqual(l.read(),{"Norte":"select.norte_white_light","Sul":""})
+            with self.assertRaises(ValueError):l.save({"cameras":[{"name":"Sul","entity":"select.norte_white_light"}]},cams)

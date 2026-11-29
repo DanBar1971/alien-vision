@@ -54,5 +54,17 @@ class DispatchTests(unittest.TestCase):
                 d.vehicle_crop({"id":"evt1","data":{"box":[0,0,2,2]}})
             p.assert_not_called()
 
+    def test_partial_camera_selection_preserves_global_state(self):
+        cams=["Camera-Norte","Camera-Sul"]
+        d.save({"enabled":True,"cameras":["Camera-Norte"],"server":"192.168.1.175"},cams)
+        d.save_camera({"camera":"Camera-Sul","selected":True,"confirmed":True},cams)
+        c=d.config()
+        self.assertEqual(set(c["cameras"]),set(cams))
+        self.assertTrue(c["enabled"])
+        self.assertEqual(c["server"],"192.168.1.175")
+        d.save_camera({"camera":"Camera-Norte","selected":False,"confirmed":True},cams)
+        with self.assertRaises(ValueError):d.save_camera({"camera":"Camera-Sul","selected":False,"confirmed":True},cams)
+        self.assertEqual(d.config()["cameras"],["Camera-Sul"])
+
 if __name__=="__main__":
     unittest.main()
