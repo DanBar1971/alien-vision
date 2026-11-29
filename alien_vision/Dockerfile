@@ -55,4 +55,6 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && chmod 0755 /usr/local/bin/av-entrypoint.sh
 COPY test_ingress_image.py /tmp/test_ingress_image.py
 RUN python3 /tmp/test_ingress_image.py && rm /tmp/test_ingress_image.py
+COPY test_record_worker_image.py /tmp/test_record_worker_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_record_worker_image.py && rm /tmp/test_record_worker_image.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]
