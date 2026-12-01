@@ -20,7 +20,7 @@ class HassCompatibilityTests(unittest.TestCase):
     def test_review_order_contract(self):
         src=TARGETS["api/review.py"]((ROOT/"frigate/api/review.py").read_text())
         node=next(n for n in ast.parse(src).body if isinstance(n,ast.AsyncFunctionDef) and n.name=="review")
-        order=next(n for n in node.body if isinstance(n,ast.If) and ast.unparse(n.test)=='params.sort == \\'date_asc\\'')
+        order=next(n for n in node.body if isinstance(n,ast.If) and ast.unparse(n.test)=="params.sort == 'date_asc'")
         class Column:
             def asc(self):return "ASC"
             def desc(self):return "DESC"
