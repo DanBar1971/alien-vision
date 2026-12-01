@@ -78,3 +78,5 @@ Native settings/live can open inside the camera hub, with full-screen fallback. 
 0.1.57: correct cache-stale navigation delivery; explicit central camera configuration and alternative NVR history player using indexed original MP4 or bounded H.264 blocks. Preserve original Review/previews; actual browser/Ingress and playback acceptance pending.
 
 0.1.58: navigation stabilization, actual pending-change state and consolidated audio/voice panel. Physical validation still required; previously proposed audio transport finalization deferred rather than conflated with UI fix.
+
+0.1.59: system stability before new modules. Non-blocking bounded PTZ info, runtime detection privacy gate, PCM timestamp normalization, go2rtc log redaction and bounded ONVIF shutdown. Check upstream tracking. Real RTSP packet loss and actual NVR restart validation remain pending.

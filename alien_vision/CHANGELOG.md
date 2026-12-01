@@ -1,3 +1,10 @@
+## 0.1.59 — SYSTEM STABILITY
+
+- Fix blocking PTZ API (upstream dev async pattern), bound response/query timeouts and concurrent ONVIF queries, deduplicate per camera, cooldown failed requests; count unsuccessful ONVIF initialization and bound shutdown cleanup.
+- Subscribe review worker to runtime object detection state. Detection OFF pauses new automatic video/audio/LPR review items and closes existing review; discard stale queued frames after state changes. Keep explicit manual API events and continuous recording independent, preserve previous items. Does not suppress external HA automations or camera-generated alerts.
+- Rebuild monotonically increasing timestamps in FFmpeg PCM audio detection output only; do not modify recordings or camera settings. Redact URL credentials in go2rtc log before storage. Backport admin permission for recording snapshot submission.
+- Record upstream comparison; stable base remains 0.18.3. Physical camera RTSP dropouts and actual restart/recording acceptance remain pending.
+
 ## 0.1.58 — CLEAN CAMERA NAVIGATION
 
 - Remove unconditional navigation confirmation. Camera hub uses actual pending changes from custom PTZ, lighting, patrol, audio mapping/volume/voice and OCR forms; native Frigate pending markers and open dialogs are respected. Inline warning with explicit discard, not a blocking browser prompt. Read-only navigation and reverted edits do not warn.

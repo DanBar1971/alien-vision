@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.58
+ARG BUILD_VERSION=0.1.59
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
@@ -36,6 +36,12 @@ RUN python3 -m py_compile /opt/frigate/frigate/api/av_talk.py /opt/frigate/friga
 COPY av_ptt.py /opt/frigate/frigate/api/av_ptt.py
 COPY av_monitor.py av_record_worker.py av_osd.py av_camera_manager.py av_camera_scanner.py av_camera_preview.py /opt/frigate/frigate/api/
 COPY patch_record_worker.py /tmp/patch_record_worker.py
+COPY av_ptz_info.py /opt/frigate/frigate/api/av_ptz_info.py
+COPY av_review_gate.py /opt/frigate/frigate/review/av_review_gate.py
+COPY patch_system_stability.py /tmp/patch_system_stability.py
+RUN python3 /tmp/patch_system_stability.py && rm /tmp/patch_system_stability.py \
+    && python3 -m py_compile /opt/frigate/frigate/api/media.py /opt/frigate/frigate/api/av_ptz_info.py /opt/frigate/frigate/review/maintainer.py /opt/frigate/frigate/review/av_review_gate.py /opt/frigate/frigate/events/audio.py /opt/frigate/frigate/ptz/onvif.py \
+    && bash -n /etc/s6-overlay/s6-rc.d/go2rtc-log/run
 COPY av_performance.py /opt/frigate/frigate/api/av_performance.py
 COPY av_stream_probe.py /opt/frigate/frigate/api/av_stream_probe.py
 RUN test -x /usr/local/go2rtc/bin/go2rtc && python3 -m py_compile /opt/frigate/frigate/api/av_stream_probe.py
