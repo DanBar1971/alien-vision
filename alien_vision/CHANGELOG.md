@@ -1,3 +1,8 @@
+## 0.1.60 — HA INTEGRATION COMPATIBILITY
+
+- Frigate HA integration v5.16.0 comparison: correct mini-preview request to `height=240`, backport upstream Review API date sorting (events already supported), choose initial history hour in local time and verify selected-date offsets for Lisbon, Kolkata and Kathmandu. Existing exact timestamp index retained.
+- HA client-specific fixes remain in the official integration; no bundled custom component, no change to MQTT isolation, no database or recording migration. NVR base remains 0.18.3. Preserve 0.1.59 stability fixes. Version navigation asset and panel URLs to avoid stale cache.
+
 ## 0.1.59 — SYSTEM STABILITY
 
 - Fix blocking PTZ API (upstream dev async pattern), bound response/query timeouts and concurrent ONVIF queries, deduplicate per camera, cooldown failed requests; count unsuccessful ONVIF initialization and bound shutdown cleanup.

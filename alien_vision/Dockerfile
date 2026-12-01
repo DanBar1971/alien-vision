@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.59
+ARG BUILD_VERSION=0.1.60
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
@@ -42,6 +42,9 @@ COPY patch_system_stability.py /tmp/patch_system_stability.py
 RUN python3 /tmp/patch_system_stability.py && rm /tmp/patch_system_stability.py \
     && python3 -m py_compile /opt/frigate/frigate/api/media.py /opt/frigate/frigate/api/av_ptz_info.py /opt/frigate/frigate/review/maintainer.py /opt/frigate/frigate/review/av_review_gate.py /opt/frigate/frigate/events/audio.py /opt/frigate/frigate/ptz/onvif.py \
     && bash -n /etc/s6-overlay/s6-rc.d/go2rtc-log/run
+COPY patch_hass_compat.py /tmp/patch_hass_compat.py
+RUN python3 /tmp/patch_hass_compat.py && rm /tmp/patch_hass_compat.py \
+    && python3 -m py_compile /opt/frigate/frigate/api/review.py /opt/frigate/frigate/api/defs/query/review_query_parameters.py
 COPY av_performance.py /opt/frigate/frigate/api/av_performance.py
 COPY av_stream_probe.py /opt/frigate/frigate/api/av_stream_probe.py
 RUN test -x /usr/local/go2rtc/bin/go2rtc && python3 -m py_compile /opt/frigate/frigate/api/av_stream_probe.py
@@ -57,7 +60,7 @@ COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
 COPY SOUNDS.md /opt/frigate/av-sound-credits.md
 RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0158.js
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0160.js
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0124.js
 COPY av-theme.css /opt/frigate/web/assets/av-theme-0124.css
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg
@@ -91,4 +94,6 @@ COPY test_ingress_image.py /tmp/test_ingress_image.py
 RUN python3 /tmp/test_ingress_image.py && rm /tmp/test_ingress_image.py
 COPY test_record_worker_image.py /tmp/test_record_worker_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_record_worker_image.py && rm /tmp/test_record_worker_image.py
+COPY test_hass_compat_image.py /tmp/test_hass_compat_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_hass_compat_image.py && rm /tmp/test_hass_compat_image.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]

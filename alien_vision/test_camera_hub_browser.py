@@ -26,6 +26,9 @@ try:
         page.locator("#camera").select_option("Norte")
         page.locator("#preview").wait_for(state="visible")
         assert "/api/Norte/latest.jpg" in page.locator("#preview").get_attribute("src")
+        from urllib.parse import urlparse, parse_qs
+        q=parse_qs(urlparse(page.locator("#preview").get_attribute("src")).query)
+        assert q.get("height")==["240"] and "h" not in q,q
         page.get_by_role("button",name="Áudio, sons e voz").click()
         assert "camera=Norte" in page.locator("#module").get_attribute("src")
         frame=page.frame_locator("#module")

@@ -43,6 +43,29 @@ try:
         assert page.locator("#video").evaluate("v=>v.paused")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),page.evaluate("Array.from(document.querySelectorAll('body *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>[e.tagName,e.id,e.getBoundingClientRect().right]).slice(0,10)")
         assert not errors,errors
+        # The same client must request the actual local hour, not a whole UTC
+        # hour, including non-integral offsets and historical DST.
+        for zone,local_hour,expected in [
+            ("Asia/Kolkata","2026-07-01T10:00",1782871200),
+            ("Asia/Kathmandu","2026-07-01T10:00",1782870300),
+            ("Europe/Lisbon","2026-07-01T10:00",1782896400),
+            ("Europe/Lisbon","2026-01-01T10:00",1767261600),
+        ]:
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            expected=int(datetime.fromisoformat(local_hour).replace(tzinfo=ZoneInfo(zone)).timestamp())
+            ctx=browser.new_context(timezone_id=zone)
+            pg=ctx.new_page()
+            pg.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"Sul"}]}))
+            pg.route("**/api/alien-vision/history-index",index)
+            pg.goto(f"http://127.0.0.1:{server.server_port}/alien-vision-history.html?camera=Sul&locked=1")
+            pg.get_by_text("2 segmentos ·",exact=False).wait_for()
+            assert pg.locator("#hour").input_value().endswith(":00"),zone
+            pg.locator("#hour").fill(local_hour)
+            pg.get_by_role("button",name="Consultar gravações").click()
+            pg.get_by_text("2 segmentos ·",exact=False).wait_for()
+            assert hours[-1]==expected,(zone,hours[-1],expected)
+            ctx.close()
         browser.close()
 finally:
     server.shutdown();server.server_close()
