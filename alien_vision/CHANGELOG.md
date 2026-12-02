@@ -1,3 +1,8 @@
+## 0.1.61 — FFmpeg GUARD (candidate)
+
+- Independent bounded backoff for detection, recording/auxiliary FFmpeg and audio detector; monotonic deadlines, reset after 120 seconds of stability, offline status during retries and recording grace after crashes. Preserve configured retry interval as the minimum. No recording migration or camera settings change.
+- Apply exact-anchor patches to the pinned Frigate 0.18.3 Docker image, not just repository source; fail the build if the runtime differs. Build and physical outage/recovery tests required before promotion.
+
 ## 0.1.60 — HA INTEGRATION COMPATIBILITY
 
 - Frigate HA integration v5.16.0 comparison: correct mini-preview request to `height=240`, backport upstream Review API date sorting (events already supported), choose initial history hour in local time and verify selected-date offsets for Lisbon, Kolkata and Kathmandu. Existing exact timestamp index retained.
