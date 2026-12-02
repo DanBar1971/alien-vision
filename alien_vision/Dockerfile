@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.60
+ARG BUILD_VERSION=0.1.61
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
@@ -96,4 +96,7 @@ COPY test_record_worker_image.py /tmp/test_record_worker_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_record_worker_image.py && rm /tmp/test_record_worker_image.py
 COPY test_hass_compat_image.py /tmp/test_hass_compat_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_hass_compat_image.py && rm /tmp/test_hass_compat_image.py
+COPY patch_ffmpeg_guard.py /tmp/patch_ffmpeg_guard.py
+RUN python3 /tmp/patch_ffmpeg_guard.py && rm /tmp/patch_ffmpeg_guard.py \
+    && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py /opt/frigate/frigate/events/audio.py /opt/frigate/frigate/util/restart_backoff.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]
