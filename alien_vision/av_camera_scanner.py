@@ -178,3 +178,56 @@ def scan(cameras,subnet):
                 "new_candidates":sum(not h["known"] for h in hits)}
     finally:
         LOCK.release()
+
+# Camera Lab: explicit single-host probe, separate from the subnet discovery cache.
+LAB_PORTS = {443:"HTTPS candidate", 554:"RTSP", 80:"HTTP candidate", 8800:"Tapo Direct candidate",
+             2020:"ONVIF candidate", 34567:"DVRIP", 8000:"ONVIF/SDK candidate",
+             8899:"ONVIF candidate", 81:"ESP32/MJPEG candidate"}
+LAB_CANDIDATES = {}
+LAB_LAST = None
+LAB_COOLDOWN = 3
+
+def lab_probe(cameras, body):
+    """Probe only one explicitly authorized host on an existing camera subnet."""
+    global LAB_LAST
+    if set(body) != {"ip", "confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Confirma o teste de um único dispositivo.")
+    ip = body["ip"]
+    if not isinstance(ip, str):
+        raise ValueError("IP inválido.")
+    try:
+        addr = ipaddress.IPv4Address(ip)
+    except ValueError:
+        raise ValueError("IP inválido.") from None
+    if not any(addr in ipaddress.ip_network(n) and addr not in
+               (ipaddress.ip_network(n).network_address, ipaddress.ip_network(n).broadcast_address)
+               for n in networks(cameras)):
+        raise ValueError("IP fora das redes de câmaras configuradas.")
+    if not LOCK.acquire(blocking=False):
+        return {"status": "busy"}
+    try:
+        now = time.monotonic()
+        if LAB_LAST is not None and now - LAB_LAST < LAB_COOLDOWN:
+            return {"status": "cooldown", "retry_seconds": LAB_COOLDOWN}
+        opened = []
+        for port in LAB_PORTS:
+            try:
+                with socket.create_connection((ip, port), timeout=.4):
+                    opened.append(port)
+            except OSError:
+                pass
+        now = time.monotonic()
+        LAB_LAST = now
+        LAB_CANDIDATES.clear()
+        LAB_CANDIDATES[ip] = (now, tuple(opened))
+        return {"status":"complete", "ip":ip,
+                "ports":[{"port":p,"label":label,"open":p in opened}
+                         for p,label in LAB_PORTS.items()],
+                "verified_camera":False}
+    finally:
+        LOCK.release()
+
+def lab_rtsp_candidate(ip):
+    result = LAB_CANDIDATES.get(ip)
+    return bool(result and time.monotonic()-result[0] <= CANDIDATE_TTL
+                and 554 in result[1])

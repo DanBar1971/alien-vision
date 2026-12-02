@@ -30,7 +30,7 @@ def source(cameras,body):
     except ValueError:raise ValueError("IP inválido.") from None
     if not any(addr in ipaddress.ip_network(n) for n in scanner.networks(cameras)):
         raise ValueError("Dispositivo fora da rede configurada.")
-    if not scanner.LAST_FINISHED or time.monotonic()-scanner.LAST_FINISHED>scanner.CANDIDATE_TTL or 554 not in scanner.LAST_CANDIDATES.get(ip,()):
+    if not scanner.lab_rtsp_candidate(ip) and (not scanner.LAST_FINISHED or time.monotonic()-scanner.LAST_FINISHED>scanner.CANDIDATE_TTL or 554 not in scanner.LAST_CANDIDATES.get(ip,())):
         raise ValueError("Repete o scan; o IP tem de ter RTSP 554 identificado.")
     if len(path)>512 or not re.fullmatch(r"/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*",path) or path.startswith("//"):
         raise ValueError("Indica apenas o caminho RTSP documentado, começado por /.")
@@ -86,4 +86,64 @@ def frames(executable,url):
             try:process.wait(timeout=3)
             except subprocess.TimeoutExpired:pass
             finally:process.stdout.close()
+        LOCK.release()
+
+# Only preconfigured go2rtc streams, never arbitrary client-supplied URLs.
+def lab_streams(config):
+    streams = config.go2rtc.model_dump().get("streams", {}) or {}
+    result = []
+    for name, sources in streams.items():
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", name):
+            continue
+        values = sources if isinstance(sources, list) else [sources]
+        protocols = sorted({v.split(":",1)[0] for v in values
+                            if isinstance(v,str) and v.startswith(("xiaomi://","tapo://","rtsp://","dvrip://","onvif://","http://","https://"))})
+        if protocols:
+            result.append({"name":name,"protocols":protocols})
+    return sorted(result,key=lambda x:x["name"])
+
+def lab_source(config, body):
+    if set(body) != {"stream","confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Confirma o teste temporário.")
+    name = body["stream"]
+    if not isinstance(name,str) or name not in {x["name"] for x in lab_streams(config)}:
+        raise ValueError("Stream go2rtc não configurado ou não suportado.")
+    return "rtsp://127.0.0.1:8554/"+name
+
+def ha_snapshot(body):
+    """Bounded snapshot from the authorized HA Supervisor API, no arbitrary URLs."""
+    import os
+    from urllib.request import Request, build_opener, HTTPRedirectHandler
+    from urllib.error import URLError
+    if set(body) != {"entity","confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Confirma a captura de imagem no Home Assistant.")
+    entity = body["entity"]
+    if not isinstance(entity,str) or not re.fullmatch(r"camera\.[a-z0-9_]{1,180}",entity):
+        raise ValueError("Indica uma entidade camera.* válida.")
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    if not token:
+        return None
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+    if not LOCK.acquire(blocking=False):
+        return None
+    try:
+        request = Request("http://supervisor/core/api/camera_proxy/"+entity,
+                          headers={"Authorization":"Bearer "+token})
+        with build_opener(NoRedirect()).open(request,timeout=6) as response:
+            mime = response.headers.get_content_type()
+            if mime not in ("image/jpeg","image/png"):
+                return None
+            data = response.read(MAX_FRAME+1)
+            if not data or len(data)>MAX_FRAME:
+                return None
+            if mime=="image/jpeg" and not data.startswith(b"\xff\xd8"):
+                return None
+            if mime=="image/png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
+                return None
+            return mime,data
+    except (OSError,URLError,ValueError):
+        return None
+    finally:
         LOCK.release()

@@ -505,3 +505,42 @@ def alien_vision_sound_manage(request: AVRequest, body: dict = Body(...)):
     try:return JSONResponse(content=sound_manage(body,request.app.frigate_config.ffmpeg.ffmpeg_path),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=409,content={"message":"Operação não confirmada. Atualiza a biblioteca e verifica os ficheiros."})
+
+# Camera Lab uses the existing admin-only scanner and preview limits.
+@router.post("/alien-vision/camera-lab/probe", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lab_probe(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_camera_scanner import lab_probe
+    try:
+        return JSONResponse(content=lab_probe(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+
+@router.get("/alien-vision/camera-lab/streams", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lab_streams(request: AVRequest):
+    from frigate.api.av_camera_preview import lab_streams
+    return JSONResponse(content={"streams":lab_streams(request.app.frigate_config)},headers={"Cache-Control":"no-store"})
+
+@router.post("/alien-vision/camera-lab/stream", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lab_stream(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_camera_preview import lab_source, frames
+    from fastapi.responses import StreamingResponse
+    config=request.app.frigate_config
+    try:
+        url=lab_source(config,body)
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+    return StreamingResponse(frames(config.ffmpeg.ffmpeg_path,url),media_type="application/x-ndjson",
+        headers={"Cache-Control":"no-store","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff"})
+
+@router.post("/alien-vision/camera-lab/ha-snapshot", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lab_ha_snapshot(body: dict = Body(...)):
+    from frigate.api.av_camera_preview import ha_snapshot
+    from fastapi.responses import Response
+    try:
+        result=ha_snapshot(body)
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+    if result is None:
+        return JSONResponse(status_code=502,content={"message":"Sem imagem HA. Confirma a entidade, permissões e estado da câmara."})
+    mime,data=result
+    return Response(content=data,media_type=mime,headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})

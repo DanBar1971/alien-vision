@@ -1,3 +1,10 @@
+## 0.1.62 — Camera Lab (experimental)
+
+- Manual single-IP port diagnostics with explicit confirmation and configured local subnet restriction.
+- Temporary RTSP preview, preconfigured go2rtc stream preview, and HA camera snapshot test.
+- Profiles and setup hints for Tapo battery, Xiaomi, RTSP/ONVIF, ESP32 and USB/HA.
+- No production configuration changes, no continuous battery-camera recording, no automatic onboarding. Xiaomi cloud login and Tapo Direct HACS setup remain external; physical camera validation pending.
+
 ## 0.1.61 — FFmpeg GUARD (candidate)
 
 - Independent bounded backoff for detection, recording/auxiliary FFmpeg and audio detector; monotonic deadlines, reset after 120 seconds of stability, offline status during retries and recording grace after crashes. Preserve configured retry interval as the minimum. No recording migration or camera settings change.
