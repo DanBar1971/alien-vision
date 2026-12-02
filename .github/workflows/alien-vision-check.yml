@@ -93,3 +93,27 @@ jobs:
           grep -q '^version: "0.1.24"$' alien_vision/config.yaml
           git merge-base --is-ancestor "$dev" "$GITHUB_SHA"
           git push origin HEAD:refs/heads/alien-vision-dev
+
+  release_camera_lab_0162:
+    if: github.ref == 'refs/heads/alien-vision-0162-camera-lab'
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Promote validated Camera Lab revision only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin alien-vision-dev alien-vision-0162-camera-lab
+          dev="$(git rev-parse origin/alien-vision-dev)"
+          staging="$(git rev-parse origin/alien-vision-0162-camera-lab)"
+          [ "$staging" = "$GITHUB_SHA" ] || { echo "Staging changed; not publishing."; exit 1; }
+          [ "$dev" != "$GITHUB_SHA" ] || exit 0
+          [ "$dev" = "df4b27d9091edf595e3dea1eb2e42257d7d5a966" ] || { echo "Dev changed; not publishing."; exit 1; }
+          grep -q '^version: "0.1.62"$' alien_vision/config.yaml
+          git merge-base --is-ancestor "$dev" "$GITHUB_SHA"
+          git push origin HEAD:refs/heads/alien-vision-dev

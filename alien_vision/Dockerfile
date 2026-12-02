@@ -60,7 +60,7 @@ COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
 COPY SOUNDS.md /opt/frigate/av-sound-credits.md
 RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0160.js
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0162.js
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0124.js
 COPY av-theme.css /opt/frigate/web/assets/av-theme-0124.css
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg

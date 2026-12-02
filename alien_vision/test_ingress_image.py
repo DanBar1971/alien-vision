@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0160.js"
+asset = "/assets/av-sidebar-0162.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -72,9 +72,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert mime == "application/javascript"
         assert "av-history-entry" in script and "av-hub-launch" in script
         assert "av-performance-entry" in script and "av-agent-entry" in script and "av-scanner-entry" in script and "av-audio-entry" in script and "av-cameras-entry" in script
-        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-cameras.html", "CONFIGURAÇÃO DAS CÂMARAS · 0.1.60"), ("/alien-vision-history.html", "ALIEN HISTORY ENGINE · 0.1.60"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas"), ("/alien-vision-objects.html", "NEXO CLASSIFY"), ("/alien-vision-scanner.html", "ALIEN SCANNER PRO"), ("/alien-vision-audio.html", "ALIEN AUDIO"), ("/alien-vision-sd.html", "ALIEN ARCHIVE")):
+        for uri, marker in (("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-cameras.html", "CONFIGURAÇÃO DAS CÂMARAS · 0.1.60"), ("/alien-vision-history.html", "ALIEN HISTORY ENGINE · 0.1.60"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas"), ("/alien-vision-objects.html", "NEXO CLASSIFY"), ("/alien-vision-scanner.html", "ALIEN CAMERA LAB"), ("/alien-vision-audio.html", "ALIEN AUDIO"), ("/alien-vision-sd.html", "ALIEN ARCHIVE")):
             result, _ = fetch(uri)
             assert marker in result, uri
+            if uri == "/alien-vision-scanner.html":
+                assert 'id="camera-lab"' in result and 'id="camera-scanner"' in result
+                assert "camera-lab/ha-snapshot" in result and "camera-lab/stream" in result
         print("NGINX IMAGE SMOKE: actual Ingress URL rewrite, JS asset, logo and both panels verified")
     finally:
         proc.terminate()
