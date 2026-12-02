@@ -32,6 +32,7 @@ from frigate.util.image import (
     SharedMemoryFrameManager,
 )
 from frigate.util.process import FrigateProcess
+from frigate.util.restart_backoff import RestartBackoff
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +145,7 @@ class CameraWatchdog(threading.Thread):
         self.frame_index = 0
         self.stop_event = stop_event
         self.sleeptime = self.config.ffmpeg.retry_interval
+        self._detect_backoff = RestartBackoff(self.sleeptime)
         self.reconnect_timestamps = deque()
         self.stalls = stalls
         self.reconnects = reconnects
@@ -378,15 +380,21 @@ class CameraWatchdog(threading.Thread):
 
             # Check if enough time has passed to allow ffmpeg restart (backoff pacing)
             time_since_last_restart = now - last_restart_time
-            can_restart = time_since_last_restart >= self.sleeptime
+            retry_now = time.monotonic()
+            can_restart = (
+                time_since_last_restart >= self.sleeptime
+                and self._detect_backoff.ready(retry_now)
+            )
 
             if not self.capture_thread.is_alive():
                 self._send_detect_status("offline", now)
                 self.camera_fps.value = 0
-                self.logger.error(
-                    f"Ffmpeg process crashed unexpectedly for {self.config.name}."
-                )
+                self._detect_backoff.unhealthy()
                 if can_restart:
+                    self.logger.error(
+                        f"Ffmpeg process crashed unexpectedly for {self.config.name}."
+                    )
+                    self._detect_backoff.failed(retry_now)
                     self.reset_capture_thread(terminate=False)
                     last_restart_time = now
             elif self.camera_fps.value >= (self.config.detect.fps + 10):
@@ -399,25 +407,36 @@ class CameraWatchdog(threading.Thread):
                     self.logger.info(
                         f"{self.config.name} exceeded fps limit. Exiting ffmpeg..."
                     )
+                    self._detect_backoff.unhealthy()
                     if can_restart:
+                        self._detect_backoff.failed(retry_now)
                         self.reset_capture_thread(drain_output=False)
                         last_restart_time = now
             elif now - self.capture_thread.current_frame.value > 20:
                 self._send_detect_status("offline", now)
                 self.camera_fps.value = 0
-                self.logger.info(
-                    f"No frames received from {self.config.name} in 20 seconds. Exiting ffmpeg..."
-                )
+                self._detect_backoff.unhealthy()
                 if can_restart:
+                    self.logger.info(
+                        f"No frames received from {self.config.name} in 20 seconds. Exiting ffmpeg..."
+                    )
+                    self._detect_backoff.failed(retry_now)
                     self.reset_capture_thread()
                     last_restart_time = now
             else:
                 # process is running normally
                 self._send_detect_status("online", now)
+                if self.camera_fps.value > 0:
+                    self._detect_backoff.healthy(retry_now)
+                else:
+                    self._detect_backoff.unhealthy()
                 self.fps_overflow_count = 0
 
             for p in self.ffmpeg_other_processes:
                 poll = p["process"].poll()
+                backoff = p["restart_backoff"]
+                retry_now = time.monotonic()
+                recording_stale = False
 
                 if self.config.record.enabled and "record" in p["roles"]:
                     now_utc = datetime.now().astimezone(UTC)
@@ -469,8 +488,12 @@ class CameraWatchdog(threading.Thread):
                     )
                     invalid_stale = invalid_stale_condition
                     stale = cache_stale or valid_stale or invalid_stale
+                    recording_stale = stale
+                    if stale:
+                        backoff.unhealthy()
+                        self._send_roles_offline(p["roles"], now)
 
-                    if stale and can_restart:
+                    if stale and backoff.ready(retry_now):
                         if cache_stale:
                             reason = "No new recording segments were created"
                         elif valid_stale:
@@ -483,6 +506,7 @@ class CameraWatchdog(threading.Thread):
                         self.logger.error(
                             f"{reason} for {self.config.name} in the last {self.record_stale_threshold}s. Restarting the ffmpeg record process..."
                         )
+                        backoff.failed(retry_now)
                         p["process"] = start_or_restart_ffmpeg(
                             p["cmd"],
                             self.logger,
@@ -504,9 +528,15 @@ class CameraWatchdog(threading.Thread):
                         p["latest_segment_time"] = self.latest_cache_segment_time
 
                 if poll is None:
+                    if not recording_stale:
+                        backoff.healthy(retry_now)
                     continue
 
+                backoff.unhealthy()
+                if not backoff.ready(retry_now):
+                    continue
                 self._send_roles_offline(p["roles"], now)
+                backoff.failed(retry_now)
 
                 p["logpipe"].dump()
                 p["process"] = start_or_restart_ffmpeg(
@@ -578,6 +608,7 @@ class CameraWatchdog(threading.Thread):
     def start_all_ffmpeg(self):
         """Start all ffmpeg processes (detection and others)."""
         logger.debug(f"Starting all ffmpeg processes for {self.config.name}")
+        self._detect_backoff = RestartBackoff(self.sleeptime)
         self.start_ffmpeg_detect()
         for c in self.config.ffmpeg_cmds:
             if "detect" in c["roles"]:
@@ -590,6 +621,7 @@ class CameraWatchdog(threading.Thread):
                     "cmd": c["cmd"],
                     "roles": c["roles"],
                     "logpipe": logpipe,
+                    "restart_backoff": RestartBackoff(self.sleeptime),
                     "process": start_or_restart_ffmpeg(c["cmd"], self.logger, logpipe),
                 }
             )
