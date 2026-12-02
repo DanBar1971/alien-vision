@@ -168,6 +168,25 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             import base64
             png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF8sAAAAASUVORK5CYII=")
             scanner.route("**/api/Sul/latest.jpg?*",lambda route:route.fulfill(body=png,content_type="image/png"))
+            lab_calls=[]
+            def lab_route(route):
+                req=route.request
+                if req.url.endswith("/streams"):
+                    route.fulfill(json={"streams":[{"name":"xiaomi_test","protocols":["xiaomi"]}]})
+                    return
+                body=req.post_data_json
+                lab_calls.append((req.url.rsplit("/",1)[1],body))
+                if req.url.endswith("/probe"):
+                    route.fulfill(json={"status":"complete","ip":body["ip"],"verified_camera":False,
+                        "ports":[{"port":554,"label":"RTSP","open":False},{"port":8800,"label":"Tapo Direct candidate","open":True}]})
+                elif req.url.endswith("/ha-snapshot"):
+                    route.fulfill(body=png,content_type="image/png")
+                elif req.url.endswith("/stream"):
+                    import json
+                    route.fulfill(body=json.dumps({"status":"no_video"})+"\n",content_type="application/x-ndjson")
+                else:
+                    route.fulfill(status=404)
+            scanner.route("**/api/alien-vision/camera-lab/*",lab_route)
             scanner.on("dialog",lambda dialog:dialog.accept())
             scanner.goto(url+"alien-vision-scanner.html")
             scanner.get_by_text("Sul",exact=True).wait_for()
@@ -181,6 +200,23 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
             scanner.get_by_text("Dispositivo desconhecido",exact=True).wait_for()
             scanner.locator(".device-row").filter(has_text="Dispositivo desconhecido").get_by_role("button",name="Ver vídeo").click()
             assert scanner.locator("#av-preview-inputs").is_visible()
+            scanner.locator("#lab-profile").select_option("tapo")
+            scanner.locator("#lab-ip").fill("192.168.1.96")
+            scanner.locator("#lab-probe").click()
+            scanner.locator("#lab-ports").get_by_text("8800 · Tapo Direct candidate · aberta").wait_for()
+            assert lab_calls[-1]==("probe",{"ip":"192.168.1.96","confirmed":True})
+            scanner.locator("#lab-entity").fill("camera.tapo_hd_direct")
+            scanner.locator("#lab-ha").click()
+            scanner.locator("#lab-image").wait_for(state="visible")
+            scanner.wait_for_function("document.getElementById('lab-image').naturalWidth > 0")
+            assert lab_calls[-1]==("ha-snapshot",{"entity":"camera.tapo_hd_direct","confirmed":True})
+            scanner.locator("#lab-stop").click()
+            assert not scanner.locator("#lab-image").is_visible()
+            scanner.locator("#lab-profile").select_option("xiaomi")
+            scanner.locator("#lab-stream").select_option("xiaomi_test")
+            scanner.locator("#lab-go").click()
+            scanner.wait_for_function("document.getElementById('lab-status').textContent.includes('Sem vídeo')")
+            assert lab_calls[-1]==("stream",{"stream":"xiaomi_test","confirmed":True})
             assert not scanner_errors, scanner_errors
             scanner.close()
             # Mobile shell: no desktop sidebar, custom modules remain reachable.
