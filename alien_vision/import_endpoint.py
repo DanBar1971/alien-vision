@@ -544,3 +544,42 @@ def alien_vision_lab_ha_snapshot(body: dict = Body(...)):
         return JSONResponse(status_code=502,content={"message":"Sem imagem HA. Confirma a entidade, permissões e estado da câmara."})
     mime,data=result
     return Response(content=data,media_type=mime,headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+
+# Migration: encrypted export and read-only import preview; no live restore.
+import base64 as av_migration_b64
+from fastapi.responses import Response as AVMigrationResponse
+from frigate.api import av_migration
+_av_migration_lock = AVLock()
+
+@router.post("/alien-vision/migration/export", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_migration_export(body: dict = Body(...)):
+    if not _av_migration_lock.acquire(blocking=False):
+        return JSONResponse(status_code=429, content={"message":"Migração ocupada."})
+    try:
+        if set(body) != {"password"}:
+            raise ValueError("Invalid request")
+        files = av_migration.collect()
+        av_migration.inspect(files)
+        blob = av_migration.pack(files, body["password"])
+        return AVMigrationResponse(content=blob, media_type="application/zip", headers={
+            "Content-Disposition": 'attachment; filename="ALIEN-VISION-config.zip"',
+            "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff"})
+    except Exception:
+        return JSONResponse(status_code=400, content={"message":"Não foi possível exportar. Verifica a configuração e a palavra-passe."})
+    finally:
+        _av_migration_lock.release()
+
+@router.post("/alien-vision/migration/preview", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_migration_preview(body: dict = Body(...)):
+    if not _av_migration_lock.acquire(blocking=False):
+        return JSONResponse(status_code=429, content={"message":"Migração ocupada."})
+    try:
+        if set(body) != {"password", "bundle"} or not isinstance(body["bundle"], str) or len(body["bundle"]) > 12*1024*1024:
+            raise ValueError("Invalid request")
+        files = av_migration.unpack(av_migration_b64.b64decode(body["bundle"], validate=True), body["password"])
+        return JSONResponse(content=av_migration.inspect(files), headers={"Cache-Control":"no-store"})
+    except Exception:
+        return JSONResponse(status_code=400, content={"message":"Pacote recusado. Verifica o formato ou a palavra-passe."})
+    finally:
+        _av_migration_lock.release()

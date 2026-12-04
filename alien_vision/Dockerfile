@@ -8,6 +8,9 @@ RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
 COPY LICENSE.icsee-ptz /opt/frigate/LICENSE.icsee-ptz
 COPY LICENSE.icsee-playback /opt/frigate/LICENSE.icsee-playback
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
+COPY av_migration.py /opt/frigate/frigate/api/av_migration.py
+COPY alien-vision-migration.html alien-vision-monitor.html /opt/frigate/web/
+RUN python3 -m py_compile /opt/frigate/frigate/api/av_migration.py
 COPY av_agent_registry.py /opt/frigate/frigate/api/av_agent_registry.py
 COPY av_dispatch.py /opt/frigate/frigate/api/av_dispatch.py
 COPY av_plates.py /opt/frigate/frigate/api/av_plates.py
