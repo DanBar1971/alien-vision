@@ -1,3 +1,9 @@
+## 0.1.64 — Monitor Direct & Export
+
+- Dedicated live wall uses the authenticated go2rtc MSE websocket, not an embedded copy of the NVR navigation. Bounded buffer, reconnect, groups, 4/6/9 camera pages, muted streams and fullscreen. Unconfigured streams show an explicit status. Real browser/camera tests required.
+- Direct visible Exportar configuração and Importar configuração buttons at the top of ALIEN VISION settings; remove upstream product name from migration labels, retain upstream credits.
+- Optional Debian kiosk installer for dedicated local display user; requires existing reachable authenticated standalone server. No autostart changes to HA.
+
 ## 0.1.63 — Migration & Monitor (HA experimental)
 
 - Admin-only encrypted configuration ZIP export, SHA-256 manifest and read-only import preview; existing YAML importer unchanged.
