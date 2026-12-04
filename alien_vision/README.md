@@ -1,6 +1,10 @@
-# ALIEN VISION 0.1.8 — experimental
+# ALIEN VISION 0.1.63 — experimental
 
 Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are declared; runtime testing is still required. Uses the pinned upstream container as its engine, with a small local extension for safe YAML import. The original source is maintained in this fork.
+
+## Migration & Monitor — 0.1.63
+
+Open Definições ALIEN VISION → Monitor Mode / Migração → Importar / Exportar to create an encrypted ZIP or validate it without applying. The package contains camera credentials and must remain private. Save the passphrase separately. Monitor Mode wraps native live view and supports rotation of configured groups. See [MIGRATION_MONITOR.md](MIGRATION_MONITOR.md) for included files, exclusions and offline staging. Standalone installation is not included in this HA release.
 
 ## Staging warning
 

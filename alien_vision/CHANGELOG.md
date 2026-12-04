@@ -1,3 +1,11 @@
+## 0.1.63 — Migration & Monitor (HA experimental)
+
+- Admin-only encrypted configuration ZIP export, SHA-256 manifest and read-only import preview; existing YAML importer unchanged.
+- Include known native configuration and ALIEN VISION persistent preferences; excludes database, recordings, model assets, audio files, runtime state and Supervisor credentials. Environment-provided secrets and hardware/NAS paths need separate provisioning.
+- New Monitor Mode uses native live view, camera groups, optional timed group rotation and fullscreen. Runtime validation on HA ingress and Dell remains necessary.
+- Debian offline preparation tool writes a fresh private staging directory only. Standalone installer and browser apply are not part of this release.
+- No automatic changes to camera settings, MQTT identity, recording policy, or active config. Continue using existing HA app repository; back up before updating.
+
 ## 0.1.62 — Camera Lab (experimental)
 
 - Manual single-IP port diagnostics with explicit confirmation and configured local subnet restriction.

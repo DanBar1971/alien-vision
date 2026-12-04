@@ -14,7 +14,14 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install ruamel.yaml cryptography
-      - run: python -m unittest discover -s alien_vision/tests -p test_av_migration.py -v
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng ffmpeg
+      - run: python -m unittest discover -s alien_vision/tests -v
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python alien_vision/test_sidebar_browser.py
+      - run: python alien_vision/test_sd_browser.py
+      - run: python alien_vision/test_camera_hub_browser.py
+      - run: python alien_vision/test_history_engine_browser.py
       - run: python -m py_compile alien_vision/av_migration.py alien_vision/import_endpoint.py alien_vision/restrict_import.py
       - run: |
           python - <<'PY'
