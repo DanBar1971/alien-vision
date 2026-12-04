@@ -1,0 +1,80 @@
+name: ALIEN VISION first-install checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [alien-vision-first-install, alien-vision-dev]
+    paths:
+      - ".github/workflows/alien-vision-first-install.yml"
+      - "scripts/install-alien-vision-linux.sh"
+      - "docs/installation/**"
+      - "alien_vision/DOCS.md"
+      - "alien_vision/config.yaml"
+      - "alien_vision/av-entrypoint.sh"
+      - "alien_vision/Dockerfile"
+      - "tests/test_install_alien_vision_linux.sh"
+      - "tests/test_alien_vision_ha_install.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alien-vision-first-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Installation guides, installer and HA metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test installer and native App Store entry
+        run: |
+          bash -n scripts/install-alien-vision-linux.sh
+          bash tests/test_install_alien_vision_linux.sh
+          python3 -m pip install PyYAML ruamel.yaml
+          python3 -m unittest discover -s tests -p test_alien_vision_ha_install.py -v
+
+  fresh-linux:
+    name: Clean Linux PC install (amd64)
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run the documented installer
+        run: |
+          bash scripts/install-alien-vision-linux.sh \
+            --directory "$RUNNER_TEMP/alien-vision-install" --port 18971
+      - name: Verify the authenticated HTTPS interface
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://127.0.0.1:18971
+          # Ephemeral test runner only: no credentials are sent to the self-signed listener.
+          for i in {1..36}; do
+            if curl --insecure --silent --fail --max-time 5 "$base/login" >/dev/null; then
+              break
+            fi
+            sleep 5
+          done
+          curl --insecure --silent --show-error --fail --max-time 5 "$base/login" >/dev/null
+          curl --insecure --silent --show-error --fail --max-time 5 "$base/api/auth/first_time_login" \
+            | python3 -c 'import json, sys; assert type(json.load(sys.stdin)["admin_first_time_login"]) is bool'
+          status="$(curl --insecure --silent --show-error --max-time 5 --output /dev/null --write-out '%{http_code}' "$base/api/config")"
+          case "$status" in
+            401|403) ;;
+            *) echo "Unexpected response for the unauthenticated configuration API: $status"; exit 1 ;;
+          esac
+          published="$(docker ps --format '{{.Ports}}' | grep -F '127.0.0.1:18971->8971/tcp')"
+          printf '%s\n' "$published"
+          grep -Fq '127.0.0.1:18971->8971/tcp' <<<"$published"
+          if grep -Eq -- '->(5000|8554|8555)/' <<<"$published"; then
+            echo "An internal or camera port was unexpectedly published"
+            exit 1
+          fi

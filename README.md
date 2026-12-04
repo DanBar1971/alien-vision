@@ -1,3 +1,7 @@
+## ALIEN VISION installation
+
+For ALIEN VISION on the `alien-vision-dev` branch, start with the [first-install guide](docs/installation/README.md). It covers both a standalone Linux PC and the Home Assistant app. The original Frigate project README is preserved below.
+
 <p align="center">
   <img align="center" alt="logo" src="docs/static/img/branding/frigate.png">
 </p>

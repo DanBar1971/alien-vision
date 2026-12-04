@@ -1,4 +1,6 @@
-# ALIEN VISION 0.1.63 — experimental
+# ALIEN VISION (experimental)
+
+**First installation:** use the [Home Assistant app guide](../docs/installation/home-assistant.md) or the [standalone Linux PC guide](../docs/installation/linux.md). The guides cover ALIEN VISION 0.1.65; the sections below retain historical notes for earlier features.
 
 Independent Home Assistant app based on Frigate 0.18.3. ARM64 and AMD64 are declared; runtime testing is still required. Uses the pinned upstream container as its engine, with a small local extension for safe YAML import. The original source is maintained in this fork.
 
