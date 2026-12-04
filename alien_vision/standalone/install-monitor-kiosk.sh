@@ -32,6 +32,18 @@ xset s noblank || true
 openbox &
 trap 'kill "$(jobs -p)" 2>/dev/null || true' EXIT
 while true; do
+ # Wait for the local web listener; do not bypass HTTPS certificate checks.
+ python3 - "$url" <<'PY'
+import socket, sys, time
+from urllib.parse import urlparse
+u = urlparse(sys.argv[1])
+while True:
+    try:
+        with socket.create_connection((u.hostname, u.port), timeout=3):
+            break
+    except OSError:
+        time.sleep(3)
+PY
  chromium --kiosk --no-first-run --disable-session-crashed-bubble --user-data-dir="$HOME/.config/alien-vision-kiosk" "$url" || true
  sleep 5
 done
