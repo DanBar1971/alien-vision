@@ -4,3 +4,6 @@ Once the authenticated standalone NVR is installed and responding locally on por
 
 ## HA continuity
 Keep the existing HA integration entry and reconfigure its URL to the Dell's authenticated address once reachable. Preserve camera IDs, MQTT topic_prefix and client_id, and use the same broker with a reachable LAN address and provisioned credentials. Stop old NVR before starting the new one with the same identity. Test entities, automations, streams and notifications before removing the old app. Expose RTSP 8554 to trusted HA network only when required. Do not publish port 5000 or disable authentication. HA-dependent lights, TTS, patrol and snapshot APIs require a separate standalone bridge implementation.
+
+## Browser Autostart
+The global ALIEN VISION settings page exposes a per-browser localStorage preference. When enabled, the HA entry splash opens Monitor Mode rather than the standard view. This does not enable any system service. Use Sair / Definições to disable the preference. The Dell kiosk setup is separate and always launches the monitor on boot once installed.

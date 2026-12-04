@@ -1,3 +1,10 @@
+## 0.1.65 — Monitor & Export visibility fix
+
+- Fix global and camera-specific Settings filtering by stable section IDs instead of positional indices. Monitor and migration controls visible in HA embedded global settings.
+- Direct monitor link stays inside HA panel, with fullscreen permission and return to global settings. Explicit Exportar configuração and Importar configuração ZIP links; retain camera-scoped PTZ/test sections.
+- Optional browser-local Monitor Autostart on the HA entry page; disabled by default, never changes host startup. Dell kiosk OS autostart remains an independent installation step.
+- Regression test uses actual settings HTML with the exact embedded=1&view=global query, tests both camera modes, export navigation and browser autostart on/off.
+
 ## 0.1.64 — Monitor Direct & Export
 
 - Dedicated live wall uses the authenticated go2rtc MSE websocket, not an embedded copy of the NVR navigation. Bounded buffer, reconnect, groups, 4/6/9 camera pages, muted streams and fullscreen. Unconfigured streams show an explicit status. Real browser/camera tests required.
