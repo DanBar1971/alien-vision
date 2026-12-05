@@ -6,7 +6,7 @@ import sys
 ROOT=Path("/opt/frigate/web")
 VERSION="0167"
 PAGES=("import","migration","monitor","performance","agents","cameras","history",
-       "settings","plates","objects","scanner","audio","sd")
+       "settings","plates","objects","scanner","audio","sd","update")
 
 def theme_html(text):
     text=re.sub(r'<link\b[^>]*\bhref=["\']\./assets/av-theme-\d+\.css["\'][^>]*>',"",text,flags=re.I)
@@ -14,7 +14,7 @@ def theme_html(text):
     # Keep module descriptions, but remove obsolete per-module version labels.
     def heading(m):
         inner=re.sub(r"\s*[·•|]\s*v?0\.1\.\d+\b","",m.group(2))
-        inner=re.sub(r"\bv0\.1\.\d+\b","v0.1.67",inner)
+        inner=re.sub(r"\bv0\.1\.\d+\b","v0.1.68",inner)
         inner=inner.replace("CONFIGURAÇÃO DAS CÂMARAS","Configuração das câmaras")
         return m.group(1)+inner+m.group(3)
     text=re.sub(r"(<(?:h1|small)\b[^>]*>)(.*?)(</(?:h1|small)>)",heading,text,flags=re.S|re.I)
