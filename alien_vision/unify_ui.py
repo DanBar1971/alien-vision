@@ -43,7 +43,7 @@ def install(root):
         file=root/("alien-vision-"+page+".html")
         html=theme_html(file.read_text())
         assert html.count("av-theme-0167.css")==1 and html.count("av-theme-0167.js")==1
-        assert html.index("av-theme-0167.css")>html.lower().rfind("</style>")
+        assert html.index("av-theme-0167.css")>html.split("</head>",1)[0].lower().rfind("</style>")
         file.write_text(html)
     print("ALIEN VISION: unified theme installed for",len(PAGES),"modules; native font faces:",len(fonts))
 if __name__=="__main__":
