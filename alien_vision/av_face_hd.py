@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import threading
+import tempfile
 import time
 from urllib.parse import urlsplit
 
@@ -22,6 +23,45 @@ DEFAULT = {"source": "detect", "min_side": 64, "min_sharpness": 35}
 STREAM = re.compile(r"[A-Za-z0-9_.-]{1,128}\Z")
 MAX_AGE = 1.0
 MAX_FRAME_PIXELS = 12_000_000
+# Volatile aggregate diagnostics only: no images, object IDs, names or stream URLs.
+DIAG = Path("/tmp/av-face-hd-diagnostics.json")
+_DIAG_LOCK = threading.Lock()
+_DIAG_ROWS = {}
+_DIAG_LAST = 0.0
+
+def diagnostic(camera, reason, **numbers):
+    global _DIAG_LAST
+    with _DIAG_LOCK:
+        row = _DIAG_ROWS.setdefault(camera, {"counts": {}})
+        row["counts"][reason] = row["counts"].get(reason, 0) + 1
+        row["last_reason"] = reason
+        row["last_at"] = int(time.time())
+        row.update(numbers)
+        now = time.monotonic()
+        if now - _DIAG_LAST < 2 and reason not in ("accepted","capture_error"):
+            return
+        _DIAG_LAST = now
+        tmp = None
+        try:
+            fd, tmp = tempfile.mkstemp(prefix=".av-face-diag-", dir=DIAG.parent)
+            with os.fdopen(fd,"w") as f:
+                json.dump(_DIAG_ROWS,f)
+            os.replace(tmp, DIAG)
+        except OSError:
+            pass
+        finally:
+            if tmp and os.path.exists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+
+def diagnostics():
+    try:
+        data=json.loads(DIAG.read_text())
+        return data if isinstance(data,dict) else {}
+    except (OSError,ValueError):
+        return {}
 
 def prefs(camera):
     try:
@@ -113,6 +153,7 @@ class Capture:
 
     def _capture(self,camera,stream,binary,request_id):
         img=None
+        started=time.monotonic()
         try:
             p=subprocess.run([binary,"-nostdin","-hide_banner","-loglevel","error",
                 "-threads","1","-rtsp_transport","tcp","-timeout","2500000",
@@ -124,12 +165,14 @@ class Capture:
                 frame=cv2.imdecode(np.frombuffer(p.stdout,np.uint8),cv2.IMREAD_COLOR)
                 if frame is not None and frame.shape[0]*frame.shape[1]<=MAX_FRAME_PIXELS:
                     img=frame
-        except (OSError,subprocess.SubprocessError,cv2.error):
+        except (OSError,subprocess.SubprocessError,cv2.error) as error:
+            diagnostic(camera,"capture_error",capture_error=type(error).__name__)
             log.debug("HD face capture unavailable for %s",camera)
         finally:
             with self.lock:
                 self.result=(camera,stream,request_id,time.monotonic(),img) if img is not None else None
                 self.busy=False
+            diagnostic(camera,"capture_received" if img is not None else "capture_failed",capture_ms=round((time.monotonic()-started)*1000),**({"hd_width":img.shape[1],"hd_height":img.shape[0]} if img is not None else {}))
 
     def sample(self,camera,stream,binary,request_id):
         now=time.monotonic()
@@ -138,6 +181,7 @@ class Capture:
                 c,s,rid,ts,img=self.result
                 if now-ts>MAX_AGE:
                     self.result=None
+                    diagnostic(c,"capture_expired")
                 elif (c,s,rid)==(camera,stream,request_id):
                     self.result=None
                     return img
@@ -146,6 +190,7 @@ class Capture:
                 return None
             self.last[camera]=now
             self.busy=True
+            diagnostic(camera,"capture_requested")
             try:
                 threading.Thread(target=self._capture,args=(camera,stream,binary,request_id),daemon=True).start()
             except RuntimeError:
@@ -172,11 +217,14 @@ def unique_face_box(detector, roi, threshold):
     return (a,b,c,d) if a<c and b<d else None
 
 def select_hd(capture, config, camera, obj, frame, detector, settings):
+    diagnostic(camera,"person_update")
     timestamp=obj.get("frame_time")
     if isinstance(timestamp,(int,float)) and abs(time.time()-timestamp)>1.5:
+        diagnostic(camera,"stale_detection",frame_age_ms=round(abs(time.time()-timestamp)*1000))
         return None
     stream=recording_stream(config.cameras[camera])
     if not stream or not obj.get("box"):
+        diagnostic(camera,"stream_or_box_missing")
         return None
     img=capture.sample(camera,stream,config.ffmpeg.ffmpeg_path,str(obj["id"]))
     if img is None:
@@ -184,12 +232,20 @@ def select_hd(capture, config, camera, obj, frame, detector, settings):
     try:
         low=cv2.cvtColor(frame,cv2.COLOR_YUV2BGR_I420)
         roi=mapped_person(low,img,obj["box"])
+        if roi is None:
+            diagnostic(camera,"person_region_mismatch",detect_width=low.shape[1],detect_height=low.shape[0])
+            return None
+        if detector is None:
+            diagnostic(camera,"detector_not_ready")
+            return None
         box=unique_face_box(detector,roi,config.face_recognition.detection_threshold)
         if box is None:
+            diagnostic(camera,"no_unique_face")
             return None
         a,b,c,d=box
         face=roi[b:d,a:c]
         if not quality(face,settings):
+            diagnostic(camera,"quality_rejected",face_width=face.shape[1],face_height=face.shape[0])
             return None
         # Independently corroborate the actual face region in the detection frame.
         # This is a geometric/appearance check, not a second identity classifier.
@@ -199,14 +255,19 @@ def select_hd(capture, config, camera, obj, frame, detector, settings):
         ax,ay,bx,by=round(a*lw/hw),round(b*lh/hh),round(c*lw/hw),round(d*lh/hh)
         reference=low_roi[ay:by,ax:bx]
         if min(reference.shape[:2])<12:
+            diagnostic(camera,"reference_too_small")
             return None
         gray=cv2.cvtColor(reference,cv2.COLOR_BGR2GRAY)
         match=cv2.cvtColor(cv2.resize(face,(reference.shape[1],reference.shape[0]),interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2GRAY)
         if min(gray.std(),match.std())<8:
+            diagnostic(camera,"reference_low_contrast")
             return None
         score=float(cv2.matchTemplate(gray,match,cv2.TM_CCOEFF_NORMED)[0,0])
         if not np.isfinite(score) or score<0.80:
+            diagnostic(camera,"face_region_mismatch")
             return None
+        diagnostic(camera,"accepted",face_width=face.shape[1],face_height=face.shape[0])
         return face
-    except (cv2.error,ValueError,TypeError):
+    except (cv2.error,ValueError,TypeError) as error:
+        diagnostic(camera,"processing_error",processing_error=type(error).__name__)
         return None
