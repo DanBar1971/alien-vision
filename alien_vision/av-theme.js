@@ -3,6 +3,7 @@
 "use strict";
 const root=document.documentElement;
 root.dataset.avUi="native";
+if(new URLSearchParams(location.search).get("nativeSettings")==="1")root.dataset.avSettingsEmbed="1";
 const embedded=parent!==window;
 let native=null;
 if(embedded){try{if(parent.location.origin===location.origin)native=parent.document.documentElement;}catch{}}
