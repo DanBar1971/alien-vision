@@ -3,13 +3,14 @@ import json
 import os
 import tempfile
 from threading import Lock
-from frigate.api.av_face_hd import PATH, prefs, validate, recording_stream
+from frigate.api.av_face_hd import PATH, prefs, validate, recording_stream, diagnostics
 
 LOCK=Lock()
 
 def inventory(config):
+    diag=diagnostics()
     return {"cameras":[{"name":name,"face_enabled":bool(c.face_recognition.enabled),
-                         "hd_available":recording_stream(c) is not None,**prefs(name)}
+                         "hd_available":recording_stream(c) is not None,"diagnostics":diag.get(name,{}),**prefs(name)}
                         for name,c in sorted(config.cameras.items())]}
 
 def save(body,config):
