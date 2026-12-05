@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.66
+ARG BUILD_VERSION=0.1.67
 ARG AV_STANDALONE=0
 ENV ALIEN_VISION_STANDALONE=${AV_STANDALONE}
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
@@ -65,9 +65,11 @@ COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
 COPY SOUNDS.md /opt/frigate/av-sound-credits.md
 RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0166.js
-COPY av-theme.js /opt/frigate/web/assets/av-theme-0124.js
-COPY av-theme.css /opt/frigate/web/assets/av-theme-0124.css
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0167.js
+COPY av-theme.js /opt/frigate/web/assets/av-theme-0167.js
+COPY av-theme.css /opt/frigate/web/assets/av-theme-0167.css
+COPY av-native-tokens.css /opt/frigate/web/assets/av-native-tokens-0167.css
+COPY unify_ui.py /tmp/unify_ui.py
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg
 COPY brand_frontend.py /tmp/brand_frontend.py
 COPY av-aspect.js /opt/frigate/web/assets/av-aspect-0141.js
@@ -95,6 +97,7 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && python3 /tmp/patch_pt_locale.py \
     && rm /tmp/patch_pt_locale.py /tmp/pt_pt_overrides.json \
     && chmod 0755 /usr/local/bin/av-entrypoint.sh
+RUN python3 /tmp/unify_ui.py && rm /tmp/unify_ui.py
 COPY test_ingress_image.py /tmp/test_ingress_image.py
 RUN python3 /tmp/test_ingress_image.py && rm /tmp/test_ingress_image.py
 COPY test_record_worker_image.py /tmp/test_record_worker_image.py
