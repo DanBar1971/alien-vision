@@ -152,7 +152,7 @@ class Capture:
                 self.busy=False
         return None
 
-def unique_face(detector, roi, threshold):
+def unique_face_box(detector, roi, threshold):
     """Redetect one and only one face in the matched high-resolution person crop."""
     if detector is None or roi is None or roi.size==0:
         return None
@@ -169,9 +169,12 @@ def unique_face(detector, roi, threshold):
     x,y,bw,bh=map(float,matches[0][:4])
     a,b=max(0,int(x/scale)),max(0,int(y/scale))
     c,d=min(w,int((x+bw)/scale)),min(h,int((y+bh)/scale))
-    return roi[b:d,a:c] if a<c and b<d else None
+    return (a,b,c,d) if a<c and b<d else None
 
 def select_hd(capture, config, camera, obj, frame, detector, settings):
+    timestamp=obj.get("frame_time")
+    if isinstance(timestamp,(int,float)) and abs(time.time()-timestamp)>1.5:
+        return None
     stream=recording_stream(config.cameras[camera])
     if not stream or not obj.get("box"):
         return None
@@ -181,7 +184,29 @@ def select_hd(capture, config, camera, obj, frame, detector, settings):
     try:
         low=cv2.cvtColor(frame,cv2.COLOR_YUV2BGR_I420)
         roi=mapped_person(low,img,obj["box"])
-        face=unique_face(detector,roi,config.face_recognition.detection_threshold)
-        return face if quality(face,settings) else None
+        box=unique_face_box(detector,roi,config.face_recognition.detection_threshold)
+        if box is None:
+            return None
+        a,b,c,d=box
+        face=roi[b:d,a:c]
+        if not quality(face,settings):
+            return None
+        # Independently corroborate the actual face region in the detection frame.
+        # This is a geometric/appearance check, not a second identity classifier.
+        x1,y1,x2,y2=map(int,obj["box"])
+        low_roi=low[y1:y2,x1:x2]
+        lh,lw=low_roi.shape[:2]; hh,hw=roi.shape[:2]
+        ax,ay,bx,by=round(a*lw/hw),round(b*lh/hh),round(c*lw/hw),round(d*lh/hh)
+        reference=low_roi[ay:by,ax:bx]
+        if min(reference.shape[:2])<12:
+            return None
+        gray=cv2.cvtColor(reference,cv2.COLOR_BGR2GRAY)
+        match=cv2.cvtColor(cv2.resize(face,(reference.shape[1],reference.shape[0]),interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2GRAY)
+        if min(gray.std(),match.std())<8:
+            return None
+        score=float(cv2.matchTemplate(gray,match,cv2.TM_CCOEFF_NORMED)[0,0])
+        if not np.isfinite(score) or score<0.80:
+            return None
+        return face
     except (cv2.error,ValueError,TypeError):
         return None
