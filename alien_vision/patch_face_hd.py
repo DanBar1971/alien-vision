@@ -21,7 +21,9 @@ def patch(s):
                 return
         elif self.requires_face_detection:
 """)
-    replace("        if not res:\n", """        if av_settings["source"] == "hd":
+    replace("        res = self.recognizer.classify(face_frame)\n\n        if not res:\n", """        res = self.recognizer.classify(face_frame)
+
+        if av_settings["source"] == "hd":
             diagnostic(camera, "classified" if res else "classifier_no_result")
         if not res:
 """)
