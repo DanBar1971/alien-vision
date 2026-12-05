@@ -9,7 +9,7 @@ import urllib.request
 API = "https://api.github.com/repos/DanBar1971/alien-vision/releases"
 TAG = re.compile(r"av-linux-v(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\Z")
 VERSION = re.compile(r"(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\Z")
-ASSETS = {"alien-vision-linux-manifest.json", "alien-vision-linux-manifest.sig"}
+ASSETS = {"alien-vision-linux-manifest.json", "alien-vision-linux-manifest.sig", "alien-vision-linux-upgrade.sh"}
 
 def select_release(releases, installed):
     match = VERSION.fullmatch(installed)
