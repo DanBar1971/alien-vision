@@ -122,12 +122,27 @@ def alien_vision_dispatch_save(request: AVRequest, body: dict = Body(...)):
 # Per-camera manual PTZ axes, saved independently of native YAML.
 from frigate.ptz.av_ptz import public as av_ptz_public, save as av_ptz_save
 
+from os import environ as av_environ
+
+def av_standalone_settings_denied(request: AVRequest):
+    # This applies only to the opt-in Linux image, never the existing HA image.
+    if av_environ.get("ALIEN_VISION_STANDALONE") != "1":
+        return False
+    return (not request.app.frigate_config.auth.enabled
+            or request.headers.get("remote-user", "") in ("", "anonymous")
+            or request.headers.get("remote-role") != "admin")
+
+
 @router.get("/alien-vision/ptz", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_ptz_get(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     return JSONResponse(content=av_ptz_public(request.app.frigate_config.cameras))
 
 @router.put("/alien-vision/ptz", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         return JSONResponse(content=av_ptz_save(body,request.app.frigate_config.cameras))
     except (ValueError,TypeError):
@@ -217,6 +232,8 @@ from frigate.api.av_camera_manager import inventory as av_camera_inventory, disc
 
 @router.get("/alien-vision/camera-manager", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_camera_manager(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     return JSONResponse(content=av_camera_inventory(request.app.frigate_config.cameras))
 
 @router.post("/alien-vision/camera-manager/probe", dependencies=[Depends(require_role(["admin"]))])
