@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.67
+ARG BUILD_VERSION=0.1.68
 ARG AV_STANDALONE=0
 ENV ALIEN_VISION_STANDALONE=${AV_STANDALONE}
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
@@ -10,6 +10,9 @@ RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
 COPY LICENSE.icsee-ptz /opt/frigate/LICENSE.icsee-ptz
 COPY LICENSE.icsee-playback /opt/frigate/LICENSE.icsee-playback
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
+COPY av_update.py /opt/frigate/frigate/api/av_update.py
+COPY alien-vision-update.html /opt/frigate/web/alien-vision-update.html
+RUN python3 -m py_compile /opt/frigate/frigate/api/av_update.py
 COPY av_migration.py /opt/frigate/frigate/api/av_migration.py
 COPY alien-vision-migration.html alien-vision-monitor.html /opt/frigate/web/
 RUN python3 -m py_compile /opt/frigate/frigate/api/av_migration.py
@@ -65,7 +68,8 @@ COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
 COPY SOUNDS.md /opt/frigate/av-sound-credits.md
 RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0167.js
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0168.js
+RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-0168.js; fi
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0167.js
 COPY av-theme.css /opt/frigate/web/assets/av-theme-0167.css
 COPY av-native-tokens.css /opt/frigate/web/assets/av-native-tokens-0167.css
