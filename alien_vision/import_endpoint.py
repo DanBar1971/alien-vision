@@ -618,3 +618,24 @@ def alien_vision_migration_preview(body: dict = Body(...)):
         return JSONResponse(status_code=400, content={"message":"Pacote recusado. Verifica o formato ou a palavra-passe."})
     finally:
         _av_migration_lock.release()
+
+
+# Linux Update Center. The web process has no host command execution capability.
+from frigate.api.av_update import read_status as av_update_status, enqueue as av_update_enqueue
+
+@router.get("/alien-vision/update", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_update_get(request: AVRequest):
+    if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    return JSONResponse(content=av_update_status(),headers={"Cache-Control":"no-store"})
+
+@router.post("/alien-vision/update", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_update_post(request: AVRequest, body: dict = Body(...)):
+    if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    try:
+        return JSONResponse(status_code=202,content=av_update_enqueue(body))
+    except ValueError:
+        return JSONResponse(status_code=400,content={"message":"Pedido de atualização inválido."})
+    except (RuntimeError,OSError):
+        return JSONResponse(status_code=409,content={"message":"Operação indisponível, ocupada ou não autorizada pelo anfitrião."})
