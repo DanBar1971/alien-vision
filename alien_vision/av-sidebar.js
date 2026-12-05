@@ -77,9 +77,10 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
     frame = document.createElement("iframe");
     frame.title = kind==="history"?"Histórico de vídeo":kind==="cameras"?"Configuração das câmaras":kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN CAMERA LAB":kind==="audio"?"ALIEN AUDIO":kind==="sd"?"ALIEN ARCHIVE":"NEXO IA";
-    frame.src = new URL(targets[kind] + "?embedded=1&rev=0165"+(selectedCamera?"&camera="+encodeURIComponent(selectedCamera):"")+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":""), root).href;
+    frame.src = new URL(targets[kind] + "?embedded=1&rev=0166"+(selectedCamera?"&camera="+encodeURIComponent(selectedCamera):"")+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":""), root).href;
     frame.setAttribute("allow","fullscreen; autoplay");frame.allowFullscreen=true;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
+    if(location.pathname.replace(/\/$/,"")===new URL("settings",root).pathname){const back=document.createElement("button");back.type="button";back.textContent="← Voltar às definições";back.style.cssText="display:block;padding:8px 12px;width:100%;text-align:left;background:#172a2c;color:#fff";back.onclick=()=>{if(active==="cameras"&&typeof frame?.contentWindow?.avRequestLeave==="function"){frame.contentWindow.avRequestLeave(closePanel);return;}if(canLeavePanel())closePanel();};panel.style.display="flex";panel.style.flexDirection="column";frame.style.height="auto";frame.style.flex="1";panel.append(back);}
     panel.append(frame);
     document.body.append(panel);
     layout();updateSelection();
@@ -195,7 +196,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     paintPatrol();
   }
 
-  const moduleLabels={history:"Histórico de vídeo — ALIEN HISTORY",audio:"ALIEN SOUND LIBRARY",plates:"Biblioteca de matrículas",objects:"NEXO CLASSIFY",performance:"Desempenho"};
+  const moduleLabels={history:"Histórico de vídeo — ALIEN HISTORY",audio:"ALIEN SOUND LIBRARY",plates:"Biblioteca de matrículas",objects:"NEXO CLASSIFY"};
   let mobileLaunch=null,modal=null,lastFocus=null;
   function dismissModal(){if(!modal)return;modal.remove();modal=null;lastFocus?.focus();lastFocus=null;}
   function modalCard(title){
@@ -236,9 +237,9 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function reconcilePtzStatus(){
     const camera=!active?currentCamera():"";
     const page=document.getElementById("pageRoot");
-    const toolbar=page?.querySelector('div[class*="bottom-[10%]"].select-none');
+    const hasNativePtz=()=>!!page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol)');
     if(camera!==ptzCamera){ptzCamera=camera;ptzChecked=0;ptzGeneration++;ptzStatus?.remove();ptzStatus=null;}
-    if(!camera||!page||toolbar){ptzStatus?.remove();ptzStatus=null;return;}
+    if(!camera||!page||hasNativePtz()){ptzStatus?.remove();ptzStatus=null;return;}
     if(document.hidden||ptzBusy||Date.now()-ptzChecked<15000)return;
     ptzBusy=true;ptzChecked=Date.now();const generation=ptzGeneration;
     (async()=>{
@@ -248,17 +249,17 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         if(!cfg.ok)return;
         const config=await cfg.json();
         if(!config?.cameras?.[camera]?.onvif?.host)return;
-        const res=await fetch(new URL("api/"+encodeURIComponent(camera)+"/ptz/info",root),{...opts,signal:AbortSignal.timeout(10000)});
+        const res=await fetch(new URL("api/"+encodeURIComponent(camera)+"/ptz/info",root),{...opts,headers:{"X-Cache-Bypass":"1"},signal:AbortSignal.timeout(10000)});
         const info=res.ok?await res.json():{};
-        if(generation!==ptzGeneration||currentCamera()!==camera||active||!page.isConnected||page.querySelector('div[class*="bottom-[10%]"].select-none'))return;
+        if(generation!==ptzGeneration||currentCamera()!==camera||active||!page.isConnected||hasNativePtz())return;
         if(!ptzStatus?.isConnected){
-          ptzStatus=document.createElement("button");ptzStatus.type="button";ptzStatus.setAttribute("role","status");
+          ptzStatus=document.createElement("div");ptzStatus.setAttribute("role","status");
           ptzStatus.style.cssText="position:absolute;right:12px;bottom:18%;z-index:5;padding:8px 12px;border:1px solid #c18a32;border-radius:8px;background:#302818;color:#fff";
-          ptzStatus.onclick=()=>location.reload();
+          for(const label of ["←","↑","↓","→"]){const b=document.createElement("button");b.type="button";b.disabled=true;b.textContent=label;b.style.cssText="margin:2px;padding:4px 8px;opacity:.5";ptzStatus.append(b);}const retry=document.createElement("button");retry.type="button";retry.dataset.avPtzRetry="1";retry.style.cssText="display:block;margin-top:6px;color:#fff;text-decoration:underline";retry.onclick=()=>location.reload();ptzStatus.append(retry);
           page.append(ptzStatus);
         }
         const ready=Array.isArray(info.features)&&info.features.length>0;
-        ptzStatus.textContent=ready?"PTZ disponível — recarregar controlos":"PTZ indisponível — tentar novamente";
+        ptzStatus.querySelector("[data-av-ptz-retry]").textContent=ready?"PTZ disponível — recarregar controlos":"PTZ indisponível — tentar novamente";
         ptzStatus.title="Apenas recarrega esta página. Não reinicia o NVR.";
       }catch{}finally{ptzBusy=false;}
     })();
@@ -286,6 +287,8 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
 
   window.addEventListener("hashchange",()=>{lightChecked=0;patrolChecked=0;schedule()});
   setInterval(()=>{if(!document.hidden)schedule()},5000);
+  let settingsAdmin=false,settingsProfileBusy=false,settingsProfileChecked=0;
+  async function checkSettingsProfile(){if(settingsProfileBusy||Date.now()-settingsProfileChecked<30000)return;settingsProfileBusy=true;settingsProfileChecked=Date.now();try{const r=await fetch(new URL("api/profile",root),{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});settingsAdmin=r.ok&&(await r.json()).role==="admin";}catch{settingsAdmin=false;}finally{settingsProfileBusy=false;schedule();}}
   function reconcile() {
     // Limit rebranding to the native menu; leave upstream credit elsewhere intact.
     for(const menu of document.querySelectorAll('[role="menu"]')){
@@ -317,11 +320,10 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
           img.style.cssText = "width:32px;height:32px;display:block;margin:0 0 24px";home.append(img);
         }
         for(const old of nav.querySelectorAll(".av-sd-entry"))old.remove();
-        for(const b of nav.querySelectorAll(".av-cameras-entry,.av-scanner-entry,.av-settings-entry,.av-agent-entry"))b.remove();
+        for(const b of nav.querySelectorAll(".av-cameras-entry,.av-scanner-entry,.av-settings-entry,.av-agent-entry,.av-performance-entry"))b.remove();
         if (!nav.querySelector(".av-history-entry")) nav.append(createEntry("history","Histórico de vídeo — ALIEN HISTORY","M12 8v5l3 2M21 12a9 9 0 1 1-9-9M3 4v5h5"));
         if (!nav.querySelector(".av-audio-entry")) nav.append(createEntry("audio","ALIEN SOUND LIBRARY","M3 9v6h4l5 4V5L7 9H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"));
         if (!nav.querySelector(".av-plates-entry")) nav.append(createEntry("plates","Biblioteca de Matrículas","M3 16v-4l2-5h14l2 5v4M3 16h18M5 16v3m14-3v3M5 12h14M7 14h1m8 0h1"));
-        if (!nav.querySelector(".av-performance-entry")) nav.append(createEntry("performance","Desempenho","M3 16a9 9 0 1 1 18 0M12 12l4-4M7 17h10M6 12h1m10 0h1M12 6v1"));
       }
       if (active && !panel?.isConnected) { const kind=active;closePanel();showPanel(kind); }
       layout();
@@ -330,19 +332,21 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     else if (active) layout();
     // Add a group to the actual Settings sidebar, never the main live navigation.
     const settingsPage=location.pathname.replace(/\/$/,"")===new URL("settings",root).pathname;
+    if(settingsPage)void checkSettingsProfile();
     const nativeSettingsMenu=settingsPage?document.querySelector('#pageRoot [data-sidebar="content"] [data-sidebar="menu"]'):null;
-    const adminMarker=nativeSettingsMenu&&[...nativeSettingsMenu.querySelectorAll('[data-sidebar="menu-button"]')].find(x=>x.textContent.trim()==="Frigate+");
-    if(adminMarker&&!nativeSettingsMenu.querySelector("[data-av-settings-group]")){
-      const group=document.createElement("li");group.dataset.avSettingsGroup="1";
+    const settingsHost=nativeSettingsMenu||(settingsPage&&mobileMode()?document.getElementById("pageRoot"):null);
+    if(!settingsAdmin)document.querySelector("[data-av-settings-group]")?.remove();
+    if(settingsAdmin&&settingsHost&&!settingsHost.querySelector("[data-av-settings-group]")){
+      const group=document.createElement(nativeSettingsMenu?"li":"section");group.dataset.avSettingsGroup="1";
       const heading=document.createElement("strong");heading.textContent="ALIEN VISION";heading.style.cssText="display:block;padding:12px 8px 4px;font-size:13px";group.append(heading);
-      for(const [kind,label] of [["cameras","Configuração das câmaras"],["settings","PTZ e definições gerais"],["scanner","Camera Lab"],["agents","NEXO IA"],["objects","NEXO CLASSIFY"]]){
+      for(const [kind,label] of [["cameras","Configuração das câmaras"],["settings","PTZ e definições gerais"],["scanner","Camera Lab"],["agents","NEXO IA"],["objects","NEXO CLASSIFY"],["performance","Desempenho ALIEN VISION"]]){
         const button=document.createElement("button");button.type="button";button.className="av-settings-menu";button.dataset.avSettingsKind=kind;button.textContent=label;
         button.addEventListener("click",()=>showPanel(kind));group.append(button);
       }
       const controls=document.createElement("button");controls.type="button";controls.className="av-settings-menu";controls.textContent="Botões e proporção das câmaras";controls.onclick=chooseControlSettings;group.append(controls);
       const face=document.createElement("a");face.className="av-settings-menu";face.href=new URL("faces",root).href;face.textContent="Biblioteca de faces";group.append(face);
       const classify=document.createElement("a");classify.className="av-settings-menu";classify.href=new URL("classification",root).href;classify.textContent="Classificação nativa";group.append(classify);
-      nativeSettingsMenu.append(group);
+      settingsHost.append(group);
     }
   }
   document.addEventListener("click", e => {
@@ -353,7 +357,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       e.preventDefault();e.stopImmediatePropagation();
       showPanel(a.classList.contains("av-history-entry")?"history":a.classList.contains("av-cameras-entry")?"cameras":a.classList.contains("av-performance-entry")?"performance":a.matches(".av-settings-entry,.av-settings-menu")?"settings":a.matches(".av-plates-entry")?"plates":a.matches(".av-scanner-entry")?"scanner":a.matches(".av-audio-entry")?"audio":a.matches(".av-sd-entry")?"sd":"agents",a.closest("aside.scrollbar-container,[data-sidebar=sidebar]"),a.matches(".av-cameras-entry,.av-history-entry")?currentCamera():"");schedule();return;
     }
-    if(e.target.closest("[data-av-settings-group]"))return;
+    if(e.target.closest("[data-av-settings-group]")){if(e.target.closest("a[href]")&&active&&!canLeavePanel()){e.preventDefault();e.stopImmediatePropagation();}return;}
     if (!active) return;
     // Radix settings/account triggers must open over the current module.
     if (e.target.closest('[aria-haspopup="menu"],[aria-haspopup="dialog"]')) return;
