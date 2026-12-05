@@ -306,6 +306,15 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         if(!cfg.ok)return;
         const config=await cfg.json();
         if(!config?.cameras?.[camera]?.onvif?.host)return;
+        // Never infer that a camera can move merely because ONVIF exists.
+        // Warn only if the administrator explicitly selected PTZ mode.
+        const modes=await fetch(new URL("api/alien-vision/ptz",root),opts);
+        if(!modes.ok)return;
+        const saved=(await modes.json()).cameras?.find(c=>c.name===camera);
+        if(saved?.mode!=="ptz"||!preferences(camera).move){
+          if(generation===ptzGeneration){ptzStatus?.remove();ptzStatus=null;}
+          return;
+        }
         const res=await fetch(new URL("api/"+encodeURIComponent(camera)+"/ptz/info",root),{...opts,headers:{"X-Cache-Bypass":"1"},signal:AbortSignal.timeout(10000)});
         const info=res.ok?await res.json():{};
         if(generation!==ptzGeneration||currentCamera()!==camera||active||!page.isConnected||hasNativePtz())return;
