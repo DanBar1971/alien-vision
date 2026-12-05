@@ -210,11 +210,12 @@ apply)
         echo "Rollback requested. Verify 0.1.68 health. Backup: $backup" >&2
         exit "$rc"
     }
+    echo '===== BASELINE ACTIVE CAMERAS ====='
+    timeout 25 docker exec "$(running_id)" python3 -c 'import json,urllib.request; s=json.load(urllib.request.urlopen("http://127.0.0.1:5000/api/stats",timeout=10)); print(json.dumps(sorted(n for n,v in s["cameras"].items() if v.get("camera_fps",0)>=1)))' > "$backup/active-cameras.json"
+    python3 -c 'import json,sys; assert json.load(open(sys.argv[1])), "No active baseline cameras; refusing live switch"' "$backup/active-cameras.json"
     trap rollback EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    echo '===== BASELINE ACTIVE CAMERAS ====='
-    docker exec "$(running_id)" python3 -c 'import json,urllib.request; s=json.load(urllib.request.urlopen("http://127.0.0.1:5000/api/stats",timeout=10)); print(json.dumps(sorted(n for n,v in s["cameras"].items() if v.get("camera_fps",0)>=1)))' > "$backup/active-cameras.json"
     echo '===== STOP APPLICATION ONLY AND BACK UP CONFIG ====='
     systemctl stop "$SERVICE"
     [[ -z $(docker ps -q --filter label=com.docker.compose.project=alien-vision-linux --filter label=com.docker.compose.service=alien-vision) ]] || die 'Old container still running.'
