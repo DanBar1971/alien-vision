@@ -22,21 +22,34 @@ def invert_direction(camera,command):
     entry=read().get(camera,{})
     return opposite if isinstance(entry,dict) and entry.get(axis) is True else command
 
+MODES={"auto","fixed","ptz"}
+
+def mode(camera):
+    entry=read().get(camera,{})
+    value=entry.get("mode","auto") if isinstance(entry,dict) else "auto"
+    return value if isinstance(value,str) and value in MODES else "auto"
+
 def public(cameras):
     saved=read()
-    return {"cameras":[{"name":name,"pan":saved.get(name,{}).get("pan") is True,"tilt":saved.get(name,{}).get("tilt") is True,"onvif":bool(cam.onvif.host)} for name,cam in sorted(cameras.items())]}
+    return {"cameras":[{"name":name,"pan":saved.get(name,{}).get("pan") is True,"tilt":saved.get(name,{}).get("tilt") is True,"onvif":bool(cam.onvif.host),"mode":mode(name)} for name,cam in sorted(cameras.items())]}
 
 def save(value,cameras):
     if not isinstance(value,dict) or set(value)!={"cameras"} or not isinstance(value["cameras"],list) or len(value["cameras"])>len(cameras):
         raise ValueError("Configuração inválida.")
     clean={}
     for entry in value["cameras"]:
-        if not isinstance(entry,dict) or set(entry)!={"name","pan","tilt"} or not isinstance(entry["name"],str) or entry["name"] not in cameras or entry["name"] in clean or type(entry["pan"]) is not bool or type(entry["tilt"]) is not bool:
+        if not isinstance(entry,dict) or set(entry) not in ({"name","pan","tilt"},{"name","pan","tilt","mode"}) or not isinstance(entry["name"],str) or entry["name"] not in cameras or entry["name"] in clean or type(entry["pan"]) is not bool or type(entry["tilt"]) is not bool:
             raise ValueError("Câmara ou eixo inválido.")
         clean[entry["name"]]={"pan":entry["pan"],"tilt":entry["tilt"]}
+        if "mode" in entry:
+            if not isinstance(entry["mode"],str) or entry["mode"] not in MODES:
+                raise ValueError("Tipo de câmara inválido.")
+            clean[entry["name"]]["mode"]=entry["mode"]
     with LOCK:
         existing=read()
-        existing.update(clean)
+        for name,entry in clean.items():
+            previous=existing.get(name,{})
+            existing[name]={**(previous if isinstance(previous,dict) else {}),**entry}
         fd,tmp=tempfile.mkstemp(prefix=".av-ptz-",dir=PATH.parent)
         try:
             with os.fdopen(fd,"w",encoding="utf-8") as f:

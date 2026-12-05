@@ -1,0 +1,71 @@
+"""Run only INSIDE a disposable, network-isolated candidate container."""
+import http.cookiejar
+import json
+import secrets
+import ssl
+import urllib.error
+import urllib.request
+
+HTTPS = "https://127.0.0.1:8971/api/"
+HTTP = "http://127.0.0.1:5000/api/"
+TLS = ssl.create_default_context(cafile="/etc/letsencrypt/live/frigate/fullchain.pem")
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def client():
+    return urllib.request.build_opener(
+        NoRedirect(), urllib.request.HTTPSHandler(context=TLS),
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+def request(opener, base, path, method="GET", body=None, headers=None):
+    h = dict(headers or {})
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
+    try:
+        with opener.open(req, timeout=15) as response:
+            return response.status, response.read(1024 * 1024)
+    except urllib.error.HTTPError as error:
+        return error.code, b""
+def check(label, actual, expected):
+    if actual not in expected:
+        raise SystemExit(f"{label}: HTTP {actual}, expected {expected}")
+    print(f"PASS: {label} ({actual})")
+
+anonymous = client()
+for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd"):
+    endpoint = "alien-vision/" + path
+    check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
+    check("internal HTTP denied " + path, request(anonymous, HTTP, endpoint)[0], (403,))
+check("spoofed role denied", request(anonymous, HTTPS, "alien-vision/ptz",
+      headers={"Remote-Role":"admin", "Remote-User":"admin"})[0], (401, 403))
+# Create ONLY disposable test accounts using the intentionally trusted internal API.
+for role in ("admin", "viewer"):
+    username = "smoke_" + role + "_" + secrets.token_hex(4)
+    password = "Aa1!" + secrets.token_urlsafe(24)
+    check("create isolated " + role, request(anonymous, HTTP, "users", "POST",
+          {"username":username,"password":password,"role":role},
+          {"X-CSRF-Token":"1"})[0], (200, 201))
+    session = client()
+    check("login isolated " + role, request(session, HTTPS, "login", "POST",
+          {"user":username,"password":password}, {"X-CSRF-Token":"1"})[0], (200,))
+    expected = (200,) if role == "admin" else (401, 403)
+    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd"):
+        check(role + " " + path, request(session, HTTPS, "alien-vision/" + path)[0], expected)
+    if role == "admin":
+        check("admin save empty PTZ", request(session, HTTPS, "alien-vision/ptz", "PUT",
+              {"cameras":[]}, {"X-CSRF-Token":"1", "Origin":"https://127.0.0.1:8971"})[0], (200,))
+        check("CSRF denied", request(session, HTTPS, "alien-vision/ptz", "PUT",
+              {"cameras":[]}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))
+        check("admin save empty face settings", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (200,))
+        check("update host not mounted", request(session, HTTPS, "alien-vision/update", "POST", {"action":"check","target":"","nonce":"test"}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (409,))
+        for path in ("objects", "agents", "camera-lab/ha-snapshot"):
+            check("HA-only denied " + path, request(session, HTTPS, "alien-vision/" + path)[0], (403,))
+    else:
+        check("viewer face settings denied", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1"})[0], (401,403))
+        check("viewer update request denied", request(session, HTTPS, "alien-vision/update", "POST", {"action":"check","target":"","nonce":"test"}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (401,403))
+        check("viewer save denied", request(session, HTTPS, "alien-vision/ptz", "PUT",
+              {"cameras":[]}, {"X-CSRF-Token":"1"})[0], (401,403))
+print("ISOLATED HTTPS SMOKE OK")

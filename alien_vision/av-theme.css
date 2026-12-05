@@ -1,16 +1,68 @@
-/* Shared, neutral native look. Applied after each module's original layout CSS. */
-:root{--bg:var(--av-bg,#000);--card:var(--av-card,#1f1f1f);--ink:var(--av-ink,#fff);--muted:var(--av-muted,#aaa);--line:var(--av-line,#525252);--cyan:var(--av-selected,#4c69f5)}
-body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
-main{max-width:none;padding:20px 24px}
-header img{width:32px}
-h1{color:var(--ink);font-size:24px;letter-spacing:normal}
-section,.metric{background:var(--card);border-color:var(--line);border-radius:8px}
-button,input,select,a.action{background:var(--av-secondary,#262626);color:var(--ink);border-color:var(--line);border-radius:6px}
-button:hover:not(:disabled),a.action:hover{filter:brightness(1.16)}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-button.active,button[type=submit],#dispatch-save,#save,#import:not(a){background:var(--cyan);color:#fff;border-color:var(--cyan)}
-input[type=checkbox]{accent-color:var(--cyan)}
-.muted,small,label{color:var(--muted)}
-a{color:var(--cyan)}
-#photo-canvas{background:var(--av-alt,#171717)}
-.plate{color:#111!important;background:#f4f4ef!important}
+/* Final common UI layer; loaded AFTER all legacy per-module styles. */
+:root[data-av-ui]{
+ --bg:var(--av-bg,#000);--card:var(--av-card,#1f1f1f);--ink:var(--av-ink,#fff);
+ --muted:var(--av-muted,#aaa);--line:var(--av-line,#525252);--cyan:var(--av-selected,#4c69f5);
+ color-scheme:light dark;
+}
+html[data-av-ui] body{
+ margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;
+ scrollbar-color:var(--line) var(--av-alt);scrollbar-width:thin;
+}
+html[data-av-ui] *,html[data-av-ui] *::before,html[data-av-ui] *::after{box-sizing:border-box}
+html[data-av-ui] main:not(#wall){width:100%;max-width:1280px;margin:0;padding:16px 16px 32px}
+html[data-av-ui] h1{font-size:20px;line-height:1.35;font-weight:600;letter-spacing:normal;color:var(--ink);margin:0 0 12px}
+html[data-av-ui] h2{font-size:16px;line-height:1.4;font-weight:600;color:var(--ink);margin:0 0 10px}
+html[data-av-ui] h3{font-size:14px;line-height:1.4;font-weight:600;color:var(--ink)}
+html[data-av-ui] p{line-height:1.5}
+html[data-av-ui] header{gap:10px;margin-bottom:12px}
+html[data-av-ui] main header img{width:28px;max-height:28px;object-fit:contain}
+html[data-av-ui] section,html[data-av-ui] .metric{
+ background:var(--bg);border:1px solid var(--line);border-radius:8px;
+ padding:14px;margin-bottom:12px;
+}
+html[data-av-ui] .metric{margin-bottom:0}
+html[data-av-ui] .metric strong{color:var(--ink);font-size:24px}
+html[data-av-ui] article:not(.plate){border-color:var(--line);border-radius:8px}
+html[data-av-ui] button,html[data-av-ui] a.action,html[data-av-ui] select,
+html[data-av-ui] input:not([type=checkbox]):not([type=radio]):not([type=range]),
+html[data-av-ui] textarea{
+ font:inherit;min-height:32px;padding:7px 10px;border:1px solid var(--line);
+ border-radius:6px;background:var(--bg);color:var(--ink);box-shadow:none;
+}
+html[data-av-ui] button,html[data-av-ui] a.action{background:var(--av-secondary);cursor:pointer;text-decoration:none}
+html[data-av-ui] button:hover:not(:disabled),html[data-av-ui] a.action:hover{background:var(--av-accent)}
+html[data-av-ui] button:disabled,html[data-av-ui] select:disabled{opacity:.5;cursor:default}
+html[data-av-ui] button:focus-visible,html[data-av-ui] a:focus-visible,html[data-av-ui] input:focus-visible,
+html[data-av-ui] select:focus-visible,html[data-av-ui] textarea:focus-visible{
+ outline:2px solid var(--cyan);outline-offset:2px;
+}
+html[data-av-ui] button.active,html[data-av-ui] button[aria-selected=true],
+html[data-av-ui] button[aria-pressed=true],html[data-av-ui] .tabs button[aria-selected=true],
+html[data-av-ui] button[type=submit],html[data-av-ui] #dispatch-save,html[data-av-ui] #save,
+html[data-av-ui] #import:not(a){
+ background:var(--cyan);color:var(--av-selectedInk,#fff);border-color:var(--cyan);outline:none;
+}
+html[data-av-ui] button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+html[data-av-ui] input[type=checkbox],html[data-av-ui] input[type=radio],html[data-av-ui] input[type=range]{accent-color:var(--cyan)}
+html[data-av-ui] small,html[data-av-ui] .muted,html[data-av-ui] label{color:var(--muted)}
+html[data-av-ui] a:not(.action){color:var(--cyan)}
+html[data-av-ui] th{color:var(--muted);font-weight:500}
+html[data-av-ui] td,html[data-av-ui] th{border-color:var(--line)}
+html[data-av-ui] #native-panel{border-color:var(--line)}
+html[data-av-ui] #photo-canvas,html[data-av-ui] #timeline{background:var(--av-alt)}
+html[data-av-ui] #splash article{background:var(--bg);border-color:var(--line);border-radius:8px}
+html[data-av-ui] #splash h1{color:var(--ink);letter-spacing:normal}
+html[data-av-ui] #splash .pulse{background:var(--line)}
+html[data-av-ui] #splash .pulse:after{background:var(--cyan)}
+html[data-av-ui] .plate{color:#111!important;background:#f4f4ef!important}
+/* Keep video surfaces dark regardless of application theme. */
+html[data-av-ui] video,html[data-av-ui] .preview{background:#000}
+html[data-av-ui] .preview span{color:#eee}
+html[data-av-ui] body:has(#wall) > header{background:var(--av-alt);margin:0;padding:8px}
+html[data-av-ui] body:has(#wall) > header strong{color:var(--ink)}
+html[data-av-ui] body:has(#wall) > header a{background:var(--av-secondary);border-color:var(--line);color:var(--ink)}
+html[data-av-ui] #wall article{background:#000;border-color:var(--line)}
+html[data-av-ui] #wall .label,html[data-av-ui] #wall .state{color:#fff}
+html[data-av-ui][data-av-settings-embed] #close-hub{display:none!important}
+html[data-av-ui] [hidden]{display:none!important}
+@media(max-width:650px){html[data-av-ui] main:not(#wall){padding:8px 8px 24px}html[data-av-ui] section{padding:10px}}
