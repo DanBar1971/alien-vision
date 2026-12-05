@@ -90,7 +90,17 @@ function render(){
      const l=document.createElement("label"),i=document.createElement("input");l.textContent=title+" ";i.type="number";i.min=min;i.max=max;i.step=1;i.value=c[key];i.disabled=busy||!c.face_enabled||c.source!=="hd";
      i.onchange=()=>{const v=Number(i.value);if(Number.isInteger(v)&&v>=min&&v<=max)c[key]=v;else i.value=c[key];changed();};l.append(i);advanced.append(l);
    }
-   controls.append(advanced);item.append(summary,controls);root.append(item);
+   controls.append(advanced);
+   const diag=c.diagnostics||{},counts=diag.counts||{},detail=document.createElement("details"),heading=document.createElement("summary");
+   heading.textContent="Diagnóstico HD";detail.append(heading);
+   const reasons={person_update:"Atualizações de pessoas",capture_requested:"Capturas pedidas",capture_received:"Capturas recebidas",capture_failed:"Capturas falhadas",capture_error:"Erro de captura",capture_expired:"Captura expirada",stale_detection:"Quadro de deteção atrasado",stream_or_box_missing:"Stream ou região indisponível",person_region_mismatch:"Correspondência da região insuficiente",detector_not_ready:"Detetor indisponível",no_unique_face:"Nenhuma face única válida",quality_rejected:"Tamanho ou nitidez insuficiente",reference_too_small:"Referência demasiado pequena",reference_low_contrast:"Referência sem contraste",face_region_mismatch:"Correspondência facial insuficiente",processing_error:"Erro de processamento",accepted:"Recortes HD aceites",classified:"Classificador devolveu resultado",classifier_no_result:"Classificador sem resultado"};
+   const report=document.createElement("p");report.textContent=diag.last_reason?(reasons[diag.last_reason]||"Estado desconhecido")+" · "+new Date(diag.last_at*1000).toLocaleTimeString("pt-PT"):"Sem atividade HD registada desde o arranque.";
+   detail.append(report);
+   for(const [key,label] of Object.entries(reasons)){const p=document.createElement("p");p.textContent=label+": "+(counts[key]||0);detail.append(p);}
+   if(diag.hd_width&&diag.hd_height){const p=document.createElement("p");p.textContent="Última imagem HD: "+diag.hd_width+" × "+diag.hd_height+" px";detail.append(p);}
+   if(diag.face_width&&diag.face_height){const p=document.createElement("p");p.textContent="Último recorte: "+diag.face_width+" × "+diag.face_height+" px";detail.append(p);}
+   if(diag.capture_ms){const p=document.createElement("p");p.textContent="Última duração da captura: "+diag.capture_ms+" ms";detail.append(p);}
+   controls.append(detail);item.append(summary,controls);root.append(item);
  }
  changed();
 }
