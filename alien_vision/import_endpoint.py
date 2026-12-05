@@ -639,3 +639,23 @@ def alien_vision_update_post(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=400,content={"message":"Pedido de atualização inválido."})
     except (RuntimeError,OSError):
         return JSONResponse(status_code=409,content={"message":"Operação indisponível, ocupada ou não autorizada pelo anfitrião."})
+
+
+from frigate.api.av_face_settings import inventory as av_face_inventory, save as av_face_save
+
+@router.get("/alien-vision/face-hd", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_face_hd_get(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    return JSONResponse(content=av_face_inventory(request.app.frigate_config),headers={"Cache-Control":"no-store"})
+
+@router.put("/alien-vision/face-hd", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_face_hd_put(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    try:
+        return JSONResponse(content=av_face_save(body,request.app.frigate_config))
+    except (ValueError,TypeError):
+        return JSONResponse(status_code=400,content={"message":"Configuração facial inválida ou stream HD indisponível."})
+    except OSError:
+        return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
