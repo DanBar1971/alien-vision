@@ -75,4 +75,7 @@ class PTZInfoGuard:
 guard=PTZInfoGuard()
 
 async def get_ptz_info(controller,camera):
+    from frigate.ptz.av_ptz import mode
+    if mode(camera)=="fixed":
+        return {}
     return await guard.get(controller,camera)
