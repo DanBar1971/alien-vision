@@ -105,6 +105,7 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && python3 /tmp/patch_pt_locale.py \
     && rm /tmp/patch_pt_locale.py /tmp/pt_pt_overrides.json \
     && chmod 0755 /usr/local/bin/av-entrypoint.sh
+RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/alien-vision-settings.html /opt/frigate/web/alien-vision-cameras.html; fi
 RUN python3 /tmp/unify_ui.py && rm /tmp/unify_ui.py
 COPY test_ingress_image.py /tmp/test_ingress_image.py
 RUN python3 /tmp/test_ingress_image.py && rm /tmp/test_ingress_image.py
