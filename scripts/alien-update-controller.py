@@ -64,6 +64,7 @@ def atomic_json(path, value, mode=0o600):
     try:
         fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, mode)
         with os.fdopen(fd, "w") as f:
+            os.fchmod(f.fileno(), mode)
             json.dump(value, f, ensure_ascii=False)
             f.write("\n")
             f.flush()
@@ -91,19 +92,16 @@ def read_policy():
         return False
 
 def take_request():
-    # Rename into the private directory first; don't follow a web-supplied path.
+    # Open a bounded regular file without following links. The writable inbox
+    # is untrusted; never move its directory entries into privileged storage.
     pending = REQUESTS / "request.json"
-    target = PRIVATE / "consumed-request.json"
     try:
-        os.replace(pending, target)
+        return read_json(pending, 2048)
     except FileNotFoundError:
         return None
-    try:
-        return read_json(target, 2048)
     finally:
-        # Only unlink ordinary files or symlinks. Do not recursively traverse.
         with contextlib.suppress(OSError):
-            target.unlink()
+            pending.unlink()
 
 def validate_request(value, previous, now):
     if not isinstance(value, dict) or set(value) != {"action", "target", "nonce"}:
@@ -151,12 +149,12 @@ def os_status():
 
 def publish(state):
     state["updated_at"] = int(time.time())
-    state["nonce"] = secrets.token_hex(16)
+    state.setdefault("nonce", secrets.token_hex(16))
     state["os"] = os_status()
     atomic_json(STATUS / "status.json", state, 0o644)
 
 def candidate_check(state):
-    state.update(state="checking", candidate=None, verified=False)
+    state.update(state="checking", candidate=None, verified=False, nonce=secrets.token_hex(16))
     publish(state)
     result = release.select_release(release.fetch_releases(), state["installed"])
     state["last_check"] = int(time.time())
@@ -174,7 +172,11 @@ def candidate_check(state):
                  message="Signature and installer hash verified. Preparation required.")
 
 def signed_operation(state, action):
-    # Re-check all downloaded bytes on each operation; the container never supplies them.
+    # Re-check all downloaded bytes and the stable release channel on each operation.
+    releases=release.fetch_releases()
+    tag="av-linux-v"+state["candidate"]
+    if not any(isinstance(r,dict) and r.get("tag_name")==tag and r.get("draft") is False and r.get("prerelease") is False for r in releases):
+        raise ValueError("Selected release is no longer stable")
     key = verify.check_key(verify.KEY)
     m, installer = verify.verify_release(state["installed"], state["candidate"], key)
     digest = m["installer_sha256"]
@@ -203,7 +205,8 @@ def signed_operation(state, action):
         subprocess.run(["/bin/bash", str(script), action], cwd=ROOT, check=True,
                        stdout=f, stderr=subprocess.STDOUT,
                        env={"PATH":"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                            "HOME":"/root", "LANG":"C.UTF-8"}, timeout=3600 if action=="prepare" else 900)
+                            "HOME":"/root", "LANG":"C.UTF-8"})
+        # Do not SIGKILL a signed installer during its rollback transaction.
     if action == "prepare":
         atomic_json(prepared_path, m)
         state.update(state="prepared", message="Candidate prepared and isolated tests passed.")
@@ -238,6 +241,7 @@ def main():
             request=take_request()
             if request is not None:
                 request=validate_request(request, previous, now)
+                state["nonce"]=secrets.token_hex(16)
                 action=request["action"]
                 if action=="check":
                     if now-state.get("last_check",0)<60:
