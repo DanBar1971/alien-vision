@@ -115,4 +115,6 @@ RUN PYTHONPATH=/opt/frigate python3 /tmp/test_hass_compat_image.py && rm /tmp/te
 COPY patch_ffmpeg_guard.py /tmp/patch_ffmpeg_guard.py
 RUN python3 /tmp/patch_ffmpeg_guard.py && rm /tmp/patch_ffmpeg_guard.py \
     && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py /opt/frigate/frigate/events/audio.py /opt/frigate/frigate/util/restart_backoff.py
+COPY test_face_hd_image.py /tmp/test_face_hd_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_face_hd_image.py && rm /tmp/test_face_hd_image.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]
