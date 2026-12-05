@@ -238,6 +238,8 @@ def alien_vision_camera_manager(request: AVRequest):
 
 @router.post("/alien-vision/camera-manager/probe", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_camera_manager_probe(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     if set(body)!={"camera"} or not isinstance(body["camera"],str):
         return JSONResponse(status_code=400,content={"message":"Pedido inválido."})
     try:return JSONResponse(content=av_camera_discover(request.app.frigate_config.cameras,body["camera"]))
@@ -258,10 +260,14 @@ from frigate.api.av_camera_scanner import inventory as av_scanner_inventory, sca
 
 @router.get("/alien-vision/camera-scanner", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_camera_scanner(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     return JSONResponse(content=av_scanner_inventory(request.app.frigate_config.cameras))
 
 @router.post("/alien-vision/camera-scanner", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_camera_scan(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     if set(body)!={"subnet","confirmed"} or body["confirmed"] is not True:
         return JSONResponse(status_code=400,content={"message":"Confirma a pesquisa da tua rede local."})
     try:return JSONResponse(content=av_scanner_scan(request.app.frigate_config.cameras,body["subnet"]))
@@ -270,6 +276,8 @@ def alien_vision_camera_scan(request: AVRequest, body: dict = Body(...)):
 
 @router.post("/alien-vision/camera-scanner/preview", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_camera_preview(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_camera_preview import source, frames
     from fastapi.responses import StreamingResponse
     config=request.app.frigate_config
@@ -500,11 +508,15 @@ def alien_vision_sound_preview(request: AVRequest, body: dict = Body(...)):
 
 @router.get("/alien-vision/stream-probe", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_stream_probe_inventory(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_stream_probe import inventory
     return JSONResponse(content=inventory(request.app.frigate_config),headers={"Cache-Control":"no-store"})
 
 @router.post("/alien-vision/stream-probe", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_stream_probe(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_stream_probe import probe
     try:return JSONResponse(content=probe(request.app.frigate_config,body),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
@@ -526,6 +538,8 @@ def alien_vision_sound_manage(request: AVRequest, body: dict = Body(...)):
 # Camera Lab uses the existing admin-only scanner and preview limits.
 @router.post("/alien-vision/camera-lab/probe", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lab_probe(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_camera_scanner import lab_probe
     try:
         return JSONResponse(content=lab_probe(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
@@ -534,11 +548,15 @@ def alien_vision_lab_probe(request: AVRequest, body: dict = Body(...)):
 
 @router.get("/alien-vision/camera-lab/streams", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lab_streams(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_camera_preview import lab_streams
     return JSONResponse(content={"streams":lab_streams(request.app.frigate_config)},headers={"Cache-Control":"no-store"})
 
 @router.post("/alien-vision/camera-lab/stream", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lab_stream(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_camera_preview import lab_source, frames
     from fastapi.responses import StreamingResponse
     config=request.app.frigate_config
