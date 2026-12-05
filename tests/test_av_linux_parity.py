@@ -3,6 +3,9 @@ import asyncio
 import importlib.util
 import pathlib
 import unittest
+import tempfile
+import json
+from types import SimpleNamespace
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 def load(name, path):
@@ -13,6 +16,7 @@ def load(name, path):
 
 ptz = load("av_ptz_info_test", "alien_vision/av_ptz_info.py")
 updates = load("av_release_check_test", "scripts/check-alien-vision-linux-update.py")
+ptz_modes = load("av_ptz_mode_test", "alien_vision/av_ptz.py")
 
 class PTZTests(unittest.IsolatedAsyncioTestCase):
     async def test_late_result_is_returned_on_next_request(self):
@@ -39,6 +43,25 @@ class PTZTests(unittest.IsolatedAsyncioTestCase):
         controller = Controller()
         self.assertEqual(await guard.get(controller, "test"), {})
         self.assertEqual(await guard.get(controller, "test"), {})
+
+class CameraModeTests(unittest.TestCase):
+    def test_existing_preferences_preserved(self):
+        old_path=ptz_modes.PATH
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                ptz_modes.PATH=pathlib.Path(d)/"ptz.json"
+                ptz_modes.PATH.write_text(json.dumps({"cam":{"pan":True,"tilt":False}}))
+                cameras={"cam":SimpleNamespace(onvif=SimpleNamespace(host="local"))}
+                self.assertEqual(ptz_modes.mode("cam"),"auto")
+                ptz_modes.save({"cameras":[{"name":"cam","pan":True,"tilt":False,"mode":"fixed"}]},cameras)
+                self.assertEqual(ptz_modes.mode("cam"),"fixed")
+                ptz_modes.save({"cameras":[{"name":"cam","pan":False,"tilt":True}]},cameras)
+                self.assertEqual(ptz_modes.mode("cam"),"fixed")
+                self.assertEqual(ptz_modes.invert_direction("cam","move_up"),"move_down")
+                with self.assertRaises(ValueError):
+                    ptz_modes.save({"cameras":[{"name":"cam","pan":False,"tilt":True,"mode":"invalid"}]},cameras)
+            finally:
+                ptz_modes.PATH=old_path
 
 class ReleaseTests(unittest.TestCase):
     def release(self, version, **kwargs):
