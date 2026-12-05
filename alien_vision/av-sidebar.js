@@ -231,6 +231,51 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
 
     const p=preferences(camera);for(const b of control.querySelectorAll("button")){const kind=controlKind(b);if(kind)b.classList.toggle("av-control-hidden",!p[kind]);}
   }
+  // A slow ONVIF camera must not look as if it has no PTZ support.
+  let ptzStatus=null,ptzCamera="",ptzChecked=0,ptzBusy=false,ptzGeneration=0;
+  function reconcilePtzStatus(){
+    const camera=!active?currentCamera():"";
+    const page=document.getElementById("pageRoot");
+    const toolbar=page?.querySelector('div[class*="bottom-[10%]"].select-none');
+    if(camera!==ptzCamera){ptzCamera=camera;ptzChecked=0;ptzGeneration++;ptzStatus?.remove();ptzStatus=null;}
+    if(!camera||!page||toolbar){ptzStatus?.remove();ptzStatus=null;return;}
+    if(document.hidden||ptzBusy||Date.now()-ptzChecked<15000)return;
+    ptzBusy=true;ptzChecked=Date.now();const generation=ptzGeneration;
+    (async()=>{
+      try{
+        const opts={credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(10000)};
+        const cfg=await fetch(new URL("api/config",root),opts);
+        if(!cfg.ok)return;
+        const config=await cfg.json();
+        if(!config?.cameras?.[camera]?.onvif?.host)return;
+        const res=await fetch(new URL("api/"+encodeURIComponent(camera)+"/ptz/info",root),{...opts,signal:AbortSignal.timeout(10000)});
+        const info=res.ok?await res.json():{};
+        if(generation!==ptzGeneration||currentCamera()!==camera||active||!page.isConnected||page.querySelector('div[class*="bottom-[10%]"].select-none'))return;
+        if(!ptzStatus?.isConnected){
+          ptzStatus=document.createElement("button");ptzStatus.type="button";ptzStatus.setAttribute("role","status");
+          ptzStatus.style.cssText="position:absolute;right:12px;bottom:18%;z-index:5;padding:8px 12px;border:1px solid #c18a32;border-radius:8px;background:#302818;color:#fff";
+          ptzStatus.onclick=()=>location.reload();
+          page.append(ptzStatus);
+        }
+        const ready=Array.isArray(info.features)&&info.features.length>0;
+        ptzStatus.textContent=ready?"PTZ disponível — recarregar controlos":"PTZ indisponível — tentar novamente";
+        ptzStatus.title="Apenas recarrega esta página. Não reinicia o NVR.";
+      }catch{}finally{ptzBusy=false;}
+    })();
+  }
+  async function chooseControlSettings(){
+    const card=modalCard("Botões e proporção da câmara");
+    const msg=document.createElement("p");msg.textContent="A consultar câmaras…";card.append(msg);
+    try{
+      const res=await fetch(new URL("api/config",root),{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if(!res.ok)throw Error();
+      const config=await res.json();
+      if(!card.isConnected)return;
+      msg.textContent="Escolhe a câmara a configurar.";
+      for(const camera of Object.keys(config.cameras||{}))actionButton(card,camera,()=>openControlSettings(camera));
+    }catch{msg.textContent="Não foi possível consultar as câmaras.";}
+    actionButton(card,"Fechar",dismissModal);
+  }
   let sessionBanner=null,sessionBusy=false,lastSessionCheck=0;
   function sessionWarning(){if(sessionBanner?.isConnected)return;sessionBanner=document.createElement("div");sessionBanner.className="av-session-warning";sessionBanner.setAttribute("role","alert");sessionBanner.textContent="Sessão Home Assistant expirada (401). Reabre o ALIEN VISION para recuperar a sessão.";const b=document.createElement("button");b.type="button";b.textContent="Reabrir através do HA";b.onclick=()=>{try{if(window.parent!==window&&window.parent.location.origin===location.origin){window.parent.location.reload();return;}}catch{}alert("Volta ao menu do Home Assistant e abre novamente ALIEN VISION.");};sessionBanner.append(b);document.body.append(sessionBanner);}
   async function checkSession(){if(document.hidden||sessionBusy||Date.now()-lastSessionCheck<30000||!root.pathname.includes("/api/hassio_ingress/"))return;sessionBusy=true;lastSessionCheck=Date.now();try{const r=await fetch(new URL("api/version",root),{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});if(r.status===401)sessionWarning();else if(r.ok){sessionBanner?.remove();sessionBanner=null;}}catch{}finally{sessionBusy=false;}}
@@ -257,7 +302,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         for(const span of item.querySelectorAll("span"))if(["Reiniciar Frigate","Reiniciar ALIEN VISION"].includes(span.textContent.trim())&&span.children.length===0)span.textContent="Reiniciar";
       }
     }
-    reconcileLight();reconcilePatrol();reconcileMobile();reconcileControls();
+    reconcileLight();reconcilePatrol();reconcileMobile();reconcileControls();reconcilePtzStatus();
     document.querySelector(".av-hub-launch")?.remove();
     const aside = document.querySelector("aside.scrollbar-container");
     if (aside) {
@@ -294,6 +339,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         const button=document.createElement("button");button.type="button";button.className="av-settings-menu";button.dataset.avSettingsKind=kind;button.textContent=label;
         button.addEventListener("click",()=>showPanel(kind));group.append(button);
       }
+      const controls=document.createElement("button");controls.type="button";controls.className="av-settings-menu";controls.textContent="Botões e proporção das câmaras";controls.onclick=chooseControlSettings;group.append(controls);
       const face=document.createElement("a");face.className="av-settings-menu";face.href=new URL("faces",root).href;face.textContent="Biblioteca de faces";group.append(face);
       const classify=document.createElement("a");classify.className="av-settings-menu";classify.href=new URL("classification",root).href;classify.textContent="Classificação nativa";group.append(classify);
       nativeSettingsMenu.append(group);
