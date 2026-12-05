@@ -14,7 +14,7 @@ def theme_html(text):
     # Keep module descriptions, but remove obsolete per-module version labels.
     def heading(m):
         inner=re.sub(r"\s*[·•|]\s*v?0\.1\.\d+\b","",m.group(2))
-        inner=re.sub(r"\bv0\.1\.\d+\b","v0.1.68",inner)
+        inner=re.sub(r"\bv0\.1\.\d+\b","v0.1.69",inner)
         inner=inner.replace("CONFIGURAÇÃO DAS CÂMARAS","Configuração das câmaras")
         return m.group(1)+inner+m.group(3)
     text=re.sub(r"(<(?:h1|small)\b[^>]*>)(.*?)(</(?:h1|small)>)",heading,text,flags=re.S|re.I)
