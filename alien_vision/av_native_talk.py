@@ -244,6 +244,7 @@ def play(cameras,executable,body):
     name=audio.sound_name(body["name"])
     engine=body["engine"]
     if not isinstance(engine,str) or engine not in ENGINES:raise ValueError("Motor inválido.")
+    if os.environ.get("ALIEN_VISION_STANDALONE")=="1" and engine!="native":raise ValueError("Linux: apenas o motor DVR-IP local está disponível nesta versão.")
     return run(cameras,executable,camera,engine,lambda:prepare(executable,name))
 
 def run(cameras,executable,camera,engine,prepare_audio):
@@ -252,11 +253,24 @@ def run(cameras,executable,camera,engine,prepare_audio):
         if ACTIVE:raise ValueError("Já existe uma reprodução direta em curso.")
         ACTIVE[camera]=cancel
     try:
-        with audio.LOCK:
-            mapped=audio.validate_entity("speaker",audio.read().get(camera,{}).get("speaker",""))
-            if not mapped:raise ValueError("Associa primeiro o altifalante autorizado.")
-            state=audio.entity_state(mapped)
-            if not state["available"] or state.get("state")!="idle":raise ValueError("Altifalante indisponível ou ocupado.")
+        if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
+            # The direct local motor no longer requires a Supervisor speaker.
+            # Only an explicitly selected, previously identified ICSee camera
+            # that advertises talk is eligible. Revalidate before transmitting.
+            known=cm.cached_hardware(cameras,camera)
+            if not known or known.get("capabilities",{}).get("talk") is not True:
+                raise ValueError("Identifica primeiro uma câmara ICSee com intercomunicador suportado.")
+            fresh=cm.discover(cameras,camera)
+            if (not fresh.get("authenticated") or
+                fresh.get("hardware",{}).get("serial")!=known["hardware"]["serial"] or
+                fresh.get("capabilities",{}).get("talk") is not True):
+                raise ValueError("Identidade ou capacidade de áudio não confirmada. Nenhum som enviado.")
+        else:
+            with audio.LOCK:
+                mapped=audio.validate_entity("speaker",audio.read().get(camera,{}).get("speaker",""))
+                if not mapped:raise ValueError("Associa primeiro o altifalante autorizado.")
+                state=audio.entity_state(mapped)
+                if not state["available"] or state.get("state")!="idle":raise ValueError("Altifalante indisponível ou ocupado.")
         config=cameras[camera].onvif
         host=cm.target(config.host)
         if not config.user:raise ValueError("Credenciais da câmara não configuradas.")
