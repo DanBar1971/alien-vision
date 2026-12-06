@@ -372,6 +372,25 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     return candidates;
   }
   style.textContent+='[data-av-unified-camera-group] [data-sidebar="menu-sub"]{display:none!important}[data-av-unified-cameras]>svg{visibility:hidden}';
+  style.textContent += `
+/* Native settings navigation must look enabled when it really is enabled.
+   Keep the dimmed treatment on genuinely disabled or unavailable controls. */
+#pageRoot [data-sidebar="sidebar"] [data-sidebar="menu-button"]:not(:disabled):not([aria-disabled="true"]),
+#pageRoot [data-sidebar="sidebar"] [data-sidebar="menu-sub-button"]:not(:disabled):not([aria-disabled="true"]),
+#pageRoot [data-av-unified-cameras]:not(:disabled):not([aria-disabled="true"]){
+  color:hsl(var(--foreground,0 0% 95%))!important;opacity:1!important;
+}
+#pageRoot [data-sidebar="sidebar"] [data-sidebar="menu-button"]:not(:disabled):not([aria-disabled="true"]) > div,
+#pageRoot [data-av-unified-cameras] > div {color:inherit!important}
+body[data-av-module] #pageRoot [data-sidebar="menu-button"][data-active="true"]:not([data-av-unified-cameras]){
+  background:transparent!important;font-weight:normal!important;
+}
+body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras]{
+  background:hsl(var(--selected,228 89% 63%))!important;color:white!important;font-weight:600!important;border-radius:6px;
+}
+.av-native-group-label{color:hsl(var(--foreground,0 0% 95%))!important;opacity:.82}
+`;
+
   function reconcile() {
     hideFrigatePlus();
     // Limit rebranding to the native menu; leave upstream credit elsewhere intact.
