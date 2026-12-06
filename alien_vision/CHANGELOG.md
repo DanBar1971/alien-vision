@@ -1,3 +1,9 @@
+## 0.1.75 — Automatic Update Channel
+
+- Refresh release discovery automatically on opening the Update Center, subject to the existing host cooldown and verified update state.
+- Keep explicit administrator installation consent, signature checks, backup and rollback.
+- Refresh versioned camera manager assets; preserve camera configuration. No new proprietary PTZ driver in this maintenance release.
+
 ## 0.1.74 — Unified Camera Manager (candidate)
 
 - Central Cameras entry with Add camera, list, buttons and aspect preferences for the selected camera, hardware and capabilities.
