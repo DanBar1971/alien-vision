@@ -102,3 +102,25 @@ Sources:
 - Full regression table against HA baseline, documented not supported vs pending.
 - No new release marked stable until its advertised features pass. Publish via
   existing signed updater. No extra routine SSH commands and no OS restart.
+
+## Additional candidate scope (local Tapo + NEXO parity)
+- Add temporary direct Tapo preview in Camera Lab using the installed go2rtc
+  tapo source and TCP 8800. An explicit local IP and a successful recent port
+  test are required. Separate SD/HD, temporary private config, bounded preview,
+  no persistent streams or camera credentials, no cloud API request, no
+  recording by default. Camera battery life and real C610 compatibility remain
+  to be verified. Test the local camera while Internet is unavailable only
+  with the owner's explicit approval.
+- References: https://github.com/William-De71/gladys-tapo (reports C610 end-to-end),
+  https://github.com/AlexxIT/go2rtc/blob/master/internal/tapo/README.md
+  (tapo protocol and authentication; exact installed binary must be tested).
+- Restore explicit authenticated LAN NEXO server configuration, manual object
+  training/testing, known plate library and opt-in vehicle OCR dispatch.
+  Do not auto-authorize any migrated dispatch setting. The local hybrid model
+  must already be installed in standalone mode; no implicit runtime download.
+- Keep existing signed two-stage host controller; 0.1.70 one-button browser
+  orchestration can install this candidate. Closing the page during preparation
+  cancels the browser's automatic apply request; prepared image remains available.
+  Full server-side orchestration, hardware control parity, long/continuous
+  battery-camera streaming, Xiaomi/Tuya proprietary drivers, facial HD reliability,
+  physical audio playback, and real package detector remain unverified or pending.
