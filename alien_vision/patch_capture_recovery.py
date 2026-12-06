@@ -67,7 +67,7 @@ def patch(s):
         self.camera_fps.value = 0
         self.skipped_fps.value = 0
 '''+s[b:]
-    once("    def start_ffmpeg_detect(self):\\n        ffmpeg_cmd = [",'''    def start_ffmpeg_detect(self):
+    once("    def start_ffmpeg_detect(self):\n        ffmpeg_cmd = [",'''    def start_ffmpeg_detect(self):
         if (self.capture_thread is not None and self.capture_thread.is_alive()) or (
             self.ffmpeg_detect_process is not None and self.ffmpeg_detect_process.poll() is None
         ):
