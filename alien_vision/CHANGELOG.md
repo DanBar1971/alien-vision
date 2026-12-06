@@ -1,3 +1,9 @@
+## 0.1.72 — Camera Lab & Update Repair (candidate)
+
+- Inline Tapo test results, live image, bounded fresh TCP 8800 check, explicit diagnostic stages and copyable credential-free results.
+- No continuous recording or automatic camera onboarding. A responding TCP port is not proof of authentication or video support.
+- Sequential release discovery fix; existing host updater requires separate trusted maintenance. Signed production release and real Dell/C610 tests pending.
+
 ## 0.1.65 — Monitor & Export visibility fix
 
 - Fix global and camera-specific Settings filtering by stable section IDs instead of positional indices. Monitor and migration controls visible in HA embedded global settings.

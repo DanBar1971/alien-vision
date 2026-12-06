@@ -1,5 +1,6 @@
 """Offline Tapo preview validation. No real camera access."""
 import time
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -23,11 +24,25 @@ class TapoPreviewTests(unittest.TestCase):
             with self.subTest(body=body),self.assertRaises(ValueError):
                 p.tapo_source(self.cams,body)
 
-    def test_recent_port_probe_required(self):
+    def test_negative_scan_does_not_block_fresh_probe(self):
         for candidate in ((time.monotonic()-10000,(8800,)),(time.monotonic(),(554,))):
             p.scanner.LAB_CANDIDATES[self.body["ip"]]=candidate
-            with self.assertRaises(ValueError):
-                p.tapo_source(self.cams,self.body)
+            self.assertTrue(p.tapo_source(self.cams,self.body).startswith("tapo://"))
+        p.scanner.LAB_CANDIDATES.clear()
+        self.assertTrue(p.tapo_source(self.cams,self.body).startswith("tapo://"))
+
+    def test_unreachable_port_never_starts_bridge(self):
+        url=p.tapo_source(self.cams,self.body)
+        with patch.object(p,"tapo_port_open",return_value=False) as probe, patch.object(p.subprocess,"Popen") as start:
+            data=[json.loads(line) for line in p.tapo_frames("ffmpeg",url)]
+        probe.assert_called_once_with("192.168.10.3")
+        start.assert_not_called()
+        self.assertEqual([x["status"] for x in data],["checking_port","port_unreachable"])
+
+    def test_port_retries_are_bounded(self):
+        with patch.object(p.socket,"create_connection",side_effect=OSError) as connect, patch.object(p.time,"sleep"):
+            self.assertFalse(p.tapo_port_open("192.168.10.3"))
+            self.assertEqual(connect.call_count,3)
 
 if __name__=="__main__":
     unittest.main()

@@ -14,7 +14,7 @@ import tempfile
 import socket
 import secrets
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 try:
     from frigate.api import av_camera_scanner as scanner
 except ImportError:
@@ -165,12 +165,20 @@ def tapo_source(cameras,body):
     except ValueError:raise ValueError("IP inválido.") from None
     if not any(addr in ipaddress.ip_network(n) and addr not in (ipaddress.ip_network(n).network_address,ipaddress.ip_network(n).broadcast_address) for n in scanner.networks(cameras)):
         raise ValueError("IP fora da rede local configurada.")
-    candidate=scanner.LAB_CANDIDATES.get(ip)
-    if not candidate or time.monotonic()-candidate[0]>scanner.CANDIDATE_TTL or 8800 not in candidate[1]:
-        raise ValueError("Testa primeiro as portas; a porta Tapo 8800 tem de responder.")
+    # Battery devices may wake after an earlier scan. Probe again before login.
     return "tapo://"+quote(password,safe="")+"@"+str(addr)+":8800?subtype="+str(subtype)
 
 TAPO_LOCK=threading.Lock()
+
+def tapo_port_open(ip):
+    """At most three short connections to the validated camera IP."""
+    for attempt in range(3):
+        try:
+            with socket.create_connection((ip,8800),timeout=0.8):
+                return True
+        except OSError:
+            if attempt<2:time.sleep(0.4)
+    return False
 
 def tapo_frames(executable,url):
     from frigate.api import av_stream_probe as bridge
@@ -178,6 +186,10 @@ def tapo_frames(executable,url):
         yield line({"status":"busy"});return
     process=None
     try:
+        yield line({"status":"checking_port"})
+        if not tapo_port_open(urlsplit(url).hostname):
+            yield line({"status":"port_unreachable"});return
+        yield line({"status":"port_open"})
         with tempfile.TemporaryDirectory(prefix="av-tapo-preview-") as directory:
             port=bridge.free_port()
             name="av_"+secrets.token_hex(12)
@@ -191,12 +203,13 @@ def tapo_frames(executable,url):
                 deadline=time.monotonic()+4
                 while time.monotonic()<deadline:
                     if process.poll() is not None:
-                        yield line({"status":"unavailable"});return
+                        yield line({"status":"bridge_unavailable"});return
                     try:
                         with socket.create_connection(("127.0.0.1",port),timeout=.2):break
                     except OSError:time.sleep(.1)
                 else:
-                    yield line({"status":"unavailable"});return
+                    yield line({"status":"bridge_timeout"});return
+                yield line({"status":"bridge_ready"})
                 yield from frames(executable,"rtsp://127.0.0.1:"+str(port)+"/"+name)
             finally:bridge.stop(process)
     except (OSError,ValueError,TypeError,subprocess.SubprocessError):
