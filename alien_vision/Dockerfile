@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.70
+ARG BUILD_VERSION=0.1.71
 ARG AV_STANDALONE=0
 ENV ALIEN_VISION_STANDALONE=${AV_STANDALONE}
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
@@ -72,8 +72,8 @@ COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
 COPY SOUNDS.md /opt/frigate/av-sound-credits.md
 RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0170.js
-RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-0170.js; fi
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0171.js
+RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-0171.js; fi
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0167.js
 COPY av-theme.css /opt/frigate/web/assets/av-theme-0167.css
 COPY av-native-tokens.css /opt/frigate/web/assets/av-native-tokens-0167.css
@@ -105,7 +105,7 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && python3 /tmp/patch_pt_locale.py \
     && rm /tmp/patch_pt_locale.py /tmp/pt_pt_overrides.json \
     && chmod 0755 /usr/local/bin/av-entrypoint.sh
-RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/alien-vision-settings.html /opt/frigate/web/alien-vision-cameras.html; fi
+RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/alien-vision-settings.html /opt/frigate/web/alien-vision-cameras.html /opt/frigate/web/alien-vision-scanner.html; fi
 RUN python3 /tmp/unify_ui.py && rm /tmp/unify_ui.py
 COPY test_ingress_image.py /tmp/test_ingress_image.py
 RUN python3 /tmp/test_ingress_image.py && rm /tmp/test_ingress_image.py
@@ -121,6 +121,8 @@ RUN python3 /tmp/patch_capture_recovery.py && rm /tmp/patch_capture_recovery.py 
     && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py
 COPY test_capture_recovery_image.py /tmp/test_capture_recovery_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_capture_recovery_image.py && rm /tmp/test_capture_recovery_image.py
+COPY test_tapo_preview_image.py /tmp/test_tapo_preview_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_tapo_preview_image.py && rm /tmp/test_tapo_preview_image.py
 COPY test_local_parity_image.py /tmp/test_local_parity_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_local_parity_image.py && rm /tmp/test_local_parity_image.py
 COPY test_camera_reboot_image.py /tmp/test_camera_reboot_image.py
