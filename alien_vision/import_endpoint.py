@@ -246,6 +246,19 @@ def alien_vision_camera_manager_probe(request: AVRequest, body: dict = Body(...)
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 
+@router.post("/alien-vision/camera-manager/reboot", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_camera_manager_reboot(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.av_camera_manager import reboot
+    if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    if set(body)!={"camera","ticket","confirmed"} or body["confirmed"] is not True:
+        return JSONResponse(status_code=400,content={"message":"Confirma o reinício físico da câmara."})
+    try:
+        return JSONResponse(content=reboot(request.app.frigate_config.cameras,body["camera"],body["ticket"]),headers={"Cache-Control":"no-store"})
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+
+
 @router.post("/alien-vision/camera-manager/title", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_camera_manager_title(request: AVRequest, body: dict = Body(...)):
     from frigate.api.av_camera_manager import change_title
