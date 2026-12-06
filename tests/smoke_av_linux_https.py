@@ -43,6 +43,8 @@ check("spoofed role denied", request(anonymous, HTTPS, "alien-vision/ptz",
       headers={"Remote-Role":"admin", "Remote-User":"admin"})[0], (401, 403))
 check("anonymous hardware reboot denied", request(anonymous, HTTPS, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1"})[0], (401,403))
 check("internal hardware reboot denied", request(anonymous, HTTP, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1"})[0], (403,))
+check("anonymous Tapo denied", request(anonymous, HTTPS, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1"})[0], (401,403))
+check("internal Tapo denied", request(anonymous, HTTP, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1"})[0], (403,))
 # Create ONLY disposable test accounts using the intentionally trusted internal API.
 for role in ("admin", "viewer"):
     username = "smoke_" + role + "_" + secrets.token_hex(4)
@@ -57,6 +59,7 @@ for role in ("admin", "viewer"):
     for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library"):
         check(role + " " + path, request(session, HTTPS, "alien-vision/" + path)[0], expected)
     check(role + " hardware reboot rejects nonexistent camera", request(session, HTTPS, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
+    check(role + " invalid Tapo rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     if role == "admin":
         check("admin save empty PTZ", request(session, HTTPS, "alien-vision/ptz", "PUT",
               {"cameras":[]}, {"X-CSRF-Token":"1", "Origin":"https://127.0.0.1:8971"})[0], (200,))
