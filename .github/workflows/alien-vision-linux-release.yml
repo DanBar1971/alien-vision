@@ -2,11 +2,13 @@ name: ALIEN VISION Linux automatic signed release
 on:
   push:
     branches: [alien-vision-linux-release]
+  pull_request:
+    branches: [alien-vision-linux-release]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: alien-vision-linux-production-release
+  group: alien-vision-linux-${{ github.event_name == 'pull_request' && github.ref || 'production-release' }}
   cancel-in-progress: false
 jobs:
   plan:
@@ -101,7 +103,7 @@ jobs:
           timeout 180 docker exec -i av-ci-smoke python3 - < tests/smoke_av_linux_https.py
   publish:
     needs: [plan, checks]
-    if: github.ref == 'refs/heads/alien-vision-linux-release'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/alien-vision-linux-release'
     runs-on: ubuntu-latest
     environment: alien-vision-release
     permissions:
@@ -192,5 +194,10 @@ jobs:
           assert r["draft"] and not r["prerelease"] and r["target_commitish"]==os.environ["GITHUB_SHA"]
           assert {a["name"]:a["size"] for a in r["assets"]}=={f.name:f.stat().st_size for f in p.iterdir()}
           PY
+          downloaded=$(mktemp -d "$RUNNER_TEMP/av-upload-check.XXXXXX")
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$downloaded" --pattern 'alien-vision-linux-*'
+          for f in alien-vision-linux-manifest.json alien-vision-linux-manifest.sig alien-vision-linux-upgrade.sh; do
+            cmp "$RELEASE_DIR/$f" "$downloaded/$f"
+          done
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease
