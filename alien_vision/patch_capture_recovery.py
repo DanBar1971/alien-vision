@@ -28,7 +28,10 @@ def stop_detect_reader(process, reader, logger):
             logger.error("Detection reader still active; recovery deferred.")
             return False
     if process is not None and process.stdout is not None:
-        process.stdout.close()
+        try:
+            process.stdout.close()
+        except OSError:
+            pass
     return True
 '''
 
@@ -53,7 +56,24 @@ def patch(s):
     a=s.index("        # Wait for old capture thread to fully exit",s.index("    def reset_capture_thread("))
     b=s.index("        self.logger.error(\n",a)
     s=s[:a]+s[b:]
-    once("            if not self.capture_thread.is_alive():\n", "            if self.ffmpeg_detect_process.poll() is not None or not self.capture_thread.is_alive():\n")
+    once("            if not self.capture_thread.is_alive():\n", "            if self.ffmpeg_detect_process is None or self.ffmpeg_detect_process.poll() is not None or self.capture_thread is None or not self.capture_thread.is_alive():\n")
+    # Explicit camera disable/enable and config reload must also respect the
+    # single reader invariant. Keep references if shutdown is incomplete.
+    a=s.index("        if self.capture_thread is not None and self.capture_thread.is_alive():",s.index("    def stop_all_ffmpeg("))
+    b=s.index("        for p in self.ffmpeg_other_processes[:]:",a)
+    s=s[:a]+'''        if stop_detect_reader(self.ffmpeg_detect_process, self.capture_thread, self.logger):
+            self.ffmpeg_detect_process = None
+            self.capture_thread = None
+        self.camera_fps.value = 0
+        self.skipped_fps.value = 0
+'''+s[b:]
+    once("    def start_ffmpeg_detect(self):\\n        ffmpeg_cmd = [",'''    def start_ffmpeg_detect(self):
+        if (self.capture_thread is not None and self.capture_thread.is_alive()) or (
+            self.ffmpeg_detect_process is not None and self.ffmpeg_detect_process.poll() is None
+        ):
+            self.logger.error("Previous detection reader or process still active; recovery deferred.")
+            return
+        ffmpeg_cmd = [''')
     # Timestamp only a complete frame, not an attempted blocking read.
     once("            current_frame.value = datetime.now().timestamp()\n            frame_name =", "            frame_name =")
     once("            frame_rate.update()\n", "            current_frame.value = datetime.now().timestamp()\n            frame_rate.update()\n")
