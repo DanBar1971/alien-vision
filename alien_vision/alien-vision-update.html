@@ -25,7 +25,7 @@ let status={},busy=false,plan=null,audio=null,lastCompletion="";
 const labels={idle:"Disponível",checking:"A consultar GitHub",no_candidate:"Nenhuma versão estável elegível",key_missing:"Chave pública de confiança em falta",verified:"Versão verificada; pronta para preparação",preparing:"A preparar e testar o candidato",prepared:"Candidato preparado",applying:"A instalar; a ligação poderá ser interrompida",applied:"Atualização concluída",failed:"Operação recusada ou falhou",interrupted:"Operação anterior interrompida; consulta os registos do anfitrião",host_not_installed:"Serviço de manutenção não instalado"};
 function show(id,value){$(id).textContent=value??"—"}
 function flag(value){return value===true?"Sim":value===false?"Não":"Desconhecido"}
-function eligible(s){return s.available&&!s.stale&&!s.pending&&s.web_install_enabled===true&&s.verified===true&&!!s.candidate&&["verified","prepared"].includes(s.state)}
+function eligible(s){return s.available&&!s.stale&&!s.pending&&s.web_install_enabled===true&&s.verified===true&&!!s.candidate&&/^[a-f0-9]{40}$/.test(s.source_commit||"")&&["verified","prepared"].includes(s.state)}
 function matches(s,p){return p&&s.candidate===p.target&&s.source_commit===p.commit}
 function beep(){if(!$("sound").checked||!audio||audio.state!=="running")return;try{const osc=audio.createOscillator(),gain=audio.createGain();osc.frequency.value=740;gain.gain.setValueAtTime(.08,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.5);osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(audio.currentTime+.5)}catch{}}
 function render(){
@@ -48,7 +48,7 @@ async function load(){
   try{
     const r=await fetch("./api/alien-vision/update",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});
     if(!r.ok)throw Error("Serviço não disponível");status=await r.json();render();
-    if(plan&&["failed","interrupted"].includes(status.state)){plan=null;render();return;}
+    if(plan&&["failed","interrupted","no_candidate","key_missing"].includes(status.state)){plan=null;render();return;}
     if(plan?.stage==="prepare"&&status.state==="prepared"&&eligible(status)){
       if(!matches(status,plan)){plan=null;render();show("state","A versão preparada mudou. Confirma novamente antes de instalar.");return;}
       plan.stage="apply";await request("apply",plan.target);
@@ -72,7 +72,7 @@ $("check").onclick=()=>request("check");
 $("update").onclick=async()=>{
   if(!eligible(status)||plan||busy)return;
   if(!confirm("Atualizar ALIEN VISION para "+status.candidate+"? A versão será preparada e testada. Se os testes passarem, será instalada e poderá interromper as gravações durante a troca. Não reinicia o computador."))return;
-  if($("sound").checked){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();await audio.resume()}catch{}}
+  if($("sound").checked){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();void audio.resume().catch(()=>{})}catch{}}
   const action=status.state==="prepared"?"apply":"prepare";
   plan={target:status.candidate,commit:status.source_commit,stage:action};render();
   await request(action,plan.target);
