@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0170.js"
+asset = "/assets/av-sidebar-0171.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert result.index("av-theme-0167.css")>result.split("</head>",1)[0].rfind("</style>"), uri
             if uri == "/alien-vision-scanner.html":
                 assert 'id="camera-lab"' in result and 'id="camera-scanner"' in result
-                assert "camera-lab/ha-snapshot" in result and "camera-lab/stream" in result
+                assert "camera-lab/ha-snapshot" in result and "camera-lab/stream" in result and "camera-lab/tapo" in result
         print("NGINX IMAGE SMOKE: actual Ingress URL rewrite, JS asset, logo and both panels verified")
     finally:
         proc.terminate()
