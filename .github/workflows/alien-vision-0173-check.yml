@@ -18,4 +18,25 @@ jobs:
       - run: python alien_vision/test_tapo_lab_browser.py
       - run: python -m py_compile alien_vision/av_camera_enroll.py alien_vision/test_tapo_enroll_image.py
       - run: python tests/test_av_linux_parity.py
+      - run: python tests/test_av_release_verification.py
+      - run: python tests/test_av_update_bridge.py
       - run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=0.1.73 --build-arg AV_STANDALONE=1 -t alien-vision-ci:0.1.73 alien_vision
+      - name: Isolated HTTPS runtime smoke
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          work=$(mktemp -d)
+          mkdir "$work/config" "$work/media" "$work/tls"
+          printf 'mqtt:\n  enabled: false\ncameras: {}\nauth:\n  enabled: true\n' > "$work/config/config.yml"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=av-smoke' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls/privkey.pem" -out "$work/tls/fullchain.pem" >/dev/null 2>&1
+          trap 'docker rm -f av-ci-smoke >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+          docker run -d --name av-ci-smoke --network none --restart no --shm-size 256m --cpus=1.5 --tmpfs /tmp/cache:size=536870912 --mount "type=bind,src=$work/config,dst=/config" --mount "type=bind,src=$work/media,dst=/av_media" --mount "type=bind,src=$work/tls,dst=/etc/letsencrypt/live/frigate,readonly" alien-vision-ci:0.1.73
+          healthy=0
+          for i in $(seq 1 120); do
+            state=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' av-ci-smoke)
+            if [[ "$state" == healthy ]]; then healthy=1; break; fi
+            if [[ "$state" == exited || "$state" == dead ]]; then break; fi
+            sleep 2
+          done
+          if [[ "$healthy" != 1 ]]; then echo "Isolated candidate not healthy"; exit 1; fi
+          timeout 180 docker exec -i av-ci-smoke python3 - < tests/smoke_av_linux_https.py

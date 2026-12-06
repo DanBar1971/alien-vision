@@ -1,5 +1,8 @@
 """Explicit Tapo enrollment for the standalone admin. No automatic restart."""
 import hashlib
+import base64
+import cv2
+import numpy as np
 import json
 import re
 import threading
@@ -30,14 +33,23 @@ def verified_source(config,raw_url):
             for chunk in session:
                 data=json.loads(chunk)
                 if data.get("jpeg"):
-                    return source
+                    try:
+                        frame=cv2.imdecode(np.frombuffer(base64.b64decode(data["jpeg"],validate=True),dtype=np.uint8),cv2.IMREAD_COLOR)
+                        if frame is not None:
+                            height,width=frame.shape[:2]
+                            if 32<=width<=4096 and 32<=height<=4096 and width%2==0 and height%2==0:
+                                return source,width,height
+                    except (ValueError,TypeError,cv2.error):
+                        pass
                 if data.get("status") in ("busy","port_unreachable","bridge_timeout","bridge_unavailable"):
                     raise ValueError("Não foi possível testar a credencial local; acorda a câmara e tenta novamente.")
         finally:
             session.close()
     raise ValueError("Não foi possível validar a credencial derivada; nenhuma alteração guardada.")
 
-def merge(raw,name,source,mode):
+def merge(raw,name,source,mode,width=640,height=360):
+    if type(width) is not int or type(height) is not int or not (32<=width<=4096 and 32<=height<=4096 and width%2==0 and height%2==0):
+        raise ValueError("Dimensões de vídeo inválidas.")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name):
         raise ValueError("Nome da câmara inválido.")
     if mode not in ("battery","nvr") or not re.fullmatch(r"tapo://admin:(?:[A-F0-9]{32}|[A-F0-9]{64})@[0-9.]+:8800\?subtype=[01]",source):
@@ -70,10 +82,10 @@ def merge(raw,name,source,mode):
                     if str(e).startswith("Já existe"):raise
     streams[name]=[source]
     if mode=="nvr":
-        # Explicit output scale, not a claim about the native camera resolution.
+        # Use the dimensions of the decoded, scaled preview; do not assume 16:9.
         cameras[name]={"enabled":True,"ffmpeg":{"inputs":[{"path":"rtsp://127.0.0.1:8554/"+name,"input_args":"preset-rtsp-restream","roles":["detect"]}]},
                        "live":{"streams":{"Tapo":name}},
-                       "detect":{"enabled":False,"width":640,"height":360,"fps":5},
+                       "detect":{"enabled":False,"width":width,"height":height,"fps":5},
                        "motion":{"enabled":False},"record":{"enabled":False},"audio":{"enabled":False},
                        "audio_transcription":{"enabled":False},"snapshots":{"enabled":False},"birdseye":{"enabled":False},
                        "face_recognition":{"enabled":False},"lpr":{"enabled":False},
@@ -99,11 +111,11 @@ def enroll(config,body,path,validate,restricted):
             raise ValueError("Configuração demasiado grande.")
         # Validate duplicates and structure before making any network request.
         merge(raw,name,next(candidate_sources(url)),mode)
-        source=verified_source(config,url)
+        source,width,height=verified_source(config,url)
         with FileLock(str(path)+".lock",timeout=5):
             if path.read_text(encoding="utf-8")!=raw:
                 raise ValueError("A configuração mudou durante o teste. Volta a tentar.")
-            updated=merge(raw,name,source,mode)
+            updated=merge(raw,name,source,mode,width,height)
             try:
                 validate(updated)
                 if restricted(raw,updated) is not None:
