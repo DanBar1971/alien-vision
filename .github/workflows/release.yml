@@ -7,6 +7,8 @@ on:
 
 jobs:
   release:
+    # Standalone ALIEN releases contain signed local-build installers, not upstream registry images.
+    if: ${{ !startsWith(github.ref_name, 'av-linux-v') }}
     runs-on: ubuntu-latest
 
     steps:
