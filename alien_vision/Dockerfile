@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.69
+ARG BUILD_VERSION=0.1.70
 ARG AV_STANDALONE=0
 ENV ALIEN_VISION_STANDALONE=${AV_STANDALONE}
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
@@ -116,6 +116,11 @@ RUN PYTHONPATH=/opt/frigate python3 /tmp/test_hass_compat_image.py && rm /tmp/te
 COPY patch_ffmpeg_guard.py /tmp/patch_ffmpeg_guard.py
 RUN python3 /tmp/patch_ffmpeg_guard.py && rm /tmp/patch_ffmpeg_guard.py \
     && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py /opt/frigate/frigate/events/audio.py /opt/frigate/frigate/util/restart_backoff.py
+COPY patch_capture_recovery.py /tmp/patch_capture_recovery.py
+RUN python3 /tmp/patch_capture_recovery.py && rm /tmp/patch_capture_recovery.py \
+    && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py
+COPY test_capture_recovery_image.py /tmp/test_capture_recovery_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_capture_recovery_image.py && rm /tmp/test_capture_recovery_image.py
 COPY test_camera_reboot_image.py /tmp/test_camera_reboot_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_camera_reboot_image.py && rm /tmp/test_camera_reboot_image.py
 COPY test_face_hd_image.py /tmp/test_face_hd_image.py
