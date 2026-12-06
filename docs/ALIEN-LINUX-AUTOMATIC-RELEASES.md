@@ -1,0 +1,7 @@
+# Automatic Linux releases
+
+The dedicated alien-vision-linux-release branch is the production publication channel. Candidate branches do not receive the signing secret. Every new version must have a version-specific installer pinning the already committed application source; the workflow validates the source tree, runs browser, Docker and isolated HTTPS checks before the signing job. The existing Dell public key is unchanged.
+
+One-time owner setup: create the GitHub environment alien-vision-release, restrict deployment branches to exactly alien-vision-linux-release (no tags), and add the existing private Ed25519 PEM as environment secret ALIEN_VISION_SIGNING_KEY. No repository-wide secret. Never commit or paste the key into chat. This changes the trust model from offline signing to GitHub-hosted signing; anyone able to modify the protected release workflow/branch can potentially cause signing, so restrict repository write access and protect the branch. A local isolated signing runner is an alternative if the key must stay offline. Automatic publication does not automatically install on Dell: the administrator clicks Update and the host verifies signature, SHA-256, predecessor and performs backup/rollback. Keep the existing private-key backup.
+
+After setup rerun failed jobs in the production workflow if needed. A draft left by a failed upload requires owner inspection before retry; never overwrite existing releases/tags. Do not bypass validation.

@@ -1,0 +1,196 @@
+name: ALIEN VISION Linux automatic signed release
+on:
+  push:
+    branches: [alien-vision-linux-release]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alien-vision-linux-production-release
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      predecessor: ${{ steps.plan.outputs.predecessor }}
+      source: ${{ steps.plan.outputs.source }}
+      installer: ${{ steps.plan.outputs.installer }}
+      blob: ${{ steps.plan.outputs.blob }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess
+          version = re.search(r'^version: "([0-9]+\.[0-9]+\.[0-9]+)"$', pathlib.Path("alien_vision/config.yaml").read_text(), re.M).group(1)
+          installer = "scripts/upgrade-alien-vision-" + version.replace(".","") + ".sh"
+          text = pathlib.Path(installer).read_text()
+          def field(key, pattern):
+              match = re.findall("^"+key+"="+pattern+"$",text,re.M)
+              if len(match)!=1: raise SystemExit("Unexpected installer field "+key)
+              return match[0]
+          previous = field("OLD",r"alien-vision-local:([0-9]+\.[0-9]+\.[0-9]+)")
+          target = field("NEW",r"alien-vision-local:([0-9]+\.[0-9]+\.[0-9]+)")
+          source = field("SOURCE",r"([0-9a-f]{40})")
+          if version!=target or tuple(map(int,previous.split(".")))>=tuple(map(int,version.split("."))):
+              raise SystemExit("Version mismatch")
+          subprocess.run(["git","merge-base","--is-ancestor",source,"HEAD"],check=True)
+          subprocess.run(["git","diff","--exit-code",source,"HEAD","--","alien_vision","tests"],check=True)
+          blob=subprocess.check_output(["git","hash-object","--no-filters",installer],text=True).strip()
+          subprocess.run(["bash","-n",installer],check=True)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              for k,v in dict(version=version,predecessor=previous,source=source,installer=installer,blob=blob).items():
+                  print(f"{k}={v}",file=out)
+          PY
+  checks:
+    needs: plan
+    env:
+      AV_VERSION: ${{ needs.plan.outputs.version }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python alien_vision/test_tapo_lab_browser.py
+      - run: python -m py_compile alien_vision/av_camera_enroll.py alien_vision/test_tapo_enroll_image.py
+      - run: python alien_vision/test_unified_cameras_browser.py
+      - run: python alien_vision/test_update_autocheck_browser.py
+      - run: bash -n "scripts/upgrade-alien-vision-${AV_VERSION//./}.sh"
+      - run: python tests/test_av_linux_parity.py
+      - run: python tests/test_av_release_verification.py
+      - run: python tests/test_av_update_bridge.py
+      - run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=1 -t alien-vision-ci:${AV_VERSION} alien_vision
+      - name: Isolated HTTPS runtime smoke
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          work=$(mktemp -d)
+          mkdir "$work/config" "$work/media" "$work/tls"
+          printf 'mqtt:\n  enabled: false\ncameras: {}\nauth:\n  enabled: true\n' > "$work/config/config.yml"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=av-smoke' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls/privkey.pem" -out "$work/tls/fullchain.pem" >/dev/null 2>&1
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            docker rm -f av-ci-smoke >/dev/null 2>&1 || true
+            # The disposable container creates root-owned files in this unique temp directory.
+            if ! sudo rm -rf -- "$work"; then
+              echo "Failed to clean isolated CI directory" >&2
+              if [[ "$rc" == 0 ]]; then rc=1; fi
+            fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          docker run -d --name av-ci-smoke --network none --restart no --shm-size 256m --cpus=1.5 --tmpfs /tmp/cache:size=536870912 --mount "type=bind,src=$work/config,dst=/config" --mount "type=bind,src=$work/media,dst=/av_media" --mount "type=bind,src=$work/tls,dst=/etc/letsencrypt/live/frigate,readonly" alien-vision-ci:${AV_VERSION}
+          healthy=0
+          for i in $(seq 1 120); do
+            state=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' av-ci-smoke)
+            if [[ "$state" == healthy ]]; then healthy=1; break; fi
+            if [[ "$state" == exited || "$state" == dead ]]; then break; fi
+            sleep 2
+          done
+          if [[ "$healthy" != 1 ]]; then echo "Isolated candidate not healthy"; exit 1; fi
+          timeout 180 docker exec -i av-ci-smoke python3 - < tests/smoke_av_linux_https.py
+  publish:
+    needs: [plan, checks]
+    if: github.ref == 'refs/heads/alien-vision-linux-release'
+    runs-on: ubuntu-latest
+    environment: alien-vision-release
+    permissions:
+      contents: write
+    env:
+      AV_VERSION: ${{ needs.plan.outputs.version }}
+      AV_PREVIOUS: ${{ needs.plan.outputs.predecessor }}
+      AV_SOURCE: ${{ needs.plan.outputs.source }}
+      AV_INSTALLER: ${{ needs.plan.outputs.installer }}
+      AV_BLOB: ${{ needs.plan.outputs.blob }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Confirm stable predecessor and unused target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/av-linux-v$AV_PREVIOUS" > "$RUNNER_TEMP/av-previous.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/av-releases.json"
+          python3 - <<'PY'
+          import os,json,pathlib,re
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          prev=json.loads((root/"av-previous.json").read_text())
+          releases=json.loads((root/"av-releases.json").read_text())
+          required={"alien-vision-linux-manifest.json","alien-vision-linux-manifest.sig","alien-vision-linux-upgrade.sh"}
+          assert not prev["draft"] and not prev["prerelease"] and required=={x["name"] for x in prev["assets"]}
+          def version(tag):
+              return tuple(map(int,tag.removeprefix("av-linux-v").split(".")))
+          stable=[version(r["tag_name"]) for r in releases if not r["draft"] and not r["prerelease"] and re.fullmatch(r"av-linux-v[0-9]+\.[0-9]+\.[0-9]+",r["tag_name"])]
+          assert max(stable)==version("av-linux-v"+os.environ["AV_PREVIOUS"]), "Predecessor is not the latest stable Linux release"
+          assert not any(r["tag_name"]=="av-linux-v"+os.environ["AV_VERSION"] for r in releases), "Target release already exists"
+          PY
+          if git ls-remote --exit-code origin "refs/tags/av-linux-v$AV_VERSION" >/dev/null; then echo "Target tag exists; refusing overwrite"; exit 1; else rc=$?; [[ $rc == 2 ]]; fi
+      - name: Sign exact tested installer
+        id: sign
+        env:
+          AV_SIGNING_KEY: ${{ secrets.ALIEN_VISION_SIGNING_KEY }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          if [[ -z "$AV_SIGNING_KEY" ]]; then echo "::error::One-time signing environment setup is required."; exit 1; fi
+          keydir=$(mktemp -d "$RUNNER_TEMP/av-key.XXXXXX")
+          trap 'rm -rf -- "$keydir"' EXIT
+          printf '%s\n' "$AV_SIGNING_KEY" > "$keydir/private.pem"
+          unset AV_SIGNING_KEY
+          openssl pkey -in "$keydir/private.pem" -pubout -out "$keydir/public.pem"
+          openssl pkey -pubin -in "$keydir/public.pem" -outform DER -out "$keydir/public.der"
+          python3 - "$keydir" <<'PY'
+          import pathlib,hashlib,sys
+          p=pathlib.Path(sys.argv[1])
+          expected="3eae495248853df6383a0cb81a9e21187f1d06f373f909d89a0a4896069457eb"
+          pem=(p/"public.pem").read_bytes()
+          assert expected in {hashlib.sha256(x).hexdigest() for x in [(p/"public.der").read_bytes(),pem,pem.replace(b"\n",b"\r\n")]}, "Signing key differs from Dell trust anchor"
+          PY
+          output=$(mktemp -d "$RUNNER_TEMP/av-release.XXXXXX")
+          git show "$GITHUB_SHA:$AV_INSTALLER" > "$output/alien-vision-linux-upgrade.sh"
+          [[ $(git hash-object --no-filters "$output/alien-vision-linux-upgrade.sh") == "$AV_BLOB" ]]
+          bash -n "$output/alien-vision-linux-upgrade.sh"
+          python3 - "$output" <<'PY'
+          import pathlib,sys,os,json,hashlib
+          p=pathlib.Path(sys.argv[1])
+          data=dict(schema="alien-vision-linux-update-v1",version=os.environ["AV_VERSION"],from_version=os.environ["AV_PREVIOUS"],architecture="amd64",source_commit=os.environ["AV_SOURCE"],installer="alien-vision-linux-upgrade.sh",installer_sha256=hashlib.sha256((p/"alien-vision-linux-upgrade.sh").read_bytes()).hexdigest())
+          (p/"alien-vision-linux-manifest.json").write_text(json.dumps(data,separators=(",",":"))+"\n",encoding="utf-8")
+          PY
+          openssl pkeyutl -sign -inkey "$keydir/private.pem" -rawin -in "$output/alien-vision-linux-manifest.json" -out "$output/alien-vision-linux-manifest.sig"
+          [[ $(wc -c < "$output/alien-vision-linux-manifest.sig") == 64 ]]
+          openssl pkeyutl -verify -pubin -inkey "$keydir/public.pem" -rawin -in "$output/alien-vision-linux-manifest.json" -sigfile "$output/alien-vision-linux-manifest.sig"
+          printf 'directory=%s\n' "$output" >> "$GITHUB_OUTPUT"
+      - name: Publish stable release after verifying uploaded assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_DIR: ${{ steps.sign.outputs.directory }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tag="av-linux-v$AV_VERSION"
+          gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Install from ALIEN UPDATE CENTER."
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/av-draft.json"
+          python3 - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ["RELEASE_DIR"])
+          r=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"av-draft.json").read_text())
+          assert r["draft"] and not r["prerelease"] and r["target_commitish"]==os.environ["GITHUB_SHA"]
+          assert {a["name"]:a["size"] for a in r["assets"]}=={f.name:f.stat().st_size for f in p.iterdir()}
+          PY
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease
