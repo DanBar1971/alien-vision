@@ -332,6 +332,8 @@ def alien_vision_audio_playback_status(request: AVRequest, body: dict = Body(...
 
 @router.post("/alien-vision/audio/native", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_audio_native(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api import av_native_talk
     config=request.app.frigate_config
     try:return JSONResponse(content=av_native_talk.play(config.cameras,config.ffmpeg.ffmpeg_path,body),headers={"Cache-Control":"no-store"})
@@ -339,6 +341,8 @@ def alien_vision_audio_native(request: AVRequest, body: dict = Body(...)):
 
 @router.post("/alien-vision/audio/native-stop", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_audio_native_stop(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api import av_native_talk
     try:return JSONResponse(content=av_native_talk.stop(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
@@ -512,6 +516,8 @@ def alien_vision_history_preview(request: AVRequest, body: dict = Body(...)):
 
 @router.post("/alien-vision/audio/preview", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_sound_preview(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_audio import preview_sound
     from fastapi.responses import Response
     try:data,kind=preview_sound(body)
@@ -537,12 +543,16 @@ def alien_vision_stream_probe(request: AVRequest, body: dict = Body(...)):
 
 @router.get("/alien-vision/audio/library", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_sound_library(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_audio import sound_inventory
     try:return JSONResponse(content={"sounds":sound_inventory()},headers={"Cache-Control":"no-store"})
     except (ValueError,OSError):return JSONResponse(status_code=400,content={"message":"Biblioteca indisponível."})
 
 @router.post("/alien-vision/audio/library", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_sound_manage(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api.av_audio import sound_manage
     try:return JSONResponse(content=sound_manage(body,request.app.frigate_config.ffmpeg.ffmpeg_path),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
