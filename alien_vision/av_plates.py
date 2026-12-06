@@ -28,7 +28,7 @@ def public():
             try:p=normalize(v.get("candidate"))
             except ValueError:continue
             rows.append({**{k:v.get(k) for k in ("event_id","camera","candidate","event_time","time","mode","ms","detect_ms")},"known":p in labels,"label":labels.get(p,{}).get("label","")})
-        return {"known":[{"plate":p,**v} for p,v in sorted(labels.items())],"history":sorted(rows,key=lambda x:x["time"],reverse=True)[:d.MAX_RESULTS],"retention_hours":d.RETENTION//3600,"max_results":d.MAX_RESULTS,"dispatch_enabled":d.config()["enabled"],"mode":d.registry.read().get("processing_mode","B")}
+        return {"known":[{"plate":p,**v} for p,v in sorted(labels.items())],"history":sorted(rows,key=lambda x:x["time"],reverse=True)[:d.MAX_RESULTS],"retention_hours":d.RETENTION//3600,"max_results":d.MAX_RESULTS,"dispatch_enabled":d.config()["enabled"] and d.standalone_authorized(d.config()),"mode":d.registry.read().get("processing_mode","B")}
 
 def change(value):
     if not isinstance(value,dict) or value.get("action") not in ("save","remove"):raise ValueError("Operação inválida.")
