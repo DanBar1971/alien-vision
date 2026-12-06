@@ -21,7 +21,7 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}dt{color:var(--muted)
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-let status={},busy=false,plan=null,audio=null,lastCompletion="";
+let status={},busy=false,plan=null,audio=null,lastCompletion="",initialCheck=false;
 const labels={idle:"Disponível",checking:"A consultar GitHub",no_candidate:"Nenhuma versão estável elegível",key_missing:"Chave pública de confiança em falta",verified:"Versão verificada; pronta para preparação",preparing:"A preparar e testar o candidato",prepared:"Candidato preparado",applying:"A instalar; a ligação poderá ser interrompida",applied:"Atualização concluída",failed:"Operação recusada ou falhou",interrupted:"Operação anterior interrompida; consulta os registos do anfitrião",host_not_installed:"Serviço de manutenção não instalado"};
 function show(id,value){$(id).textContent=value??"—"}
 function flag(value){return value===true?"Sim":value===false?"Não":"Desconhecido"}
@@ -48,6 +48,10 @@ async function load(){
   try{
     const r=await fetch("./api/alien-vision/update",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});
     if(!r.ok)throw Error("Serviço não disponível");status=await r.json();render();
+    // Ask the trusted host to refresh once per page opening. Never install without a click.
+    if(!initialCheck&&status.available&&!status.stale){initialCheck=true;
+      if(!status.pending&&!plan&&!status.verified&&["idle","no_candidate","applied"].includes(status.state)&&Date.now()/1000-(status.last_check||0)>=60){await request("check");return;}
+    }
     if(plan&&["failed","interrupted","no_candidate","key_missing"].includes(status.state)){plan=null;render();return;}
     if(plan?.stage==="prepare"&&status.state==="prepared"&&eligible(status)){
       if(!matches(status,plan)){plan=null;render();show("state","A versão preparada mudou. Confirma novamente antes de instalar.");return;}
