@@ -15,6 +15,7 @@ SOURCE=827468b05017b37a29e04dbf31e8ca1d5f54b44a
 REMOTE=https://github.com/DanBar1971/alien-vision.git
 CA=/etc/alien-vision/pki/ca.crt
 die(){ printf 'STOP: %s\n' "$*" >&2; exit 1; }
+bash -n "$0" || die "Installer syntax validation failed."
 [[ $EUID -eq 0 ]] || die 'Run with sudo.'
 [[ $# -eq 1 ]] || die 'Usage: upgrade-alien-vision-0170.sh prepare|apply'
 mountpoint -q "$BASE" || die 'Dedicated ADATA volume not mounted.'
@@ -128,7 +129,6 @@ for page in ui.PAGES:
 assert len(ui.PAGES)==14
 print("PASS: all 14 module heads use a single final native theme")
 PY
-    bash -n "$STAGE/source/scripts/upgrade-alien-vision-0169.sh"
     echo '===== BUILD CANDIDATE ====='
     docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=0.1.70 \
         --build-arg AV_STANDALONE=1 --label "org.opencontainers.image.revision=$SOURCE" \
