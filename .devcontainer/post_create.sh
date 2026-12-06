@@ -27,4 +27,6 @@ cd web
 
 npm install
 
-npm run build
+# The production web build exceeds Node's default 2 GiB heap on CI runners.
+# Retain a caller-provided limit; apply the same default as the web CI jobs.
+NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=4096}" npm run build
