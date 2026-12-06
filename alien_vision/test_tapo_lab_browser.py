@@ -41,6 +41,19 @@ with sync_playwright() as p:
         assert "test-only-secret" not in page.locator("#lab-tapo-steps").text_content()
     expect(page.locator("#lab-tapo-image")).to_be_visible()
     expect(page.locator("#lab-tapo-image")).to_have_attribute("src","data:image/jpeg;base64,aW1hZ2U=")
+    expect(page.locator("#lab-tapo-add")).to_be_visible()
+    page.locator("#lab-tapo-add").click()
+    page.locator("#lab-enroll-name").fill("TapoLab")
+    page.locator("#lab-enroll-pass").fill("test-only-secret")
+    def add(route):
+        data=route.request.post_data_json
+        assert data["name"]=="TapoLab" and data["mode"]=="battery" and data["ip"]=="192.168.10.3" and data["subtype"]==1
+        route.fulfill(json={"success":True,"message":"Guardado.","restart_required":True})
+    page.route("**/api/alien-vision/camera-lab/tapo/add",add)
+    page.locator("#lab-enroll-save").click()
+    expect(page.locator("#lab-enroll-status")).to_contain_text("Guardado.")
+    expect(page.locator("#lab-enroll-restart")).to_be_visible()
+    expect(page.locator("#lab-enroll-pass")).to_have_value("")
     assert not errors, errors
     assert not outcomes
     browser.close()

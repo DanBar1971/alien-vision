@@ -622,6 +622,23 @@ def alien_vision_lab_tapo(request: AVRequest, body: dict = Body(...)):
     return StreamingResponse(tapo_frames(config.ffmpeg.ffmpeg_path,url),media_type="application/x-ndjson",
         headers={"Cache-Control":"no-store","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff"})
 
+@router.post("/alien-vision/camera-lab/tapo/add", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lab_tapo_add(request: AVRequest, body: dict = Body(...)):
+    if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    from frigate.api.av_camera_enroll import enroll
+    config=request.app.frigate_config
+    try:
+        path=AVPath(find_config_file())
+        if path.parent != AVPath("/config") or path.name not in ("config.yml","config.yaml") or path.is_symlink():
+            raise ValueError("Caminho de configuração inesperado.")
+        result=enroll(config,body,path,FrigateConfig.parse_yaml,_restricted_go2rtc_response)
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"success":False,"message":str(e)})
+    except Exception:
+        return JSONResponse(status_code=409,content={"success":False,"message":"Não foi possível confirmar a gravação. Verifica a configuração antes de repetir."})
+
 @router.post("/alien-vision/camera-lab/ha-snapshot", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lab_ha_snapshot(body: dict = Body(...)):
     from frigate.api.av_camera_preview import ha_snapshot

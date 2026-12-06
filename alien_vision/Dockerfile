@@ -1,6 +1,6 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.72
+ARG BUILD_VERSION=0.1.73
 ARG AV_STANDALONE=0
 ENV ALIEN_VISION_STANDALONE=${AV_STANDALONE}
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
@@ -10,6 +10,7 @@ RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
 COPY LICENSE.icsee-ptz /opt/frigate/LICENSE.icsee-ptz
 COPY LICENSE.icsee-playback /opt/frigate/LICENSE.icsee-playback
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
+COPY av_camera_enroll.py /opt/frigate/frigate/api/av_camera_enroll.py
 COPY av_update.py /opt/frigate/frigate/api/av_update.py
 COPY av_face_hd.py av_face_settings.py /opt/frigate/frigate/api/
 COPY patch_face_hd.py /tmp/patch_face_hd.py
@@ -129,4 +130,6 @@ COPY test_camera_reboot_image.py /tmp/test_camera_reboot_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_camera_reboot_image.py && rm /tmp/test_camera_reboot_image.py
 COPY test_face_hd_image.py /tmp/test_face_hd_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_face_hd_image.py && rm /tmp/test_face_hd_image.py
+COPY test_tapo_enroll_image.py /tmp/test_tapo_enroll_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_tapo_enroll_image.py && rm /tmp/test_tapo_enroll_image.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]

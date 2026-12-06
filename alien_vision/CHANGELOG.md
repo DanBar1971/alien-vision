@@ -1,3 +1,10 @@
+## 0.1.73 — Universal Camera Onboarding (Linux candidate)
+
+- Rename TP-Link / Tapo profile, offer explicit camera addition only after successful preview.
+- Fresh verification of derived local Tapo credentials; never persist the original account password. Derived credential is sensitive and admin-only.
+- Preserve existing YAML, validate native schema, backup then atomic save. Battery mode registers on-demand go2rtc stream; powered NVR mode adds a camera with detection and recording disabled. Separate explicit application restart.
+- Real camera enrollment and long-running battery behavior still require validation. HA deployment unchanged.
+
 ## 0.1.72 — Camera Lab & Update Repair (candidate)
 
 - Inline Tapo test results, live image, bounded fresh TCP 8800 check, explicit diagnostic stages and copyable credential-free results.

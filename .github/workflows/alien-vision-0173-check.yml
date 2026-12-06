@@ -1,0 +1,21 @@
+name: ALIEN Vision 0.1.73 onboarding checks
+on:
+  push:
+    branches: [alien-vision-linux-0173-onboarding]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python alien_vision/test_tapo_lab_browser.py
+      - run: python -m py_compile alien_vision/av_camera_enroll.py alien_vision/test_tapo_enroll_image.py
+      - run: python tests/test_av_linux_parity.py
+      - run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=0.1.73 --build-arg AV_STANDALONE=1 -t alien-vision-ci:0.1.73 alien_vision
