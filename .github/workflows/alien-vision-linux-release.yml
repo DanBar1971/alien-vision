@@ -119,14 +119,15 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - name: Confirm stable predecessor and unused target
+          fetch-depth: 0
+      - name: Confirm stable predecessor and safe draft recovery
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -Eeuo pipefail
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/av-linux-v$AV_PREVIOUS" > "$RUNNER_TEMP/av-previous.json"
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/av-releases.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq add > "$RUNNER_TEMP/av-releases.json"
           python3 - <<'PY'
           import os,json,pathlib,re
           root=pathlib.Path(os.environ["RUNNER_TEMP"])
@@ -138,7 +139,8 @@ jobs:
               return tuple(map(int,tag.removeprefix("av-linux-v").split(".")))
           stable=[version(r["tag_name"]) for r in releases if not r["draft"] and not r["prerelease"] and re.fullmatch(r"av-linux-v[0-9]+\.[0-9]+\.[0-9]+",r["tag_name"])]
           assert max(stable)==version("av-linux-v"+os.environ["AV_PREVIOUS"]), "Predecessor is not the latest stable Linux release"
-          assert not any(r["tag_name"]=="av-linux-v"+os.environ["AV_VERSION"] for r in releases), "Target release already exists"
+          target=[r for r in releases if r["tag_name"]=="av-linux-v"+os.environ["AV_VERSION"]]
+          assert len(target)<=1 and all(r["draft"] and not r["prerelease"] for r in target), "Target stable release already exists"
           PY
           if git ls-remote --exit-code origin "refs/tags/av-linux-v$AV_VERSION" >/dev/null; then echo "Target tag exists; refusing overwrite"; exit 1; else rc=$?; [[ $rc == 2 ]]; fi
       - name: Sign exact tested installer
@@ -185,19 +187,42 @@ jobs:
         run: |
           set -Eeuo pipefail
           tag="av-linux-v$AV_VERSION"
-          gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Install from ALIEN UPDATE CENTER."
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/av-draft.json"
+          # Drafts are not reliably addressable by tag before publication.
+          # Discover the numeric release ID; never replace any existing asset.
+          find_draft() {
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq --arg tag "$tag" 'add | map(select(.tag_name == $tag))'
+          }
+          find_draft > "$RUNNER_TEMP/av-target.json"
+          if [[ $(jq length "$RUNNER_TEMP/av-target.json") == 0 ]]; then
+            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Install from ALIEN UPDATE CENTER."
+            find_draft > "$RUNNER_TEMP/av-target.json"
+          fi
           python3 - <<'PY'
-          import json,os,pathlib
+          import json,os,pathlib,re,subprocess,hashlib
           p=pathlib.Path(os.environ["RELEASE_DIR"])
-          r=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"av-draft.json").read_text())
-          assert r["draft"] and not r["prerelease"] and r["target_commitish"]==os.environ["GITHUB_SHA"]
-          assert {a["name"]:a["size"] for a in r["assets"]}=={f.name:f.stat().st_size for f in p.iterdir()}
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          releases=json.loads((root/"av-target.json").read_text())
+          assert len(releases)==1, "Expected exactly one target draft"
+          r=releases[0]
+          assert r["draft"] and not r["prerelease"]
+          target=r["target_commitish"]
+          assert re.fullmatch(r"[a-f0-9]{40}",target)
+          subprocess.run(["git","merge-base","--is-ancestor",target,"HEAD"],check=True)
+          # Resume only a draft of exactly the same application and installer.
+          subprocess.run(["git","diff","--exit-code",target,"HEAD","--",".",":(exclude).github/workflows/alien-vision-linux-release.yml"],check=True)
+          expected={f.name:(f.stat().st_size,"sha256:"+hashlib.sha256(f.read_bytes()).hexdigest()) for f in p.iterdir()}
+          actual={a["name"]:(a["size"],a["digest"]) for a in r["assets"] if a["state"]=="uploaded"}
+          assert len(r["assets"])==len(expected) and actual==expected, "Draft assets differ from freshly signed files"
+          (root/"av-draft.json").write_text(json.dumps(r))
           PY
+          release_id=$(jq -er '.id' "$RUNNER_TEMP/av-draft.json")
           downloaded=$(mktemp -d "$RUNNER_TEMP/av-upload-check.XXXXXX")
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$downloaded" --pattern 'alien-vision-linux-*'
           for f in alien-vision-linux-manifest.json alien-vision-linux-manifest.sig alien-vision-linux-upgrade.sh; do
+            asset_id=$(jq -er --arg f "$f" '.assets[] | select(.name==$f) | .id' "$RUNNER_TEMP/av-draft.json")
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > "$downloaded/$f"
             cmp "$RELEASE_DIR/$f" "$downloaded/$f"
           done
-          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
-          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease
+          # Publish by numeric ID after exact digest and byte verification.
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false > "$RUNNER_TEMP/av-published.json"
+          jq -e --arg tag "$tag" '.draft == false and .prerelease == false and .tag_name == $tag' "$RUNNER_TEMP/av-published.json" >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '{html_url,draft,prerelease,tag_name}'
