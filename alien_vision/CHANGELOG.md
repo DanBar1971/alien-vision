@@ -1,3 +1,9 @@
+## 0.1.74 — Unified Camera Manager (candidate)
+
+- Central Cameras entry with Add camera, list, buttons and aspect preferences for the selected camera, hardware and capabilities.
+- Tapo Direct cameras no longer show irrelevant ICSee or ONVIF settings when no ONVIF is configured; explicit local port diagnostic.
+- No nested full live view for PTZ. Saved browser preferences preserve existing keys. Proprietary Tapo PTZ driver is not implemented; no fake or unverified physical controls.
+
 ## 0.1.73 — Universal Camera Onboarding (Linux candidate)
 
 - Rename TP-Link / Tapo profile, offer explicit camera addition only after successful preview.

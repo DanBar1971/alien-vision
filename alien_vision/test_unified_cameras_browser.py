@@ -1,0 +1,37 @@
+"""Browser regression: selected-camera preferences, Tapo gating and navigation."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+root=Path(__file__).parent
+html=(root/"alien-vision-cameras.html").read_text().replace("const avStandalone = false;","const avStandalone = true;")
+with sync_playwright() as p:
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":390,"height":844})
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.route("**/alien-vision-cameras.html*",lambda r:r.fulfill(body=html,content_type="text/html"))
+    page.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"lab"},{"name":"Norte"}]}))
+    page.route("**/api/config",lambda r:r.fulfill(json={"cameras":{"lab":{"onvif":{},"live":{"streams":{"Tapo":"lab"}}},"Norte":{"onvif":{"host":"192.168.1.2"}}},"go2rtc":{"streams":{"lab":["tapo://*:*@192.168.1.96:8800?subtype=0"]}}}))
+    page.route("**/api/Norte/ptz/info",lambda r:r.fulfill(json={"features":["pt"]}))
+    page.route("**/api/*/latest.jpg?*",lambda r:r.fulfill(status=404))
+    page.route("**/alien-vision-scanner.html*",lambda r:r.fulfill(body="<html>Scanner</html>",content_type="text/html"))
+    page.goto("http://127.0.0.1/alien-vision-cameras.html")
+    page.locator("#camera").select_option("lab")
+    page.get_by_role("button",name="Botões e proporção").click()
+    expect(page.get_by_text("TP-Link / Tapo · vídeo Tapo Direct")).to_be_visible()
+    expect(page.get_by_text("Indisponível — controlador Tapo por integrar").first).to_be_visible()
+    page.get_by_role("checkbox",name="Movimentos PTZ").uncheck()
+    page.get_by_role("button",name="Guardar botões e proporção").click()
+    assert page.evaluate("JSON.parse(localStorage.getItem('av-camera-controls-v1:lab')).move") is False
+    page.locator("#camera").select_option("Norte")
+    expect(page.get_by_role("checkbox",name="Movimentos PTZ")).to_be_checked()
+    page.locator("#camera").select_option("lab")
+    expect(page.get_by_role("checkbox",name="Movimentos PTZ")).not_to_be_checked()
+    page.get_by_role("button",name="PTZ e rondas").click()
+    expect(page.get_by_text("O vídeo Tapo Direct funciona",exact=False)).to_be_visible()
+    assert not page.locator("#native-frame").get_attribute("src")
+    page.get_by_role("button",name="Hardware e capacidades").click()
+    expect(page.get_by_role("button",name="Testar portas de controlo Tapo")).to_be_visible()
+    page.get_by_role("button",name="+ Adicionar câmara").click()
+    expect(page).to_have_url("http://127.0.0.1/alien-vision-scanner.html?from=cameras")
+    assert not errors,errors
+    browser.close()
