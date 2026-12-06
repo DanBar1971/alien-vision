@@ -121,7 +121,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
     frame = document.createElement("iframe");
     frame.title = kind==="start"?"Primeiros passos":kind==="ptz"?"Tipo de câmara e PTZ":kind==="facehd"?"Reconhecimento facial":kind==="integrations"?"Integrações externas":kind==="update"?"ALIEN UPDATE CENTER":kind==="history"?"Histórico de vídeo":kind==="cameras"?"Configuração das câmaras":kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN CAMERA LAB":kind==="audio"?"ALIEN AUDIO":kind==="sd"?"ALIEN ARCHIVE":"NEXO IA";
-    frame.src = new URL(targets[kind] + "?embedded=1&rev=0169"+(inSettings()?"&nativeSettings=1":"")+(selectedCamera?"&camera="+encodeURIComponent(selectedCamera):"")+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":["start","ptz","facehd","integrations"].includes(kind)?"&view="+kind:""), root).href;
+    frame.src = new URL(targets[kind] + "?embedded=1&rev=0170"+(inSettings()?"&nativeSettings=1":"")+(selectedCamera?"&camera="+encodeURIComponent(selectedCamera):"")+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":["start","ptz","facehd","integrations"].includes(kind)?"&view="+kind:""), root).href;
     frame.setAttribute("allow","fullscreen; autoplay");frame.allowFullscreen=true;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
     if(location.pathname.replace(/\/$/,"")===new URL("settings",root).pathname){const back=document.createElement("button");back.type="button";back.textContent="← Voltar às definições";back.className="av-settings-back";back.style.cssText="display:block;padding:8px 12px;width:100%;text-align:left;background:hsl(var(--secondary));color:hsl(var(--foreground));border-bottom:1px solid hsl(var(--border))";back.onclick=()=>{if(active==="cameras"&&typeof frame?.contentWindow?.avRequestLeave==="function"){frame.contentWindow.avRequestLeave(closePanel);return;}if(canLeavePanel())closePanel();};panel.style.display="flex";panel.style.flexDirection="column";frame.style.height="auto";frame.style.flex="1";panel.append(back);}
@@ -355,6 +355,23 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   setInterval(()=>{if(!document.hidden)schedule()},5000);
   let settingsAdmin=false,settingsProfileBusy=false,settingsProfileChecked=0;
   async function checkSettingsProfile(){if(settingsProfileBusy||Date.now()-settingsProfileChecked<30000)return;settingsProfileBusy=true;settingsProfileChecked=Date.now();try{const r=await fetch(new URL("api/profile",root),{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});settingsAdmin=r.ok&&(await r.json()).role==="admin";}catch{settingsAdmin=false;}finally{settingsProfileBusy=false;schedule();}}
+  function findNativeCameraMenu(){
+    if(!inSettings()||!settingsAdmin)return [];
+    const page=document.getElementById("pageRoot");
+    if(!page)return [];
+    const candidates=[...page.querySelectorAll('[data-sidebar="group-label"],button[data-state]')].filter(el=>{
+      const first=el.querySelector(":scope > div");
+      const label=first&&[...first.childNodes].find(n=>n.nodeType===3&&n.textContent.trim())?.textContent.trim();
+      return /^(Câmaras|Cameras|Câmeras)$/i.test(label||"");
+    });
+    for(const el of candidates){
+      el.dataset.avUnifiedCameras="1";
+      const group=el.closest('[data-sidebar="group"]');
+      if(group)group.dataset.avUnifiedCameraGroup="1";
+    }
+    return candidates;
+  }
+  style.textContent+='[data-av-unified-camera-group] [data-sidebar="menu-sub"]{display:none!important}[data-av-unified-cameras]>svg{visibility:hidden}';
   function reconcile() {
     hideFrigatePlus();
     // Limit rebranding to the native menu; leave upstream credit elsewhere intact.
@@ -399,7 +416,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     else if (active) layout();
     // Add a group to the actual Settings sidebar, never the main live navigation.
     const settingsPage=inSettings();
-    if(settingsPage)void checkSettingsProfile();
+    if(settingsPage){void checkSettingsProfile();findNativeCameraMenu();}
     const nativeSettingsMenu=settingsPage?document.querySelector('#pageRoot [data-sidebar="content"] [data-sidebar="menu"]'):null;
     const settingsHost=nativeSettingsMenu||(settingsPage&&mobileMode()?document.getElementById("pageRoot"):null);
     if(!settingsAdmin)document.querySelector("[data-av-settings-group]")?.remove();
@@ -414,13 +431,13 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       const link=(path,label)=>{const a=document.createElement("a");styleItem(a);a.href=new URL(path,root).href;a.textContent=label;group.append(a);};
       entry("start","Primeiros passos");
       section("CÂMARAS E VÍDEO");
-      entry("cameras","Configuração das câmaras");
+      if(!findNativeCameraMenu().length)entry("cameras","Câmaras");
       entry("scanner","Descobrir câmaras / Camera Lab");
-      entry("ptz","Tipo de câmara e PTZ");
+      if(!avStandalone)entry("ptz","Tipo de câmara e PTZ");
       const controls=document.createElement("button");controls.type="button";styleItem(controls);controls.textContent="Botões e proporção das câmaras";controls.onclick=chooseControlSettings;group.append(controls);
       entry("settings","Monitor e preferências");
       section("INTELIGÊNCIA ARTIFICIAL");
-      if(avStandalone)entry("facehd","Reconhecimento facial");
+      // Camera-specific face settings now live exclusively in Cameras.
       link("faces","Biblioteca de faces");
       link("classification","Classificação de objetos");
       section("INTEGRAÇÕES");
@@ -434,6 +451,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   }
   document.addEventListener("click", e => {
     if (!(e.target instanceof Element)) return;
+    if(inSettings()&&settingsAdmin&&e.button===0&&e.target.closest("[data-av-unified-cameras]")){e.preventDefault();e.stopImmediatePropagation();showPanel("cameras");return;}
     const a=e.target.closest(".av-history-entry,.av-cameras-entry,.av-performance-entry,.av-agent-entry,.av-settings-entry,.av-plates-entry,.av-scanner-entry,.av-audio-entry,.av-sd-entry,[data-av-nexo-agent-menu]");
     if (a) {
       if(e.button!==0) return;
