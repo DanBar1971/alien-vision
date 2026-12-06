@@ -21,7 +21,7 @@ HEADER=struct.Struct("<BB2xII2xHI")
 MAX_REPLY=256*1024
 OK={100,150,515}
 NETWORKS=tuple(ipaddress.ip_network(x) for x in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"))
-QUERIES={"SystemFunction":1360,"SystemInfo":1020,"ChannelTitle":1048}
+QUERIES={"SystemFunction":1360,"SystemInfo":1020,"ChannelTitle":1048,"Simplify.Encode":1042}
 FLAGS={"OneKeyManulAlarm":"siren","Talk":"talk","SupportSetVolume":"volume","SupportOSDInfo":"custom_osd","SupportCameraWhiteLight":"white_light","SupportDoubleLightBulb":"dual_light","HumanPedDetection":"human_detection","MotionDetect":"motion_detection","SupportSetPTZPresetAttribute":"ptz_preset","SupportAlarmVoiceTips":"alarm_voice"}
 
 def target(host):
@@ -182,6 +182,9 @@ def discover(cameras,name):
                         ticket=secrets.token_urlsafe(24)
                         REBOOT_TICKETS[name]=(ticket,host,identity["serial"],now+120)
                         result["reboot_ticket"]=ticket
+                encoding=encoding_summary(s.query("Simplify.Encode"))
+                if encoding:
+                    result["encoding"]=encoding
     except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError) as e:
         result["status"]="partial" if result["authenticated"] else ("protocol_unavailable" if result["tcp"] else "unreachable")
         result["reason"]=str(e) if isinstance(e,ProtocolError) else ("timeout" if isinstance(e,TimeoutError) else "connection_closed" if isinstance(e,ConnectionError) else "dependency_unavailable" if isinstance(e,ImportError) else "unexpected_response")
@@ -280,3 +283,28 @@ def reboot(cameras,name,ticket):
         return {"status":"unverified" if attempted else "unavailable"}
     finally:
         LOCK.release()
+
+def encoding_summary(raw):
+    """Report vendor settings; do not infer actual RTSP dimensions from enums."""
+    if not isinstance(raw,list) or len(raw)!=1 or not isinstance(raw[0],dict):
+        return {}
+    result={}
+    for stream,key in (("main","MainFormat"),("sub","ExtraFormat")):
+        fmt=raw[0].get(key)
+        if not isinstance(fmt,dict) or not isinstance(fmt.get("Video"),dict):
+            continue
+        row={}
+        video=fmt["Video"]
+        for field,label in (("Compression","codec"),("Resolution","resolution"),("BitRateControl","rate_control")):
+            v=video.get(field)
+            if isinstance(v,str) and 0<len(v)<=32 and v.isprintable():
+                row[label]=v
+        for field,label in (("FPS","fps"),("BitRate","bitrate_kbps"),("GOP","gop")):
+            v=video.get(field)
+            if type(v) is int and 0<=v<=1000000:
+                row[label]=v
+        for field,label in (("VideoEnable","video_enabled"),("AudioEnable","audio_enabled")):
+            if type(fmt.get(field)) is bool:
+                row[label]=fmt[field]
+        if row:result[stream]=row
+    return result
