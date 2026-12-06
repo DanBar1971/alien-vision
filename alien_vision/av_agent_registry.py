@@ -210,7 +210,7 @@ def probe(value):
     local=None
     if hybrid:
         try:local=clean_vehicle(local_detect(image))
-        except Exception:return {"ok":False,"message":"Detetor local indisponível. Confirma Internet e bibliotecas ONNX do ALIEN VISION."}
+        except Exception:return {"ok":False,"message":"Detetor local indisponível. Confirma o modelo instalado e as bibliotecas ONNX do ALIEN VISION."}
         if not local["found"]:return {"ok":True,**local,"ms":round((time.monotonic()-start)*1000)}
         image=base64.b64decode(local["crop_b64"],validate=True)
     conn = http.client.HTTPConnection(server["ip"], server["port"], timeout=45 if vehicle else 16 if ocr else 5)
