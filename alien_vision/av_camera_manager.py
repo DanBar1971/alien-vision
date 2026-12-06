@@ -12,11 +12,14 @@ import secrets
 import struct
 import threading
 import time
+import tempfile
+from pathlib import Path
 from urllib.parse import urlsplit
 
 LOCK=threading.Lock()
 REBOOT_TICKETS={}
 REBOOT_LAST={}
+HARDWARE_CACHE=Path('/config/av_camera_hardware.json')
 HEADER=struct.Struct("<BB2xII2xHI")
 MAX_REPLY=256*1024
 OK={100,150,515}
@@ -145,8 +148,60 @@ def capabilities(raw):
 def clean_titles(v):
     return [s[:80] for s in v[:32] if isinstance(s,str)] if isinstance(v,list) else []
 
+def read_hardware_cache():
+    try:
+        if HARDWARE_CACHE.is_symlink() or HARDWARE_CACHE.stat().st_size>1048576:
+            return {}
+        value=json.loads(HARDWARE_CACHE.read_text())
+        return value if isinstance(value,dict) else {}
+    except (OSError,ValueError,TypeError):
+        return {}
+
+def cached_hardware(cameras,name,cache=None):
+    if name not in cameras:
+        return None
+    try:
+        host=target(cameras[name].onvif.host)
+        row=(read_hardware_cache() if cache is None else cache).get(name)
+        if not isinstance(row,dict) or row.get("host")!=host:
+            return None
+        info=row.get("hardware")
+        if not isinstance(info,dict) or not isinstance(info.get("serial"),str) or not info["serial"]:
+            return None
+        return {k:row[k] for k in ("hardware","capabilities","encoding","channel_titles","checked_at") if k in row}
+    except (ValueError,AttributeError,TypeError):
+        return None
+
+def remember_hardware(cameras,name,host,result):
+    # Caller holds LOCK. Persist only bounded, verified hardware facts, never
+    # credentials, temporary authorizations, or unfiltered protocol replies.
+    if not result.get("authenticated") or not result.get("hardware"):
+        return
+    row={k:result[k] for k in ("hardware","capabilities","encoding","channel_titles") if k in result}
+    row.update(host=host,checked_at=int(time.time()))
+    old=read_hardware_cache()
+    old={n:v for n,v in old.items() if n in cameras}
+    old[name]=row
+    tmp=None
+    try:
+        fd,tmp=tempfile.mkstemp(prefix=".av-hardware-",dir=HARDWARE_CACHE.parent)
+        with os.fdopen(fd,"w") as f:
+            json.dump(old,f,ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp,HARDWARE_CACHE)
+    except OSError:
+        result["cache_not_saved"]=True
+    finally:
+        if tmp:
+            try:os.unlink(tmp)
+            except OSError:pass
+
 def inventory(cameras):
-    return {"cameras":[{"name":name,"configured":bool(getattr(c.onvif,"host",None))} for name,c in sorted(cameras.items())]}
+    cache=read_hardware_cache()
+    return {"cameras":[{"name":name,"configured":bool(getattr(c.onvif,"host",None)),
+                        "hardware_cache":cached_hardware(cameras,name,cache)}
+                       for name,c in sorted(cameras.items())]}
 
 def discover(cameras,name):
     if name not in cameras:raise ValueError("Câmara inexistente.")
@@ -191,7 +246,10 @@ def discover(cameras,name):
     finally:
         if s is not None:
             result.update({"phase":s.phase if isinstance(s.phase,str) else None,"wire_version":s.reply_version if type(s.reply_version) is int else None,"login_ret":s.login_ret if type(s.login_ret) is int else None,"encrypted":s.encrypted is True})
-        LOCK.release()
+        try:
+            remember_hardware(cameras,name,host,result)
+        finally:
+            LOCK.release()
     return result
 
 
