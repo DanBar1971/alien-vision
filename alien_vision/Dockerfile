@@ -121,6 +121,8 @@ RUN python3 /tmp/patch_capture_recovery.py && rm /tmp/patch_capture_recovery.py 
     && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py
 COPY test_capture_recovery_image.py /tmp/test_capture_recovery_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_capture_recovery_image.py && rm /tmp/test_capture_recovery_image.py
+COPY test_local_parity_image.py /tmp/test_local_parity_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_local_parity_image.py && rm /tmp/test_local_parity_image.py
 COPY test_camera_reboot_image.py /tmp/test_camera_reboot_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_camera_reboot_image.py && rm /tmp/test_camera_reboot_image.py
 COPY test_face_hd_image.py /tmp/test_face_hd_image.py
