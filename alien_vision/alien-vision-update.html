@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALIEN UPDATE CENTER</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1520;--card:#122433;--ink:#e7f2f7;--muted:#a9bfcc;--line:#294353;--cyan:#56d9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:20px}header{display:flex;align-items:center;gap:14px;margin-bottom:20px}header img{width:44px}
+h1{font-size:26px;margin:0}h2{font-size:18px;margin:0 0 12px}section{border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;background:var(--card)}
+button{border:1px solid var(--line);border-radius:7px;padding:10px 14px;font:inherit;color:var(--ink);background:#193b4a;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}dt{color:var(--muted)}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.muted{color:var(--muted)}#state{overflow-wrap:anywhere}
+@media(max-width:550px){main{padding:9px}section{padding:12px}dl{grid-template-columns:1fr}dd{margin-bottom:6px}}
+</style></head>
+<body><main><header><img src="./alien-vision.svg" alt=""><div><small>Manutenção do servidor Linux</small><h1>ALIEN UPDATE CENTER</h1></div></header>
+<section><h2>ALIEN VISION</h2><dl><dt>Versão instalada</dt><dd id="installed">—</dd><dt>Versão candidata</dt><dd id="candidate">—</dd><dt>Assinatura e integridade</dt><dd id="verified">—</dd><dt>Última consulta GitHub</dt><dd id="checked">—</dd><dt>Instalação pelo navegador</dt><dd id="policy">—</dd></dl>
+<p id="state" role="status">A consultar anfitrião…</p>
+<div class="actions"><button id="check" disabled>Procurar atualizações</button><button id="update" disabled>Atualizar ALIEN VISION</button><button id="cancel" hidden>Cancelar instalação após testes</button></div>
+<p id="phase" role="status"></p><progress id="progress" max="4" value="0" style="width:100%" aria-label="Etapas da atualização"></progress><p class="muted">Etapas reais, não percentagem estimada do download ou da construção.</p><label><input id="sound" type="checkbox" checked> Aviso sonoro no fim (com esta página aberta)</label><p class="muted">A preparação mantém o NVR atual em funcionamento. A instalação poderá interromper a gravação durante a troca. O instalador assinado deve incluir backup, testes e rollback. Nunca reinicia automaticamente o computador.</p></section>
+<section><h2>Debian — manutenção do sistema</h2><dl><dt>Sistema</dt><dd id="os">—</dd><dt>Kernel</dt><dd id="kernel">—</dd><dt>Atualizações de segurança automáticas</dt><dd id="security">—</dd><dt>Pacotes pendentes (cache APT)</dt><dd id="packages">—</dd><dt>Reinício automático APT</dt><dd id="autoreboot">—</dd><dt>Indicador de reinício necessário</dt><dd id="reboot">—</dd></dl><p class="muted">O Debian gere as correções através de unattended-upgrades. Componentes críticos continuam sujeitos a manutenção supervisionada. A ausência do indicador de reinício não é uma garantia.</p></section>
+<section><h2>Política de confiança</h2><p>Apenas GitHub Releases estáveis do ALIEN VISION, assinadas com uma chave de confiança instalada no anfitrião. Sem comandos arbitrários, sem acesso ao Docker pela Web App. A instalação fica bloqueada enquanto o anfitrião não a autorizar.</p><a href="https://github.com/DanBar1971/alien-vision/releases" target="_blank" rel="noopener noreferrer">Consultar releases no GitHub</a></section></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let status={},busy=false,plan=null,audio=null,lastCompletion="";
+const labels={idle:"Disponível",checking:"A consultar GitHub",no_candidate:"Nenhuma versão estável elegível",key_missing:"Chave pública de confiança em falta",verified:"Versão verificada; pronta para preparação",preparing:"A preparar e testar o candidato",prepared:"Candidato preparado",applying:"A instalar; a ligação poderá ser interrompida",applied:"Atualização concluída",failed:"Operação recusada ou falhou",interrupted:"Operação anterior interrompida; consulta os registos do anfitrião",host_not_installed:"Serviço de manutenção não instalado"};
+function show(id,value){$(id).textContent=value??"—"}
+function flag(value){return value===true?"Sim":value===false?"Não":"Desconhecido"}
+function eligible(s){return s.available&&!s.stale&&!s.pending&&s.web_install_enabled===true&&s.verified===true&&!!s.candidate&&/^[a-f0-9]{40}$/.test(s.source_commit||"")&&["verified","prepared"].includes(s.state)}
+function matches(s,p){return p&&s.candidate===p.target&&s.source_commit===p.commit}
+function beep(){if(!$("sound").checked||!audio||audio.state!=="running")return;try{const osc=audio.createOscillator(),gain=audio.createGain();osc.frequency.value=740;gain.gain.setValueAtTime(.08,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.5);osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(audio.currentTime+.5)}catch{}}
+function render(){
+  const s=status,o=s.os||{},running=["checking","preparing","applying"].includes(s.state),locked=busy||!s.available||s.stale||s.pending||running||!!plan;
+  show("installed",s.installed);show("candidate",s.candidate);show("verified",s.verified?"Verificada":s.candidate?"Não verificada":"—");
+  show("checked",s.last_check?new Date(s.last_check*1000).toLocaleString("pt-PT"):"—");
+  show("policy",s.web_install_enabled===true?"Autorizada pelo anfitrião":"Bloqueada");
+  show("state",s.stale&&!running?"Estado do anfitrião desatualizado":s.pending?"Pedido pendente de execução":(labels[s.state]||"Estado desconhecido")+(s.message?" · "+s.message:""));
+  $("check").disabled=locked||Date.now()/1000-(s.last_check||0)<60;
+  $("update").disabled=locked||!eligible(s);
+  $("cancel").hidden=!plan||plan.stage!=="prepare";
+  $("update").textContent=s.state==="prepared"?"Instalar ALIEN VISION "+s.candidate:"Atualizar ALIEN VISION"+(s.candidate?" "+s.candidate:"");
+  const phases={verified:[1,"1/4 — Assinatura e integridade verificadas"],preparing:[1,"2/4 — A construir e testar, sem parar o NVR"],prepared:[2,"2/4 — Candidato testado"],applying:[2,"3/4 — Backup, instalação e validação"],applied:[4,"4/4 — Instalação concluída e validada pelo anfitrião"]};
+  const p=phases[s.state]||[0,"Sem operação confirmada"];
+  $("progress").value=p[0];show("phase",p[1]+(plan?.stage==="prepare"?" · instalação autorizada após testes":""));
+  show("os",o.distribution);show("kernel",o.kernel);show("security",flag(o.security_policy));show("packages",o.pending_count);show("autoreboot",flag(o.automatic_reboot));show("reboot",flag(o.reboot_required));
+}
+async function load(){
+  if(busy)return;
+  try{
+    const r=await fetch("./api/alien-vision/update",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});
+    if(!r.ok)throw Error("Serviço não disponível");status=await r.json();render();
+    if(plan&&["failed","interrupted","no_candidate","key_missing"].includes(status.state)){plan=null;render();return;}
+    if(plan?.stage==="prepare"&&status.state==="prepared"&&eligible(status)){
+      if(!matches(status,plan)){plan=null;render();show("state","A versão preparada mudou. Confirma novamente antes de instalar.");return;}
+      plan.stage="apply";await request("apply",plan.target);
+    }
+    if(plan?.stage==="apply"&&status.state==="applied"&&status.installed===plan.target){
+      if(lastCompletion!==plan.target){lastCompletion=plan.target;beep()}plan=null;render();
+    }
+  }catch{status={};render();show("state","Sem ligação ao serviço de manutenção. A aplicação poderá estar a reiniciar. Não será repetido nenhum pedido automaticamente.");}
+}
+async function request(action,target=""){
+  if(busy)return;
+  busy=true;render();
+  try{
+    const r=await fetch("./api/alien-vision/update",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},body:JSON.stringify({action,target,nonce:status.nonce}),signal:AbortSignal.timeout(10000)});
+    const d=await r.json();if(!r.ok)throw Error(d.message||"Pedido recusado");
+    status.pending=true;render();show("state",d.message);
+  }catch(e){plan=null;render();show("state","Pedido não confirmado. Consulta o estado antes de repetir: "+e.message);}
+  finally{busy=false;render();setTimeout(load,1500);}
+}
+$("check").onclick=()=>request("check");
+$("update").onclick=async()=>{
+  if(!eligible(status)||plan||busy)return;
+  if(!confirm("Atualizar ALIEN VISION para "+status.candidate+"? A versão será preparada e testada. Se os testes passarem, será instalada e poderá interromper as gravações durante a troca. Não reinicia o computador."))return;
+  if($("sound").checked){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();void audio.resume().catch(()=>{})}catch{}}
+  const action=status.state==="prepared"?"apply":"prepare";
+  plan={target:status.candidate,commit:status.source_commit,stage:action};render();
+  await request(action,plan.target);
+};
+$("cancel").onclick=()=>{if(plan?.stage==="prepare"){plan=null;render();show("phase","Instalação automática cancelada; a preparação já pedida pode terminar normalmente.");}};
+window.avNavigationState=()=>({dirty:plan?.stage==="prepare"?["Autorização de instalação desta página"]:[],busy:false});
+load();setInterval(load,5000);
+</script></body></html>

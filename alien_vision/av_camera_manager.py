@@ -8,17 +8,23 @@ import hashlib
 import ipaddress
 import json
 import socket
+import secrets
 import struct
 import threading
 import time
+import tempfile
+from pathlib import Path
 from urllib.parse import urlsplit
 
 LOCK=threading.Lock()
+REBOOT_TICKETS={}
+REBOOT_LAST={}
+HARDWARE_CACHE=Path('/config/av_camera_hardware.json')
 HEADER=struct.Struct("<BB2xII2xHI")
 MAX_REPLY=256*1024
 OK={100,150,515}
 NETWORKS=tuple(ipaddress.ip_network(x) for x in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"))
-QUERIES={"SystemFunction":1360,"SystemInfo":1020,"ChannelTitle":1048}
+QUERIES={"SystemFunction":1360,"SystemInfo":1020,"ChannelTitle":1048,"Simplify.Encode":1042}
 FLAGS={"OneKeyManulAlarm":"siren","Talk":"talk","SupportSetVolume":"volume","SupportOSDInfo":"custom_osd","SupportCameraWhiteLight":"white_light","SupportDoubleLightBulb":"dual_light","HumanPedDetection":"human_detection","MotionDetect":"motion_detection","SupportSetPTZPresetAttribute":"ptz_preset","SupportAlarmVoiceTips":"alarm_voice"}
 
 def target(host):
@@ -142,8 +148,60 @@ def capabilities(raw):
 def clean_titles(v):
     return [s[:80] for s in v[:32] if isinstance(s,str)] if isinstance(v,list) else []
 
+def read_hardware_cache():
+    try:
+        if HARDWARE_CACHE.is_symlink() or HARDWARE_CACHE.stat().st_size>1048576:
+            return {}
+        value=json.loads(HARDWARE_CACHE.read_text())
+        return value if isinstance(value,dict) else {}
+    except (OSError,ValueError,TypeError):
+        return {}
+
+def cached_hardware(cameras,name,cache=None):
+    if name not in cameras:
+        return None
+    try:
+        host=target(cameras[name].onvif.host)
+        row=(read_hardware_cache() if cache is None else cache).get(name)
+        if not isinstance(row,dict) or row.get("host")!=host:
+            return None
+        info=row.get("hardware")
+        if not isinstance(info,dict) or not isinstance(info.get("serial"),str) or not info["serial"]:
+            return None
+        return {k:row[k] for k in ("hardware","capabilities","encoding","channel_titles","checked_at") if k in row}
+    except (ValueError,AttributeError,TypeError):
+        return None
+
+def remember_hardware(cameras,name,host,result):
+    # Caller holds LOCK. Persist only bounded, verified hardware facts, never
+    # credentials, temporary authorizations, or unfiltered protocol replies.
+    if not result.get("authenticated") or not result.get("hardware"):
+        return
+    row={k:result[k] for k in ("hardware","capabilities","encoding","channel_titles") if k in result}
+    row.update(host=host,checked_at=int(time.time()))
+    old=read_hardware_cache()
+    old={n:v for n,v in old.items() if n in cameras}
+    old[name]=row
+    tmp=None
+    try:
+        fd,tmp=tempfile.mkstemp(prefix=".av-hardware-",dir=HARDWARE_CACHE.parent)
+        with os.fdopen(fd,"w") as f:
+            json.dump(old,f,ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp,HARDWARE_CACHE)
+    except OSError:
+        result["cache_not_saved"]=True
+    finally:
+        if tmp:
+            try:os.unlink(tmp)
+            except OSError:pass
+
 def inventory(cameras):
-    return {"cameras":[{"name":name,"configured":bool(getattr(c.onvif,"host",None))} for name,c in sorted(cameras.items())]}
+    cache=read_hardware_cache()
+    return {"cameras":[{"name":name,"configured":bool(getattr(c.onvif,"host",None)),
+                        "hardware_cache":cached_hardware(cameras,name,cache)}
+                       for name,c in sorted(cameras.items())]}
 
 def discover(cameras,name):
     if name not in cameras:raise ValueError("Câmara inexistente.")
@@ -169,13 +227,29 @@ def discover(cameras,name):
             result["channel_titles"]=clean_titles(titles)
             result["title_editable"]=valid_titles(titles) and len(titles)==1
             result["status"]="readable" if isinstance(raw,dict) and valid_titles(titles) else "partial"
+            if valid_titles(titles) and len(titles)==1:
+                info=s.query("SystemInfo")
+                identity=hardware_identity(info)
+                if identity:
+                    result["hardware"]=identity
+                    now=time.monotonic()
+                    if now>=REBOOT_LAST.get(host,0):
+                        ticket=secrets.token_urlsafe(24)
+                        REBOOT_TICKETS[name]=(ticket,host,identity["serial"],now+120)
+                        result["reboot_ticket"]=ticket
+                encoding=encoding_summary(s.query("Simplify.Encode"))
+                if encoding:
+                    result["encoding"]=encoding
     except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError) as e:
         result["status"]="partial" if result["authenticated"] else ("protocol_unavailable" if result["tcp"] else "unreachable")
         result["reason"]=str(e) if isinstance(e,ProtocolError) else ("timeout" if isinstance(e,TimeoutError) else "connection_closed" if isinstance(e,ConnectionError) else "dependency_unavailable" if isinstance(e,ImportError) else "unexpected_response")
     finally:
         if s is not None:
             result.update({"phase":s.phase if isinstance(s.phase,str) else None,"wire_version":s.reply_version if type(s.reply_version) is int else None,"login_ret":s.login_ret if type(s.login_ret) is int else None,"encrypted":s.encrypted is True})
-        LOCK.release()
+        try:
+            remember_hardware(cameras,name,host,result)
+        finally:
+            LOCK.release()
     return result
 
 
@@ -217,3 +291,78 @@ def change_title(cameras,name,expected,title):
     except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError):
         return {"status":"unverified" if attempted else "unavailable","previous_title":expected}
     finally:LOCK.release()
+
+def hardware_identity(info):
+    if not isinstance(info,dict):
+        return None
+    serial=info.get("SerialNo")
+    if not isinstance(serial,str) or not serial.strip() or len(serial)>128 or not serial.isprintable():
+        return None
+    result={"serial":serial}
+    for key,label in (("HardWare","hardware"),("SoftWareVersion","firmware"),("DeviceType","model")):
+        v=info.get(key)
+        if isinstance(v,str) and len(v)<=160 and v.isprintable():
+            result[label]=v
+    return result
+
+def reboot(cameras,name,ticket):
+    """Single manual hardware reboot, only after recent authenticated probe.
+    Never retry a command with an ambiguous result. Do not equate ACK with recovery.
+    """
+    if not isinstance(name,str) or name not in cameras or not isinstance(ticket,str) or len(ticket)>128:
+        raise ValueError("Pedido inválido.")
+    config=cameras[name].onvif
+    host=target(config.host)
+    if not config.user:raise ValueError("Configura primeiro o utilizador ONVIF.")
+    if not LOCK.acquire(blocking=False):return {"status":"busy"}
+    attempted=False
+    try:
+        now=time.monotonic()
+        saved=REBOOT_TICKETS.get(name)
+        if not saved or not secrets.compare_digest(saved[0],ticket) or saved[1]!=host or now>saved[3]:
+            return {"status":"probe_required"}
+        REBOOT_TICKETS.pop(name,None)
+        if now<REBOOT_LAST.get(host,0):
+            return {"status":"cooldown"}
+        with socket.create_connection((host,34567),timeout=2.5) as sock:
+            s=Session(sock)
+            if not s.login(str(config.user),str(config.password or "")):
+                return {"status":"authentication_rejected"}
+            s.negotiate()
+            identity=hardware_identity(s.query("SystemInfo"))
+            titles=s.query("ChannelTitle")
+            if not identity or identity["serial"]!=saved[2] or not valid_titles(titles) or len(titles)!=1:
+                return {"status":"identity_changed"}
+            REBOOT_LAST[host]=time.monotonic()+300
+            attempted=True
+            reply=s.exchange(1450,{"Name":"OPMachine","SessionID":"0x%08X"%s.session,"OPMachine":{"Action":"Reboot"}})
+            return {"status":"acknowledged" if reply.get("Ret") in OK else "unverified"}
+    except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError):
+        return {"status":"unverified" if attempted else "unavailable"}
+    finally:
+        LOCK.release()
+
+def encoding_summary(raw):
+    """Report vendor settings; do not infer actual RTSP dimensions from enums."""
+    if not isinstance(raw,list) or len(raw)!=1 or not isinstance(raw[0],dict):
+        return {}
+    result={}
+    for stream,key in (("main","MainFormat"),("sub","ExtraFormat")):
+        fmt=raw[0].get(key)
+        if not isinstance(fmt,dict) or not isinstance(fmt.get("Video"),dict):
+            continue
+        row={}
+        video=fmt["Video"]
+        for field,label in (("Compression","codec"),("Resolution","resolution"),("BitRateControl","rate_control")):
+            v=video.get(field)
+            if isinstance(v,str) and 0<len(v)<=32 and v.isprintable():
+                row[label]=v
+        for field,label in (("FPS","fps"),("BitRate","bitrate_kbps"),("GOP","gop")):
+            v=video.get(field)
+            if type(v) is int and 0<=v<=1000000:
+                row[label]=v
+        for field,label in (("VideoEnable","video_enabled"),("AudioEnable","audio_enabled")):
+            if type(fmt.get(field)) is bool:
+                row[label]=fmt[field]
+        if row:result[stream]=row
+    return result

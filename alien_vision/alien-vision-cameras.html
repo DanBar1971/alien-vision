@@ -1,19 +1,24 @@
 <!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Configuração das câmaras</title><link rel="stylesheet" href="./assets/av-theme-0124.css"><script src="./assets/av-theme-0124.js"></script><style>
-:root{color-scheme:dark;--bg:#0b1520;--card:#122433;--ink:#e7f2f7;--muted:#a9bfcc;--line:#294353}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1280px;margin:auto;padding:16px 16px 90px}h1{font-size:23px;margin:0 0 12px}h2{font-size:18px;margin:0 0 8px}section{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card);margin-bottom:12px}.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:16px;align-items:start}label{display:block;font-weight:600}select,button,a.action{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;max-width:100%;text-decoration:none}button{cursor:pointer}button:disabled{opacity:.5}#camera{width:100%;margin:6px 0}.preview{aspect-ratio:16/9;background:#080b0f;display:grid;place-items:center;overflow:hidden;border-radius:8px}.preview img{width:100%;height:100%;object-fit:contain;grid-area:1/1}.preview span{grid-area:1/1;padding:8px;text-align:center}.tabs,.links{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tabs button[aria-selected=true]{outline:2px solid #4c9bd9;background:#21405a;color:#fff}.muted{color:var(--muted)}iframe{width:100%;border:0;display:block;min-height:320px}#content{padding:8px;overflow:hidden}#native-links a{display:inline-block}#native-frame{height: min(760px,85vh);min-height:500px;background:var(--bg)}#native-panel{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px}#preview-status{font-size:12px;margin:4px 0}#pending-nav{border:1px solid #c69b42;background:var(--card);border-radius:8px;padding:12px;margin:8px 0}#pending-nav p{margin:0 0 8px}#pending-nav button{margin:3px}#native-links a{white-space:normal}#module{max-width:100%}[hidden]{display:none!important}@media(max-width:650px){main{padding:10px 8px 90px}.head{grid-template-columns:1fr}.preview{max-width:300px;width:100%;margin:auto}.tabs button{flex:1 1 43%;padding:8px 5px}#content{padding:2px}}
-</style></head><body><main><h1>CONFIGURAÇÃO DAS CÂMARAS · 0.1.60</h1><p class="muted">ALIEN CAMERA MANAGER — todas as definições da câmara selecionada.</p><button id="close-hub" hidden>Voltar ao vídeo</button><section class="head"><div><label for="camera">Câmara a configurar</label><select id="camera" disabled></select><p id="camera-status" role="status">A consultar câmaras…</p><div class="links"><button id="refresh">Atualizar lista</button><button id="preview-toggle" disabled>Pausar imagem</button><a id="open-live" class="action" target="_blank" rel="noopener" hidden>Abrir vídeo / PTZ</a></div><p class="muted">Escolhe uma câmara. Podes consultar e mudar de separador livremente; só é necessário guardar quando alterares uma definição.</p></div><div><div class="preview"><span id="preview-empty">Sem imagem</span><img id="preview" alt="Pré-visualização da câmara" hidden></div><p id="preview-status" class="muted" role="status">Imagem atualizada uma vez por segundo, sem áudio.</p></div></section><div id="pending-nav" role="status" hidden><p id="pending-text"></p><button id="pending-stay" type="button">Continuar a editar</button><button id="pending-discard" type="button">Descartar alterações e continuar</button></div><nav id="tabs" class="tabs" aria-label="Configuração da câmara"></nav><section id="content"><h2 id="heading">Geral</h2><p id="note" role="status"></p><div id="native-links" class="links"></div><div id="native-panel" hidden><div class="links"><strong id="native-title"></strong><button id="native-close">Fechar configuração nativa</button><a id="native-full" class="action" target="_blank" rel="noopener">Abrir em nova janela</a></div><p class="muted">Configuração avançada original. Confirma a câmara indicada no formulário antes de guardar.</p><iframe id="native-frame" title="Configuração nativa do Frigate"></iframe></div><div id="overview"></div><iframe id="module" title="Configuração da câmara selecionada" hidden></iframe></section></main><script>
-(()=>{"use strict";const $=id=>document.getElementById(id),cam=$("camera"),frame=$("module"),image=$("preview");let camera="",tab="general",paused=false,timer=null,generation=0,observer=null,loadToken=0,rows=[];
-const tabs=[["general","Geral"],["ptz","PTZ e rondas"],["audio","Áudio, sons e voz"],["recognition","Reconhecimento"],["history","Histórico de vídeo"],["record","Gravações / SD"],["test","Diagnóstico"]];
+:root{color-scheme:dark;--bg:#0b1520;--card:#122433;--ink:#e7f2f7;--muted:#a9bfcc;--line:#294353}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1280px;margin:auto;padding:16px 16px 90px}h1{font-size:23px;margin:0 0 12px}h2{font-size:18px;margin:0 0 8px}section{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card);margin-bottom:12px}.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:16px;align-items:start}label{display:block;font-weight:600}select,button,a.action{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;max-width:100%;text-decoration:none}button{cursor:pointer}button:disabled{opacity:.5}#camera{width:100%;margin:6px 0}.preview{aspect-ratio:16/9;background:#080b0f;display:grid;place-items:center;overflow:hidden;border-radius:8px}.preview img{width:100%;height:100%;object-fit:contain;grid-area:1/1}.preview span{grid-area:1/1;padding:8px;text-align:center}.tabs,.links{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tabs button[aria-selected=true]{outline:2px solid #4c9bd9;background:#21405a;color:#fff}.muted{color:var(--muted)}iframe{width:100%;border:0;display:block;min-height:320px}.av-direct{display:grid;gap:12px;padding:12px 0}.av-direct label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:500}.av-direct input[type=number]{width:120px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}.av-label-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.av-direct input[type=checkbox]{width:18px;height:18px}.av-direct details{padding:10px;border:1px solid var(--line);border-radius:8px}#content{padding:8px;overflow:hidden}#native-links a{display:inline-block}#native-frame{height: min(760px,85vh);min-height:500px;background:var(--bg)}#native-panel{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px}#preview-status{font-size:12px;margin:4px 0}#pending-nav{border:1px solid #c69b42;background:var(--card);border-radius:8px;padding:12px;margin:8px 0}#pending-nav p{margin:0 0 8px}#pending-nav button{margin:3px}#native-links a{white-space:normal}#module{max-width:100%}[hidden]{display:none!important}@media(max-width:650px){main{padding:10px 8px 90px}.head{grid-template-columns:1fr}.preview{max-width:300px;width:100%;margin:auto}.tabs button{flex:1 1 43%;padding:8px 5px}#content{padding:2px}}
+</style></head><body><main><h1>CONFIGURAÇÃO DAS CÂMARAS · 0.1.71</h1><p class="muted">ALIEN CAMERA MANAGER — todas as definições da câmara selecionada.</p><button id="close-hub" hidden>Voltar ao vídeo</button><section class="head"><div><label for="camera">Câmara a configurar</label><select id="camera" disabled></select><p id="camera-status" role="status">A consultar câmaras…</p><div class="links"><button id="refresh">Atualizar lista</button><button id="preview-toggle" disabled>Pausar imagem</button><a id="open-live" class="action" target="_blank" rel="noopener" hidden>Abrir vídeo / PTZ</a></div><p class="muted">Escolhe uma câmara. Podes consultar e mudar de separador livremente; só é necessário guardar quando alterares uma definição.</p></div><div><div class="preview"><span id="preview-empty">Sem imagem</span><img id="preview" alt="Pré-visualização da câmara" hidden></div><p id="preview-status" class="muted" role="status">Imagem atualizada uma vez por segundo, sem áudio.</p></div></section><div id="pending-nav" role="status" hidden><p id="pending-text"></p><button id="pending-stay" type="button">Continuar a editar</button><button id="pending-discard" type="button">Descartar alterações e continuar</button></div><nav id="tabs" class="tabs" aria-label="Configuração da câmara"></nav><section id="content"><h2 id="heading">Geral</h2><p id="note" role="status"></p><div id="native-links" class="links"></div><div id="native-panel" hidden><div class="links"><strong id="native-title"></strong><button id="native-close">Fechar formulário</button><a id="native-full" class="action" target="_blank" rel="noopener">Abrir em nova janela</a></div><p class="muted">Formulário da câmara selecionada. Confirma o nome indicado antes de guardar.</p><iframe id="native-frame" title="Configuração nativa do Frigate"></iframe></div><div id="overview"></div><iframe id="module" title="Configuração da câmara selecionada" hidden></iframe></section></main><script>
+(()=>{"use strict";const avStandalone = false; const $=id=>document.getElementById(id),cam=$("camera"),frame=$("module"),image=$("preview");let camera="",tab="general",paused=false,timer=null,generation=0,observer=null,loadToken=0,rows=[];
+const tabs=[["general","Geral"],["video","Vídeo e qualidade"],["ptz","PTZ e rondas"],["objects","Deteção de objetos"],["recognition","Reconhecimento facial"],["plates","Matrículas"],["record","Gravações"],["audio","Áudio"],["notifications","Notificações"],["integrations","Integrações"],["hardware","Hardware / ICSee"],["test","Diagnóstico"],...(!avStandalone?[["history","Histórico de vídeo"]]:[])];
 const native={
-general:[["Gestão da câmara","cameraManagement"],["FFmpeg / streams","cameraFfmpeg"],["Imagem em direto","cameraLivePlayback"]],
+general:[["Nome e gestão (avançado)","cameraManagement"],["Data e hora no vídeo","cameraTimestampStyle"],["Vista geral","cameraBirdseye"]],
+video:[["Streams e qualidade","cameraFfmpeg"],["Vídeo em direto","cameraLivePlayback"]],
 ptz:[["ONVIF / PTZ","cameraOnvif"]],
-recognition:[["Reconhecimento facial","cameraFaceRecognition"],["Matrículas nativas","cameraLpr"],["Objetos / filtros","cameraObjects"],["Deteção","cameraDetect"],["Movimento","cameraMotion"],["Máscaras e zonas","masksAndZones"],["Triggers","triggers"]],
+recognition:[["Configuração avançada de faces","cameraFaceRecognition"]],
+plates:[["Configuração avançada de matrículas","cameraLpr"]],
+objects:[["Deteção","cameraDetect"],["Objetos / filtros","cameraObjects"],["Movimento","cameraMotion"],["Máscaras e zonas","masksAndZones"],["Ajuste de movimento","motionTuner"]],
+notifications:[["Notificações da câmara","cameraNotifications"]],
+integrations:[["MQTT da câmara","cameraMqttConfig"]],
 record:[["Gravação","cameraRecording"],["Snapshots","cameraSnapshots"],["Revisão","cameraReview"]],
 audio:[["Transcrição nativa","cameraAudioTranscription"],["Eventos de áudio","cameraAudioEvents"]],
 test:[["Diagnóstico nativo","debug"]]};
 function url(path,params){const u=new URL(path,location.href);for(const [k,v] of Object.entries(params||{}))u.searchParams.set(k,v);return u.href}
 function stopPreview(){generation++;clearTimeout(timer);image.onload=image.onerror=null;image.removeAttribute("src");image.hidden=true;$("preview-empty").hidden=false}
 function preview(){stopPreview();if(!camera||paused||document.hidden)return;const g=generation,name=camera;function tick(){if(g!==generation)return;image.onload=()=>{if(g!==generation)return;image.hidden=false;$("preview-empty").hidden=true;$("preview-status").textContent="Imagem atualizada · "+name;timer=setTimeout(tick,1000)};image.onerror=()=>{if(g!==generation)return;image.hidden=true;$("preview-empty").hidden=false;$("preview-status").textContent="Imagem indisponível · "+name;timer=setTimeout(tick,3000)};image.src=url("./api/"+encodeURIComponent(name)+"/latest.jpg",{height:240,t:Date.now()});}tick()}
-let pendingAction=null;
+let pendingAction=null,directState=null,editorEpoch=0,directCleanup=null;
 const nativeFrame=$("native-frame");
 function childState(child,native=false){
     try{
@@ -32,6 +37,7 @@ function childState(child,native=false){
 }
 function navigationState(children=[frame,nativeFrame]){
     const states=children.filter(x=>x.hasAttribute("src")).map(x=>childState(x,x===nativeFrame));
+    if(directState)states.push({dirty:directState.dirty?["Configuração da câmara"]:[],busy:!!directState.busy});
     return {dirty:[...new Set(states.flatMap(x=>x.dirty))],busy:states.some(x=>x.busy)};
 }
 window.avNavigationState=()=>navigationState();
@@ -51,27 +57,257 @@ $("pending-discard").onclick=()=>{const go=pendingAction;if(go)go();};
 window.avCanLeave=()=>{const state=navigationState();if(!state.busy&&!state.dirty.length)return true;requestLeave(()=>show());return false;};
 window.avRequestLeave=action=>requestLeave(action);
 if(window.parent!==window&&new URLSearchParams(location.search).get("embedded")==="1"){$("close-hub").hidden=false;$("close-hub").onclick=()=>requestLeave(()=>parent.postMessage({type:"av-close-panel",approved:true},location.origin))}
-$("open-live").onclick=e=>{if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(camera)openNative(new URL("./?avNative=1#"+encodeURIComponent(camera),location.href).href,"Vídeo / PTZ");};
+$("open-live").onclick=e=>{if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(camera){const href=new URL("./?avNative=1#"+encodeURIComponent(camera),location.href).href;if(avStandalone)requestLeave(()=>{directState=null;window.top.location.href=href;});else openNative(href,"Vídeo / PTZ");}};
 $("native-full").onclick=e=>{if(navigationState([nativeFrame]).dirty.length||navigationState([nativeFrame]).busy){e.preventDefault();$("pending-nav").hidden=false;$("pending-text").textContent="Guarda ou termina a edição nativa antes de abrir outra janela.";$("pending-discard").hidden=true;pendingAction=null;}};
 
-function showFrame(path,params){params={...params,rev:"0160"};if(observer)observer.disconnect();frame.hidden=false;frame.style.height="540px";frame.src=url(path,params)}
+function showFrame(path,params){params={...params,rev:"0171"};if(observer)observer.disconnect();frame.hidden=false;frame.style.height="540px";frame.src=url(path,params)}
 frame.addEventListener("load",()=>{if(frame.hidden)return;try{const doc=frame.contentDocument;if(!doc?.body)return;if(observer)observer.disconnect();const resize=()=>{if(frame.hidden)return;const main=doc.querySelector("main");const h=main?Math.ceil(main.getBoundingClientRect().height+20):Math.max(500,doc.body.scrollHeight);frame.style.height=Math.min(15000,Math.max(320,h))+"px"};observer=new ResizeObserver(resize);observer.observe(doc.querySelector("main")||doc.body);resize()}catch{}});
 function closeNative(){ $("native-panel").hidden=true;nativeFrame.removeAttribute("src");frame.style.display="";$("overview").hidden=false;if(frame.hidden&&frame.dataset.restore==="1"){delete frame.dataset.restore;show();}}
-function openNative(href,label){const state=navigationState([frame]);if(state.busy||state.dirty.length){requestLeave(()=>{frame.removeAttribute("src");frame.hidden=true;frame.dataset.restore="1";openNative(href,label);},[frame]);return;}requestLeave(()=>{$("native-title").textContent=label+" — "+camera;$("native-full").href=href;nativeFrame.src=href;$("native-panel").hidden=false;frame.style.display="none";$("overview").hidden=true;},[nativeFrame]);}
+function openNative(href,label){const state=navigationState([frame]);if(state.busy||state.dirty.length){requestLeave(()=>{frame.removeAttribute("src");frame.hidden=true;frame.dataset.restore="1";openNative(href,label);},[frame]);return;}requestLeave(()=>{$("native-title").textContent=label+" — "+camera;$("native-full").href=href;nativeFrame.src=href;$("native-panel").hidden=false;frame.style.display=tab==="recognition"&&avStandalone?"":"none";$("overview").hidden=true;},[nativeFrame]);}
 $("native-close").onclick=()=>requestLeave(closeNative,[nativeFrame]);
-$("native-frame").addEventListener("load",()=>{if($("native-panel").hidden)return;try{const doc=$("native-frame").contentDocument;const style=doc.createElement("style");style.textContent=".av-custom-nav,.av-mobile-launch,.av-settings-menu{display:none!important}";doc.head.append(style)}catch{}});
+$("native-frame").addEventListener("load",()=>{if($("native-panel").hidden)return;try{const doc=$("native-frame").contentDocument;const style=doc.createElement("style");style.textContent=".av-custom-nav,.av-mobile-launch,.av-settings-menu{display:none!important}";if(new URL(nativeFrame.src).searchParams.get("avScoped")==="1"){style.textContent+='#pageRoot [data-sidebar="sidebar"]{display:none!important}#pageRoot [data-sidebar="gap"]{display:none!important}';}doc.head.append(style)}catch{}});
 function nativeLink(label,href){const a=document.createElement("a");a.className="action";a.textContent=label;a.href=href;a.target="_blank";a.rel="noopener";a.onclick=e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();openNative(href,label)}};$("native-links").append(a)}
-function show(){hideNotice();delete frame.dataset.restore;closeNative();for(const b of $("tabs").querySelectorAll("button"))b.setAttribute("aria-selected",String(b.dataset.tab===tab));$("heading").textContent=tabs.find(x=>x[0]===tab)[1]+" — "+camera;$("note").textContent="";$("overview").replaceChildren();$("native-links").replaceChildren();frame.hidden=true;frame.removeAttribute("src");if(observer)observer.disconnect();if(!camera)return;
-for(const [label,page] of native[tab]||[])nativeLink(label,url("./settings",{page,camera,avNative:1}));if(tab==="ptz")nativeLink("Controlos PTZ em direto",new URL("./?avNative=1#"+encodeURIComponent(camera),location.href).href);
-if(tab==="general"){$("note").textContent="Abre uma configuração avançada aqui, com a câmara escolhida já selecionada.";const r=rows.find(x=>x.name===camera);const p=document.createElement("p");p.textContent="Áudio configurado: "+(r?.audio_configured?"sim":"não")+" · Nome: "+camera;$("overview").append(p);return}
-if(tab==="ptz"||tab==="test"){showFrame("./alien-vision-settings.html",{embedded:1,camera,view:tab});return}
-if(tab==="audio"){showFrame("./alien-vision-audio.html",{embedded:1,camera,view:"audio"});return}
+function show(){editorEpoch++;if(directCleanup)directCleanup();directCleanup=null;directState=null;hideNotice();delete frame.dataset.restore;closeNative();for(const b of $("tabs").querySelectorAll("button"))b.setAttribute("aria-selected",String(b.dataset.tab===tab));$("heading").textContent=tabs.find(x=>x[0]===tab)[1]+" — "+camera;$("note").textContent="";$("overview").replaceChildren();$("native-links").replaceChildren();frame.hidden=true;frame.removeAttribute("src");if(observer)observer.disconnect();if(!camera)return;
+if(avStandalone&&["objects","recognition","plates"].includes(tab)){void directEditor(tab,editorEpoch);return;}
+if(avStandalone&&tab==="audio"){void directAudio(editorEpoch);return;}
+for(const [label,page] of native[tab]||[])nativeLink(label,url("./settings",{page,camera,avNative:1,avScoped:1}));if(tab==="ptz")nativeLink("Controlos PTZ em direto",new URL("./?avNative=1#"+encodeURIComponent(camera),location.href).href);
+if(tab==="general"){$("note").textContent="Abre uma configuração avançada aqui, com a câmara escolhida já selecionada.";const r=rows.find(x=>x.name===camera);const p=document.createElement("p");p.textContent="Áudio configurado: "+(typeof r?.audio_configured==="boolean"?(r.audio_configured?"sim":"não"):"por verificar")+" · Nome: "+camera;$("overview").append(p);return}
+if(tab==="ptz"||tab==="hardware"){showFrame("./alien-vision-settings.html",{embedded:1,camera,view:tab==="hardware"?"test":"ptz"});return}
+if(tab==="test"){void cameraDiagnostics();return}
+if(tab==="audio"){if(!avStandalone)showFrame("./alien-vision-audio.html",{embedded:1,camera,view:"audio"});else $("note").textContent="Configura a deteção de som e transcrição nos formulários acima. O áudio externo HA ainda não está integrado no Linux.";return}
 if(tab==="history"){showFrame("./alien-vision-history.html",{camera,locked:1});return}
-if(tab==="record"){showFrame("./alien-vision-sd.html",{embedded:1,camera});return}
-if(tab==="recognition"){$("note").textContent="Reconhecimento facial, objetos, matrículas e zonas: os botões acima abrem as configurações nativas desta câmara dentro do gestor. O OCR externo NEXO tem autorização individual abaixo; bibliotecas e treino permanecem gerais.";showFrame("./alien-vision-agents.html",{embedded:1,camera,view:"dispatch"});}
+if(tab==="record"){if(!avStandalone)showFrame("./alien-vision-sd.html",{embedded:1,camera});else $("note").textContent="Configura gravações, retenção, capturas e revisão desta câmara nos formulários acima.";return}
+if(tab==="recognition"){
+if(avStandalone){$("note").textContent="Ativação e qualidade da imagem no mesmo separador. Guarda a configuração nativa, aplica o reinício da aplicação se for solicitado e atualiza o estado da qualidade HD.";showFrame("./alien-vision-settings.html",{embedded:1,camera,view:"facehd"});openNative(url("./settings",{page:"cameraFaceRecognition",camera,avNative:1,avScoped:1}),"Ativação e parâmetros faciais");}
+else{$("note").textContent="Reconhecimento facial, objetos, matrículas e zonas: os botões acima abrem as configurações nativas desta câmara dentro do gestor. O OCR externo NEXO tem autorização individual abaixo; bibliotecas e treino permanecem gerais.";showFrame("./alien-vision-agents.html",{embedded:1,camera,view:"dispatch"});}
 }
+}
+
+async function directRequest(path,method="GET",body=null,timeout=15000){
+ const options={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(timeout)};
+ if(body!==null){options.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};options.body=JSON.stringify(body);}
+ const response=await fetch("./api/"+path,options);
+ let d;try{d=await response.json()}catch{throw Error("Resposta não reconhecida.");}
+ if(!response.ok||d.success===false)throw Error(d.message||"Pedido recusado.");
+ return d;
+}
+function directNode(tag,text,parent){
+ const e=document.createElement(tag);if(text)e.textContent=text;if(parent)parent.append(e);return e;
+}
+function sortedLabels(v){return [...new Set(Array.isArray(v)?v.filter(x=>typeof x==="string"):[])].sort();}
+function sameValue(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+function detectorLabels(cfg){
+ const attributes=new Set(Array.isArray(cfg.model?.all_attributes)?cfg.model.all_attributes:[]);
+ return sortedLabels(Object.values(cfg.detectors||{}).flatMap(d=>Object.values(d.model?.labelmap||{}))).filter(x=>x!=="unknown"&&x!=="background"&&x!=="???"&&!attributes.has(x));
+}
+function directAdvanced(kind){
+ const d=directNode("details","",$("native-links"));directNode("summary","Configuração avançada (opcional)",d);
+ for(const [label,page] of native[kind]||[]){
+   const b=directNode("button",label,d);b.type="button";b.onclick=()=>requestLeave(()=>{
+     // Only explicitly requested advanced navigation leaves the camera manager.
+     // No second Frigate navigation frame is opened.
+     directState=null;window.top.location.href=url("./settings",{page,camera,avNative:1});
+   });
+ }
+}
+async function directEditor(kind,epoch){
+ const name=camera,root=$("overview"),status=directNode("p","A consultar definições…",root);
+ status.setAttribute("role","status");directAdvanced(kind);
+ const current=()=>epoch===editorEpoch&&name===camera&&kind===tab;
+ try{
+   const cfg=await directRequest("config");
+   const c=cfg.cameras?.[name];if(!c)throw Error("Câmara inexistente.");
+   if(!current())return;
+   if(cfg.active_profile||c.base_config){status.textContent="Existe um perfil ativo. Usa a configuração avançada para editar o perfil ou a base sem substituir valores efetivos.";return;}
+   let sections=[],fields=[],extras=null,hdInitial=null;
+   const state={dirty:false,busy:false};directState=state;
+   const form=directNode("div","",root);form.className="av-direct";
+   const addInput=(title,value,type="checkbox",min=null,max=null)=>{
+     const l=directNode("label","",form),input=document.createElement("input");input.type=type;
+     if(type==="checkbox")input.checked=!!value;else{input.value=String(value);if(min!==null)input.min=String(min);if(max!==null)input.max=String(max);input.step="1";}
+     l.append(input,document.createTextNode(" "+title));fields.push(input);return input;
+   };
+   const valueOf=x=>x.type==="checkbox"?x.checked:Number(x.value);
+   const item=(section,original,read)=>{const entry={section,original,read};sections.push(entry);return entry;};
+   let conditional=()=>{},validate=()=>true;
+   if(kind==="objects"){
+     if(!c.detect||!c.objects)throw Error("Configuração de deteção indisponível.");
+     $("note").textContent="Escolhe os objetos a seguir nesta câmara. A deteção usa o modelo local instalado.";
+     const enabled=addInput("Ativar deteção de objetos",c.detect.enabled);
+     const tracked=sortedLabels(c.objects.track),available=detectorLabels(cfg);
+     directNode("h3","Objetos a seguir",form);
+     const names={person:"Pessoas",car:"Carros",truck:"Camiões",motorcycle:"Motociclos",bicycle:"Bicicletas",dog:"Cães",cat:"Gatos",bird:"Aves",package:"Encomendas / caixas",bus:"Autocarros"};
+     const keys=sortedLabels([...tracked,...available]),choices=[];
+     const grid=directNode("div","",form);grid.className="av-label-grid";
+     for(const key of keys){
+       const l=directNode("label","",grid),input=document.createElement("input");input.type="checkbox";input.checked=tracked.includes(key);l.append(input,document.createTextNode(" "+(names[key]||key)+(names[key]?" ("+key+")":"")));choices.push([key,input]);fields.push(input);
+     }
+     if(!available.length)directNode("p","Não foi possível obter as classes do modelo; apenas as classes já configuradas são apresentadas.",form);
+     if(!available.includes("package"))directNode("p","Encomendas/caixas: o modelo atual não anuncia a classe package. É necessário um modelo local compatível ou classificação local adicional.",form).className="muted";
+     item("objects",{track:tracked},()=>({track:sortedLabels(choices.filter(([,v])=>v.checked).map(([k])=>k))}));
+     item("detect",{enabled:!!c.detect.enabled},()=>({enabled:enabled.checked}));
+     validate=()=>{if(!sections[0].read().track.length){status.textContent="Mantém pelo menos uma classe configurada; para parar a deteção usa o interruptor.";return false;}return true;};
+   }else if(kind==="recognition"){
+     if(!c.face_recognition)throw Error("Configuração facial indisponível.");
+     const h=await directRequest("alien-vision/face-hd");
+     if(!current())return;
+     const hd=h.cameras?.find(v=>v.name===name);if(!hd)throw Error("Preferências HD indisponíveis.");
+     $("note").textContent="Ativação, área facial e qualidade de imagem diretamente nesta página.";
+     const global=!!cfg.face_recognition?.enabled,enabled=addInput("Ativar reconhecimento facial nesta câmara",c.face_recognition.enabled);
+     if(!global){enabled.disabled=true;directNode("p","Motor facial global desativado. Ativa-o nas definições globais antes de configurar esta câmara.",form).className="muted";}
+     const area=addInput("Área facial mínima (px²)",c.face_recognition.min_area,"number",1,10000000);
+     const l=directNode("label","Origem da imagem ",form),source=document.createElement("select");
+     for(const [key,label] of [["detect","Económica — stream de deteção"],["hd","HD experimental — stream principal"]]){const opt=new Option(label,key);opt.disabled=key==="hd"&&!hd.hd_available;source.append(opt);}
+     source.value=hd.source;l.append(source);fields.push(source);
+     const side=addInput("Dimensão mínima do recorte HD (px)",hd.min_side,"number",32,256),sharp=addInput("Nitidez mínima HD",hd.min_sharpness,"number",0,500);
+     conditional=()=>{const active=global&&enabled.checked;source.disabled=!active;side.disabled=sharp.disabled=!active||source.value!=="hd";};
+     item("face_recognition",{enabled:!!c.face_recognition.enabled,min_area:Number(c.face_recognition.min_area)},()=>({enabled:enabled.checked,min_area:valueOf(area)}));
+     hdInitial={name,source:hd.source,min_side:hd.min_side,min_sharpness:hd.min_sharpness};
+     extras=()=>({name,source:source.value,min_side:valueOf(side),min_sharpness:valueOf(sharp)});
+     const diagnostics=directNode("details","",form);directNode("summary","Diagnóstico do motor HD",diagnostics);
+     const diag=hd.diagnostics||{};directNode("p",diag.last_reason?("Último estado: "+diag.last_reason+" · "+new Date(diag.last_at*1000).toLocaleString("pt-PT")):"Ainda sem atividade HD registada.",diagnostics);
+     for(const [k,v] of Object.entries(diag.counts||{}))directNode("p",k+": "+v,diagnostics);
+     directNode("p","O motor HD continua experimental. O modo económico mantém o funcionamento original.",form).className="muted";
+   }else{
+     if(!c.lpr)throw Error("Configuração de matrículas indisponível.");
+     $("note").textContent="Reconhecimento local de matrículas nesta câmara.";
+     const enabled=addInput("Ativar reconhecimento de matrículas",c.lpr.enabled);
+     if(!cfg.lpr?.enabled){enabled.disabled=true;directNode("p","Motor global de matrículas desativado. A ativação global deve ser feita separadamente; pode exigir descarregar modelos.",form).className="muted";}
+     const area=addInput("Área mínima da matrícula (px²)",c.lpr.min_area,"number",1,10000000),enhancement=addInput("Melhoria do recorte (0–10)",c.lpr.enhancement??0,"number",0,10);
+     item("lpr",{enabled:!!c.lpr.enabled,min_area:Number(c.lpr.min_area),enhancement:Number(c.lpr.enhancement??0)},()=>({enabled:enabled.checked,min_area:valueOf(area),enhancement:valueOf(enhancement)}));
+   }
+   const save=directNode("button","Guardar alterações",root);save.type="button";
+   const changed=()=>sections.some(x=>!sameValue(x.original,x.read()))||(extras&&!sameValue(hdInitial,extras()));
+   const refresh=()=>{state.dirty=!!changed();save.disabled=state.busy||!state.dirty;conditional();};
+   for(const f of fields)f.addEventListener("input",refresh);
+   status.textContent="Definições da câmara "+name+".";
+   refresh();
+   save.onclick=async()=>{
+     if(state.busy||!state.dirty||!current())return;
+     if(fields.some(f=>!f.disabled&&f.type==="number"&&(!f.value||!f.checkValidity()||!Number.isInteger(Number(f.value))))){status.textContent="Confirma os valores numéricos.";return;}
+     if(!validate())return;
+     state.busy=true;save.disabled=true;
+     const disabled=fields.map(f=>f.disabled);fields.forEach(f=>f.disabled=true);
+     let saved=0,needsRestart=false;
+     try{
+       const latest=await directRequest("config"),camNow=latest.cameras?.[name];
+       if(!camNow||latest.active_profile||camNow.base_config)throw Error("Configuração ou perfil mudou; recarrega antes de guardar.");
+       for(const entry of sections){
+         const value=entry.read();if(sameValue(value,entry.original))continue;
+         const before={};for(const k of Object.keys(entry.original)){const v=camNow[entry.section]?.[k];before[k]=k==="track"?sortedLabels(v):v;}
+         if(!sameValue(before,entry.original))throw Error("A configuração foi alterada entretanto. Recarrega antes de guardar.");
+         const delta={};for(const k of Object.keys(value))if(!sameValue(value[k],entry.original[k]))delta[k]=value[k];
+         const restart=entry.section!=="detect";
+         await directRequest("config/set","PUT",{requires_restart:restart?1:0,update_topic:"config/cameras/"+name+"/"+entry.section,config_data:{cameras:{[name]:{[entry.section]:delta}}}});
+         entry.original=value;saved++;needsRestart=needsRestart||restart;
+       }
+       if(extras&&!sameValue(hdInitial,extras())){
+         const latest=await directRequest("alien-vision/face-hd"),h=latest.cameras?.find(v=>v.name===name);
+         if(!h||!sameValue({name,source:h.source,min_side:h.min_side,min_sharpness:h.min_sharpness},hdInitial))throw Error("As preferências HD foram alteradas entretanto. Recarrega.");
+         const value=extras();await directRequest("alien-vision/face-hd","PUT",{cameras:[value]});hdInitial=value;saved++;
+       }
+       status.textContent="Alterações guardadas."+(needsRestart?" Pode ser necessário reiniciar apenas a aplicação para aplicar todos os parâmetros.":"");
+     }catch(e){status.textContent=(saved?"Alterações parcialmente guardadas ("+saved+" operações). ":"Não foi possível confirmar a gravação. ")+e.message;}
+     finally{state.busy=false;fields.forEach((f,i)=>f.disabled=disabled[i]);refresh();}
+   };
+ }catch(e){if(current())status.textContent=e.message;}
+}
+
+
+async function directAudio(epoch){
+ const name=camera,root=$("overview"),status=directNode("p","A consultar biblioteca…",root);
+ status.setAttribute("role","status");directAdvanced("audio");
+ $("note").textContent="Biblioteca de sons local e reprodução manual na câmara selecionada. Sem cloud.";
+ const current=()=>epoch===editorEpoch&&name===camera&&tab==="audio";
+ const state={dirty:false,busy:false};directState=state;
+ const form=directNode("div","",root);form.className="av-direct";
+ const sel=document.createElement("select"),file=document.createElement("input"),player=document.createElement("audio");
+ sel.setAttribute("aria-label","Som da biblioteca");file.type="file";file.accept=".wav,.mp3,.ogg,.flac";file.multiple=true;
+ player.controls=true;player.hidden=true;
+ const l=directNode("label","Ficheiro de áudio ",form);l.append(sel);
+ const buttons=directNode("div","",form);buttons.className="links";
+ const button=(text,action,parent=buttons)=>{const b=directNode("button",text,parent);b.type="button";b.onclick=action;return b;};
+ let rows=[],playing=false,known=false,objectUrl=null;
+ const item=()=>rows.find(x=>x.name===sel.value);
+ const cleanup=()=>{player.pause();player.removeAttribute("src");player.hidden=true;if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}};
+ directCleanup=cleanup;
+ const update=()=>{const x=item();for(const b of [preview,toggle,optimize,rename,remove])b.disabled=state.busy||!x;play.disabled=state.busy||!known||!x?.enabled;stop.disabled=!playing;sel.disabled=file.disabled=state.busy;upload.disabled=state.busy||!file.files.length;toggle.textContent=x?.enabled?"Desativar som":"Ativar som";};
+ async function load(){
+   const selected=sel.value,d=await directRequest("alien-vision/audio/library");
+   if(!current())return;
+   rows=Array.isArray(d.sounds)?d.sounds:[];
+   sel.replaceChildren(...rows.map(x=>new Option(x.name+(x.enabled?"":" (desativado)"),x.name)));
+   if(rows.some(x=>x.name===selected))sel.value=selected;
+   status.textContent=rows.length?rows.length+" sons disponíveis.":"Biblioteca vazia no Dell. Importa os teus ficheiros existentes.";
+   update();
+ }
+ async function operation(fn){
+   if(state.busy||!current())return;
+   state.busy=true;update();try{await fn();}catch(e){if(current())status.textContent=e.message;}finally{state.busy=false;if(current())update();}
+ }
+ const preview=button("Ouvir no computador",()=>operation(async()=>{
+   const x=item();if(!x)return;cleanup();
+   const r=await fetch("./api/alien-vision/audio/preview",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},body:JSON.stringify({name:x.name}),signal:AbortSignal.timeout(15000)});
+   if(!r.ok||!r.headers.get("Content-Type")?.startsWith("audio/"))throw Error("Pré-visualização indisponível.");
+   const blob=await r.blob();if(!current())return;objectUrl=URL.createObjectURL(blob);player.src=objectUrl;player.hidden=false;try{await player.play()}catch{}status.textContent="Pré-visualização local: "+x.name;
+ }));
+ const play=button("Reproduzir na câmara",()=>operation(async()=>{
+   const x=item();if(!x?.enabled||!known||!confirm("Reproduzir "+x.name+" em "+name+"? O teste direto tem limite de 30 segundos."))return;
+   cleanup();playing=true;update();status.textContent="A confirmar identidade, preparar e enviar o som…";
+   try{const d=await directRequest("alien-vision/audio/native","POST",{camera:name,name:x.name,engine:"native",confirmed:true},90000);status.textContent=d.status==="stopped"?"Reprodução interrompida.":"Transmissão "+(d.status||"sem estado")+". Confirma se o som foi ouvido na câmara.";}
+   finally{playing=false;update();}
+ }));
+ const stop=button("Parar transmissão",async()=>{
+   if(!playing)return;stop.disabled=true;
+   try{await directRequest("alien-vision/audio/native-stop","POST",{camera:name,confirmed:true});status.textContent="Pedido de paragem enviado.";}catch{status.textContent="Não foi possível confirmar a paragem.";}
+ });
+ async function manage(body){await directRequest("alien-vision/audio/library","POST",{...body,confirmed:true},90000);await load();}
+ const toggle=button("Ativar/desativar",()=>operation(async()=>{const x=item();if(x)await manage({action:"enabled",name:x.name,revision:x.revision,enabled:!x.enabled})}));
+ const optimize=button("Otimizar para altifalante",()=>operation(async()=>{const x=item();if(x)await manage({action:"optimize",name:x.name,revision:x.revision})}));
+ const rename=button("Renomear",()=>operation(async()=>{const x=item();if(!x)return;const new_name=prompt("Novo nome (mantém a extensão)",x.name);if(new_name&&new_name!==x.name)await manage({action:"rename",name:x.name,revision:x.revision,new_name})}));
+ const remove=button("Apagar som",()=>operation(async()=>{const x=item();if(x&&confirm("Apagar "+x.name+" da biblioteca local?")){cleanup();await manage({action:"delete",name:x.name,revision:x.revision})}}));
+ form.append(player);
+ directNode("h3","Adicionar sons",form);form.append(file);
+ const upload=button("Importar ficheiros",()=>operation(async()=>{
+   const files=[...file.files];if(!files.length)return;
+   if(files.length>20||files.some(f=>f.size<=0||f.size>5*1024*1024))throw Error("Seleciona até 20 sons, de 1 byte a 5 MiB por ficheiro.");
+   if(!confirm("Importar "+files.length+" ficheiros para a biblioteca local? Os existentes não serão substituídos."))return;
+   let ok=0;
+   for(const f of files){
+     try{
+       const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("Leitura do ficheiro falhou."));reader.readAsDataURL(f);});
+       await directRequest("alien-vision/audio/library","POST",{action:"upload",name:f.name,data,confirmed:true},30000);ok++;
+     }catch(e){status.textContent=ok+" importados. "+f.name+": "+e.message;break;}
+   }
+   const message=status.textContent;await load();if(ok!==files.length)status.textContent=message;else status.textContent=ok+" ficheiros importados.";file.value="";
+ }),form);
+ const capability=directNode("p","A confirmar capacidade do altifalante…",form);
+ sel.onchange=()=>{cleanup();update();};file.onchange=update;
+ try{
+   state.busy=true;update();
+   const inv=await directRequest("alien-vision/camera-manager");
+   if(!current())return;
+   known=inv.cameras?.find(x=>x.name===name)?.hardware_cache?.capabilities?.talk===true;
+   capability.textContent=known?"DVR-IP: intercomunicador anunciado pela câmara. A reprodução real precisa de confirmação.":"Reprodução nativa ainda não confirmada para esta câmara. Consulta Hardware / ICSee. A biblioteca e a pré-visualização continuam disponíveis.";
+   await load();
+ }catch(e){if(current())status.textContent=e.message;}
+ finally{state.busy=false;if(current())update();}
+}
+
+async function cameraDiagnostics(){
+ const name=camera,root=$("overview"),p=document.createElement("p");p.textContent="A consultar estado…";root.append(p);
+ try{const r=await fetch("./api/stats",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();if(camera!==name||tab!=="test")return;const c=d.cameras?.[name];if(!c){p.textContent="Sem dados de captura.";return;}
+ const fps=Number(c.camera_fps),proc=Number(c.process_fps),skip=Number(c.skipped_fps);
+ const conf=await fetch("./api/config",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});if(!conf.ok)throw Error();const cfg=await conf.json();if(camera!==name||tab!=="test")return;const expected=Number(cfg.cameras?.[name]?.detect?.fps);
+ const abnormal=Number.isFinite(expected)&&fps>expected+10||skip>0&&skip>=fps/2||fps>0&&proc===0;
+ p.textContent=abnormal?"Atenção: estatísticas de captura anormais. O vídeo em direto pode continuar disponível.":fps>0&&proc>0?"Captura e processamento ativos nesta amostra.":"Sem processamento confirmado nesta amostra.";
+ for(const [label,value] of [["FPS configurados",expected],["FPS recebidos",fps],["FPS processados",proc],["FPS ignorados",skip],["FPS de deteção",Number(c.detection_fps)]]){const v=document.createElement("p");v.textContent=label+": "+(Number.isFinite(value)?value:"indisponível");root.append(v);}
+ const b=document.createElement("button");b.textContent="Atualizar diagnóstico";b.onclick=()=>{root.replaceChildren();void cameraDiagnostics();};root.append(b);
+ }catch{p.textContent="Diagnóstico indisponível.";}
+}
+const requestedTab=new URLSearchParams(location.search).get("tab");if(tabs.some(t=>t[0]===requestedTab))tab=requestedTab;
 for(const [id,label] of tabs){const b=document.createElement("button");b.type="button";b.dataset.tab=id;b.textContent=label;b.setAttribute("aria-selected",String(id===tab));b.onclick=()=>{if(tab===id)return;requestLeave(()=>{tab=id;show()})};$("tabs").append(b)}
-async function load(){const token=++loadToken;cam.disabled=true;try{const r=await fetch("./api/alien-vision/audio",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("Inventário indisponível.");const d=await r.json();if(token!==loadToken)return;rows=Array.isArray(d.cameras)?d.cameras.filter(x=>typeof x.name==="string"):[];cam.replaceChildren(...rows.map(x=>new Option(x.name,x.name)));const requested=camera||new URLSearchParams(location.search).get("camera")||(()=>{try{return localStorage.getItem("av-hub-camera")||""}catch{return ""}})();camera=rows.some(x=>x.name===requested)?requested:rows[0]?.name||"";cam.value=camera;$("camera-status").textContent=rows.length+" câmaras configuradas";$("preview-toggle").disabled=!camera;$("open-live").hidden=!camera;$("open-live").href="./?avNative=1#"+encodeURIComponent(camera);show();preview()}catch(e){$("camera-status").textContent=e.message;stopPreview()}finally{if(token===loadToken)cam.disabled=!rows.length}}
+async function load(){const token=++loadToken;cam.disabled=true;try{let r=await fetch("./api/alien-vision/audio",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});let d;if(r.ok){d=await r.json()}else if(r.status===403){r=await fetch("./api/alien-vision/camera-manager",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("Inventário indisponível.");d=await r.json()}else throw Error("Inventário indisponível.");if(token!==loadToken)return;rows=Array.isArray(d.cameras)?d.cameras.filter(x=>typeof x.name==="string"):[];cam.replaceChildren(...rows.map(x=>new Option(x.name,x.name)));const requested=camera||new URLSearchParams(location.search).get("camera")||(()=>{try{return localStorage.getItem("av-hub-camera")||""}catch{return ""}})();camera=rows.some(x=>x.name===requested)?requested:rows[0]?.name||"";cam.value=camera;$("camera-status").textContent=rows.length+" câmaras configuradas";$("preview-toggle").disabled=!camera;$("open-live").hidden=!camera;$("open-live").href="./?avNative=1#"+encodeURIComponent(camera);show();preview()}catch(e){$("camera-status").textContent=e.message;stopPreview()}finally{if(token===loadToken)cam.disabled=!rows.length}}
 cam.onchange=()=>{const next=cam.value;if(next===camera)return;cam.value=camera;requestLeave(()=>{camera=next;cam.value=camera;try{localStorage.setItem("av-hub-camera",camera)}catch{}$("open-live").href="./?avNative=1#"+encodeURIComponent(camera);show();preview()})};
 $("refresh").onclick=()=>requestLeave(()=>void load());
 $("preview-toggle").onclick=()=>{paused=!paused;$("preview-toggle").textContent=paused?"Retomar imagem":"Pausar imagem";if(paused){stopPreview();$("preview-status").textContent="Pré-visualização em pausa."}else preview()};

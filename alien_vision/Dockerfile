@@ -1,6 +1,8 @@
 FROM ghcr.io/blakeblackshear/frigate:0.18.3
 ARG BUILD_ARCH
-ARG BUILD_VERSION=0.1.65
+ARG BUILD_VERSION=0.1.71
+ARG AV_STANDALONE=0
+ENV ALIEN_VISION_STANDALONE=${AV_STANDALONE}
 ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
@@ -8,6 +10,13 @@ RUN python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher'
 COPY LICENSE.icsee-ptz /opt/frigate/LICENSE.icsee-ptz
 COPY LICENSE.icsee-playback /opt/frigate/LICENSE.icsee-playback
 COPY av_import.py /opt/frigate/frigate/api/av_import.py
+COPY av_update.py /opt/frigate/frigate/api/av_update.py
+COPY av_face_hd.py av_face_settings.py /opt/frigate/frigate/api/
+COPY patch_face_hd.py /tmp/patch_face_hd.py
+RUN python3 /tmp/patch_face_hd.py && rm /tmp/patch_face_hd.py \
+    && python3 -m py_compile /opt/frigate/frigate/api/av_face_hd.py /opt/frigate/frigate/api/av_face_settings.py /opt/frigate/frigate/data_processing/real_time/face.py
+COPY alien-vision-update.html /opt/frigate/web/alien-vision-update.html
+RUN python3 -m py_compile /opt/frigate/frigate/api/av_update.py
 COPY av_migration.py /opt/frigate/frigate/api/av_migration.py
 COPY alien-vision-migration.html alien-vision-monitor.html /opt/frigate/web/
 RUN python3 -m py_compile /opt/frigate/frigate/api/av_migration.py
@@ -63,9 +72,12 @@ COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
 COPY SOUNDS.md /opt/frigate/av-sound-credits.md
 RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0162.js
-COPY av-theme.js /opt/frigate/web/assets/av-theme-0124.js
-COPY av-theme.css /opt/frigate/web/assets/av-theme-0124.css
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0171.js
+RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-0171.js; fi
+COPY av-theme.js /opt/frigate/web/assets/av-theme-0167.js
+COPY av-theme.css /opt/frigate/web/assets/av-theme-0167.css
+COPY av-native-tokens.css /opt/frigate/web/assets/av-native-tokens-0167.css
+COPY unify_ui.py /tmp/unify_ui.py
 COPY alien-vision.svg /opt/frigate/web/alien-vision.svg
 COPY brand_frontend.py /tmp/brand_frontend.py
 COPY av-aspect.js /opt/frigate/web/assets/av-aspect-0141.js
@@ -93,6 +105,8 @@ RUN test -f /opt/frigate/frigate/api/app.py && grep -q 'def _restricted_go2rtc_r
     && python3 /tmp/patch_pt_locale.py \
     && rm /tmp/patch_pt_locale.py /tmp/pt_pt_overrides.json \
     && chmod 0755 /usr/local/bin/av-entrypoint.sh
+RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/alien-vision-settings.html /opt/frigate/web/alien-vision-cameras.html /opt/frigate/web/alien-vision-scanner.html; fi
+RUN python3 /tmp/unify_ui.py && rm /tmp/unify_ui.py
 COPY test_ingress_image.py /tmp/test_ingress_image.py
 RUN python3 /tmp/test_ingress_image.py && rm /tmp/test_ingress_image.py
 COPY test_record_worker_image.py /tmp/test_record_worker_image.py
@@ -102,4 +116,17 @@ RUN PYTHONPATH=/opt/frigate python3 /tmp/test_hass_compat_image.py && rm /tmp/te
 COPY patch_ffmpeg_guard.py /tmp/patch_ffmpeg_guard.py
 RUN python3 /tmp/patch_ffmpeg_guard.py && rm /tmp/patch_ffmpeg_guard.py \
     && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py /opt/frigate/frigate/events/audio.py /opt/frigate/frigate/util/restart_backoff.py
+COPY patch_capture_recovery.py /tmp/patch_capture_recovery.py
+RUN python3 /tmp/patch_capture_recovery.py && rm /tmp/patch_capture_recovery.py \
+    && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py
+COPY test_capture_recovery_image.py /tmp/test_capture_recovery_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_capture_recovery_image.py && rm /tmp/test_capture_recovery_image.py
+COPY test_tapo_preview_image.py /tmp/test_tapo_preview_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_tapo_preview_image.py && rm /tmp/test_tapo_preview_image.py
+COPY test_local_parity_image.py /tmp/test_local_parity_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_local_parity_image.py && rm /tmp/test_local_parity_image.py
+COPY test_camera_reboot_image.py /tmp/test_camera_reboot_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_camera_reboot_image.py && rm /tmp/test_camera_reboot_image.py
+COPY test_face_hd_image.py /tmp/test_face_hd_image.py
+RUN PYTHONPATH=/opt/frigate python3 /tmp/test_face_hd_image.py && rm /tmp/test_face_hd_image.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]

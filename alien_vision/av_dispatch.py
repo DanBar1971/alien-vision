@@ -48,6 +48,9 @@ def atomic(path, value):
 def config():
     return read_json(ROOT/"av_dispatch.json",{"enabled":False,"cameras":[],"server":"","since":0})
 
+def standalone_authorized(c):
+    return os.environ.get("ALIEN_VISION_STANDALONE")!="1" or c.get("standalone_confirmed") is True
+
 def state():
     return read_json(ROOT/"av_dispatch_results.json",{})
 
@@ -57,6 +60,7 @@ def choices():
 def public(cameras):
     with LOCK:
         c=config()
+        if not standalone_authorized(c):c={**c,"enabled":False}
         result=state()
         mode=registry.read().get("processing_mode","B")
         opts=choices()
@@ -77,8 +81,9 @@ def save(value,cameras):
         raise ValueError("Seleciona as câmaras e o servidor.")
     with LOCK:
         old=config()
-        changed=old["cameras"]!=selected or old["server"]!=server or not old["enabled"]
+        changed=old["cameras"]!=selected or old["server"]!=server or not old["enabled"] or not standalone_authorized(old)
         new={**value,"since":time.time() if changed and value["enabled"] else old["since"]}
+        if os.environ.get("ALIEN_VISION_STANDALONE")=="1":new["standalone_confirmed"]=value["enabled"] is True
         atomic(ROOT/"av_dispatch.json",new)
         return public(cameras)
 
@@ -87,6 +92,7 @@ def save_camera(value,cameras):
         raise ValueError("Pedido inválido.")
     with LOCK:
         old=config()
+        if not standalone_authorized(old):old={**old,"enabled":False}
         selected=[x for x in old["cameras"] if x!=value["camera"]]
         if value["selected"]:selected.append(value["camera"])
         if old["enabled"] and not selected:
@@ -161,7 +167,7 @@ def run_once():
     with LOCK:
         cfg=config()
         mode=registry.read().get("processing_mode","B")
-        if not cfg["enabled"] or mode=="local":
+        if not cfg["enabled"] or not standalone_authorized(cfg) or mode=="local":
             STATUS.update(state="idle",message="Encaminhamento desativado ou modo local.")
             return
         if not any(s["ip"]==cfg["server"] for s in choices()):

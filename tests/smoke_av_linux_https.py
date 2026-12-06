@@ -1,0 +1,77 @@
+"""Run only INSIDE a disposable, network-isolated candidate container."""
+import http.cookiejar
+import json
+import secrets
+import ssl
+import urllib.error
+import urllib.request
+
+HTTPS = "https://127.0.0.1:8971/api/"
+HTTP = "http://127.0.0.1:5000/api/"
+TLS = ssl.create_default_context(cafile="/etc/letsencrypt/live/frigate/fullchain.pem")
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def client():
+    return urllib.request.build_opener(
+        NoRedirect(), urllib.request.HTTPSHandler(context=TLS),
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+def request(opener, base, path, method="GET", body=None, headers=None):
+    h = dict(headers or {})
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        h["Content-Type"] = "application/json"
+    req = urllib.request.Request(base + path, method=method, data=data, headers=h)
+    try:
+        with opener.open(req, timeout=15) as response:
+            return response.status, response.read(1024 * 1024)
+    except urllib.error.HTTPError as error:
+        return error.code, b""
+def check(label, actual, expected):
+    if actual not in expected:
+        raise SystemExit(f"{label}: HTTP {actual}, expected {expected}")
+    print(f"PASS: {label} ({actual})")
+
+anonymous = client()
+for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates"):
+    endpoint = "alien-vision/" + path
+    check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
+    check("internal HTTP denied " + path, request(anonymous, HTTP, endpoint)[0], (403,))
+check("spoofed role denied", request(anonymous, HTTPS, "alien-vision/ptz",
+      headers={"Remote-Role":"admin", "Remote-User":"admin"})[0], (401, 403))
+check("anonymous hardware reboot denied", request(anonymous, HTTPS, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1"})[0], (401,403))
+check("internal hardware reboot denied", request(anonymous, HTTP, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1"})[0], (403,))
+check("anonymous Tapo denied", request(anonymous, HTTPS, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1"})[0], (401,403))
+check("internal Tapo denied", request(anonymous, HTTP, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1"})[0], (403,))
+# Create ONLY disposable test accounts using the intentionally trusted internal API.
+for role in ("admin", "viewer"):
+    username = "smoke_" + role + "_" + secrets.token_hex(4)
+    password = "Aa1!" + secrets.token_urlsafe(24)
+    check("create isolated " + role, request(anonymous, HTTP, "users", "POST",
+          {"username":username,"password":password,"role":role},
+          {"X-CSRF-Token":"1"})[0], (200, 201))
+    session = client()
+    check("login isolated " + role, request(session, HTTPS, "login", "POST",
+          {"user":username,"password":password}, {"X-CSRF-Token":"1"})[0], (200,))
+    expected = (200,) if role == "admin" else (401, 403)
+    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates"):
+        check(role + " " + path, request(session, HTTPS, "alien-vision/" + path)[0], expected)
+    check(role + " hardware reboot rejects nonexistent camera", request(session, HTTPS, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
+    check(role + " invalid Tapo rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
+    if role == "admin":
+        check("admin save empty PTZ", request(session, HTTPS, "alien-vision/ptz", "PUT",
+              {"cameras":[]}, {"X-CSRF-Token":"1", "Origin":"https://127.0.0.1:8971"})[0], (200,))
+        check("CSRF denied", request(session, HTTPS, "alien-vision/ptz", "PUT",
+              {"cameras":[]}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))
+        check("admin save empty face settings", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (200,))
+        check("update host not mounted", request(session, HTTPS, "alien-vision/update", "POST", {"action":"check","target":"","nonce":"test"}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (409,))
+        for path in ("camera-lab/ha-snapshot", "audio/voices", "audio/announce", "lights", "patrol"):
+            check("HA-only denied " + path, request(session, HTTPS, "alien-vision/" + path)[0], (403,))
+    else:
+        check("viewer face settings denied", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1"})[0], (401,403))
+        check("viewer update request denied", request(session, HTTPS, "alien-vision/update", "POST", {"action":"check","target":"","nonce":"test"}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (401,403))
+        check("viewer save denied", request(session, HTTPS, "alien-vision/ptz", "PUT",
+              {"cameras":[]}, {"X-CSRF-Token":"1"})[0], (401,403))
+print("ISOLATED HTTPS SMOKE OK")

@@ -120,6 +120,8 @@ def local_model():
     own=PATH.parent/"av_plate_detector.onnx"
     if valid(native):return native
     if valid(own):return own
+    if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
+        raise ValueError("Modelo local ainda não instalado; não será descarregado durante a vigilância.")
     with urllib.request.urlopen(LOCAL_MODEL_URL,timeout=20) as res:
         data=res.read(LOCAL_MODEL_SIZE+1)
     if len(data)!=LOCAL_MODEL_SIZE or hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()!=LOCAL_MODEL_BLOB:
@@ -208,7 +210,7 @@ def probe(value):
     local=None
     if hybrid:
         try:local=clean_vehicle(local_detect(image))
-        except Exception:return {"ok":False,"message":"Detetor local indisponível. Confirma Internet e bibliotecas ONNX do ALIEN VISION."}
+        except Exception:return {"ok":False,"message":"Detetor local indisponível. Confirma o modelo instalado e as bibliotecas ONNX do ALIEN VISION."}
         if not local["found"]:return {"ok":True,**local,"ms":round((time.monotonic()-start)*1000)}
         image=base64.b64decode(local["crop_b64"],validate=True)
     conn = http.client.HTTPConnection(server["ip"], server["port"], timeout=45 if vehicle else 16 if ocr else 5)
