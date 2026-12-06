@@ -120,6 +120,8 @@ def local_model():
     own=PATH.parent/"av_plate_detector.onnx"
     if valid(native):return native
     if valid(own):return own
+    if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
+        raise ValueError("Modelo local ainda não instalado; não será descarregado durante a vigilância.")
     with urllib.request.urlopen(LOCAL_MODEL_URL,timeout=20) as res:
         data=res.read(LOCAL_MODEL_SIZE+1)
     if len(data)!=LOCAL_MODEL_SIZE or hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()!=LOCAL_MODEL_BLOB:
