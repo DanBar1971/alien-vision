@@ -9,6 +9,11 @@ import select
 import subprocess
 import threading
 import time
+import os
+import tempfile
+import socket
+import secrets
+from pathlib import Path
 from urllib.parse import quote
 try:
     from frigate.api import av_camera_scanner as scanner
@@ -147,3 +152,53 @@ def ha_snapshot(body):
         return None
     finally:
         LOCK.release()
+
+# Direct Tapo preview uses a separate go2rtc process. No production config,
+# persistent password, cloud request, automatic reconnect or continuous recording.
+def tapo_source(cameras,body):
+    if not isinstance(body,dict) or set(body)!={"ip","password","subtype","confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Confirma o teste local Tapo.")
+    ip,password,subtype=body["ip"],body["password"],body["subtype"]
+    if not isinstance(ip,str) or not isinstance(password,str) or not 1<=len(password)<=256 or any(not c.isprintable() for c in password) or type(subtype) is not int or subtype not in (0,1):
+        raise ValueError("Dados Tapo inválidos.")
+    try:addr=ipaddress.IPv4Address(ip)
+    except ValueError:raise ValueError("IP inválido.") from None
+    if not any(addr in ipaddress.ip_network(n) and addr not in (ipaddress.ip_network(n).network_address,ipaddress.ip_network(n).broadcast_address) for n in scanner.networks(cameras)):
+        raise ValueError("IP fora da rede local configurada.")
+    candidate=scanner.LAB_CANDIDATES.get(ip)
+    if not candidate or time.monotonic()-candidate[0]>scanner.CANDIDATE_TTL or 8800 not in candidate[1]:
+        raise ValueError("Testa primeiro as portas; a porta Tapo 8800 tem de responder.")
+    return "tapo://"+quote(password,safe="")+"@"+str(addr)+":8800?subtype="+str(subtype)
+
+TAPO_LOCK=threading.Lock()
+
+def tapo_frames(executable,url):
+    from frigate.api import av_stream_probe as bridge
+    if not TAPO_LOCK.acquire(blocking=False):
+        yield line({"status":"busy"});return
+    process=None
+    try:
+        with tempfile.TemporaryDirectory(prefix="av-tapo-preview-") as directory:
+            port=bridge.free_port()
+            name="av_"+secrets.token_hex(12)
+            path=Path(directory)/"go2rtc.json"
+            fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,"w") as f:json.dump(bridge.settings(url,port,name),f)
+            try:
+                process=subprocess.Popen([bridge.BINARY,"-config="+str(path)],cwd=directory,
+                    env={"PATH":"/usr/local/bin:/usr/bin:/bin","HOME":directory,"LANG":"C"},
+                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                deadline=time.monotonic()+4
+                while time.monotonic()<deadline:
+                    if process.poll() is not None:
+                        yield line({"status":"unavailable"});return
+                    try:
+                        with socket.create_connection(("127.0.0.1",port),timeout=.2):break
+                    except OSError:time.sleep(.1)
+                else:
+                    yield line({"status":"unavailable"});return
+                yield from frames(executable,"rtsp://127.0.0.1:"+str(port)+"/"+name)
+            finally:bridge.stop(process)
+    except (OSError,ValueError,TypeError,subprocess.SubprocessError):
+        yield line({"status":"unavailable"})
+    finally:TAPO_LOCK.release()
