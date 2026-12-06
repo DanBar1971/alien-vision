@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch, Mock
 
-from frigate.api import av_camera_manager as cm, av_native_talk as talk
+from frigate.api import av_camera_manager as cm, av_native_talk as talk, av_dispatch as dispatch
 
 class LocalParityTests(unittest.TestCase):
     def setUp(self):
@@ -38,6 +38,13 @@ class LocalParityTests(unittest.TestCase):
     def test_unauthenticated_probe_does_not_save(self):
         cm.remember_hardware(self.cams,"test","192.168.10.2",{**self.result,"authenticated":False})
         self.assertFalse(self.path.exists())
+
+    def test_legacy_dispatch_cannot_send_images_on_linux(self):
+        with patch.dict(dispatch.os.environ,{"ALIEN_VISION_STANDALONE":"1"}),patch.object(dispatch,"config",return_value={"enabled":True,"cameras":["test"],"server":"192.168.10.3","since":0}),patch.object(dispatch.registry,"read",return_value={"processing_mode":"B"}),patch.object(dispatch,"event_list") as events:
+            dispatch.run_once()
+            events.assert_not_called()
+            self.assertFalse(dispatch.standalone_authorized({"enabled":True}))
+            self.assertTrue(dispatch.standalone_authorized({"enabled":True,"standalone_confirmed":True}))
 
     def test_unknown_camera_audio_refused_before_any_connection(self):
         prepare=Mock()
