@@ -8,12 +8,15 @@ import hashlib
 import ipaddress
 import json
 import socket
+import secrets
 import struct
 import threading
 import time
 from urllib.parse import urlsplit
 
 LOCK=threading.Lock()
+REBOOT_TICKETS={}
+REBOOT_LAST={}
 HEADER=struct.Struct("<BB2xII2xHI")
 MAX_REPLY=256*1024
 OK={100,150,515}
@@ -169,6 +172,16 @@ def discover(cameras,name):
             result["channel_titles"]=clean_titles(titles)
             result["title_editable"]=valid_titles(titles) and len(titles)==1
             result["status"]="readable" if isinstance(raw,dict) and valid_titles(titles) else "partial"
+            if valid_titles(titles) and len(titles)==1:
+                info=s.query("SystemInfo")
+                identity=hardware_identity(info)
+                if identity:
+                    result["hardware"]=identity
+                    now=time.monotonic()
+                    if now>=REBOOT_LAST.get(host,0):
+                        ticket=secrets.token_urlsafe(24)
+                        REBOOT_TICKETS[name]=(ticket,host,identity["serial"],now+120)
+                        result["reboot_ticket"]=ticket
     except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError) as e:
         result["status"]="partial" if result["authenticated"] else ("protocol_unavailable" if result["tcp"] else "unreachable")
         result["reason"]=str(e) if isinstance(e,ProtocolError) else ("timeout" if isinstance(e,TimeoutError) else "connection_closed" if isinstance(e,ConnectionError) else "dependency_unavailable" if isinstance(e,ImportError) else "unexpected_response")
@@ -217,3 +230,53 @@ def change_title(cameras,name,expected,title):
     except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError):
         return {"status":"unverified" if attempted else "unavailable","previous_title":expected}
     finally:LOCK.release()
+
+def hardware_identity(info):
+    if not isinstance(info,dict):
+        return None
+    serial=info.get("SerialNo")
+    if not isinstance(serial,str) or not serial.strip() or len(serial)>128 or not serial.isprintable():
+        return None
+    result={"serial":serial}
+    for key,label in (("HardWare","hardware"),("SoftWareVersion","firmware"),("DeviceType","model")):
+        v=info.get(key)
+        if isinstance(v,str) and len(v)<=160 and v.isprintable():
+            result[label]=v
+    return result
+
+def reboot(cameras,name,ticket):
+    """Single manual hardware reboot, only after recent authenticated probe.
+    Never retry a command with an ambiguous result. Do not equate ACK with recovery.
+    """
+    if not isinstance(name,str) or name not in cameras or not isinstance(ticket,str) or len(ticket)>128:
+        raise ValueError("Pedido inválido.")
+    config=cameras[name].onvif
+    host=target(config.host)
+    if not config.user:raise ValueError("Configura primeiro o utilizador ONVIF.")
+    if not LOCK.acquire(blocking=False):return {"status":"busy"}
+    attempted=False
+    try:
+        now=time.monotonic()
+        saved=REBOOT_TICKETS.get(name)
+        if not saved or not secrets.compare_digest(saved[0],ticket) or saved[1]!=host or now>saved[3]:
+            return {"status":"probe_required"}
+        REBOOT_TICKETS.pop(name,None)
+        if now<REBOOT_LAST.get(host,0):
+            return {"status":"cooldown"}
+        with socket.create_connection((host,34567),timeout=2.5) as sock:
+            s=Session(sock)
+            if not s.login(str(config.user),str(config.password or "")):
+                return {"status":"authentication_rejected"}
+            s.negotiate()
+            identity=hardware_identity(s.query("SystemInfo"))
+            titles=s.query("ChannelTitle")
+            if not identity or identity["serial"]!=saved[2] or not valid_titles(titles) or len(titles)!=1:
+                return {"status":"identity_changed"}
+            REBOOT_LAST[host]=time.monotonic()+300
+            attempted=True
+            reply=s.exchange(1450,{"Name":"OPMachine","SessionID":"0x%08X"%s.session,"OPMachine":{"Action":"Reboot"}})
+            return {"status":"acknowledged" if reply.get("Ret") in OK else "unverified"}
+    except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError,ImportError):
+        return {"status":"unverified" if attempted else "unavailable"}
+    finally:
+        LOCK.release()
