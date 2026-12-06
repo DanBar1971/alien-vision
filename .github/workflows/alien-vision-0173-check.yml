@@ -17,6 +17,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python alien_vision/test_tapo_lab_browser.py
       - run: python -m py_compile alien_vision/av_camera_enroll.py alien_vision/test_tapo_enroll_image.py
+      - run: bash -n scripts/upgrade-alien-vision-0173.sh
       - run: python tests/test_av_linux_parity.py
       - run: python tests/test_av_release_verification.py
       - run: python tests/test_av_update_bridge.py
