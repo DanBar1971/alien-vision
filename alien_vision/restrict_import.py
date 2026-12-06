@@ -7,7 +7,7 @@ anchor = "        location /api/ {"
 if s.count(anchor) != 1:
     raise SystemExit("Unexpected upstream nginx config; refusing patch")
 standalone = os.environ.get("ALIEN_VISION_STANDALONE") == "1"
-standalone_allowed = {"face-hd","update","ptz","camera-manager","camera-manager/probe","camera-manager/reboot","audio/library","audio/preview","audio/native","audio/native-stop","camera-scanner","camera-scanner/preview","stream-probe","camera-lab/probe","camera-lab/streams","camera-lab/stream","camera-lab/tapo"}
+standalone_allowed = {"face-hd","update","ptz","camera-manager","camera-manager/probe","camera-manager/reboot","audio/library","audio/preview","audio/native","audio/native-stop","agents","agents/test","agents/dispatch","agents/dispatch-camera","objects","plates","camera-scanner","camera-scanner/preview","stream-probe","camera-lab/probe","camera-lab/streams","camera-lab/stream","camera-lab/tapo"}
 location = """        location = /api/alien-vision/import {
             allow 172.30.32.2;
             deny all;
