@@ -590,6 +590,18 @@ def alien_vision_lab_stream(request: AVRequest, body: dict = Body(...)):
     return StreamingResponse(frames(config.ffmpeg.ffmpeg_path,url),media_type="application/x-ndjson",
         headers={"Cache-Control":"no-store","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff"})
 
+@router.post("/alien-vision/camera-lab/tapo", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_lab_tapo(request: AVRequest, body: dict = Body(...)):
+    if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    from frigate.api.av_camera_preview import tapo_source,tapo_frames
+    from fastapi.responses import StreamingResponse
+    config=request.app.frigate_config
+    try:url=tapo_source(config.cameras,body)
+    except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
+    return StreamingResponse(tapo_frames(config.ffmpeg.ffmpeg_path,url),media_type="application/x-ndjson",
+        headers={"Cache-Control":"no-store","X-Accel-Buffering":"no","X-Content-Type-Options":"nosniff"})
+
 @router.post("/alien-vision/camera-lab/ha-snapshot", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lab_ha_snapshot(body: dict = Body(...)):
     from frigate.api.av_camera_preview import ha_snapshot
