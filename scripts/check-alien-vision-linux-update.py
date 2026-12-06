@@ -37,7 +37,9 @@ def select_release(releases, installed):
             candidates.append((version, tag))
     if not candidates:
         return {"installed": installed, "status": "no_candidate_in_checked_releases", "install_allowed": False}
-    version, tag = max(candidates)
+    # Updates are version-specific: offer the nearest newer release first.
+    # The host still verifies its signed from_version before prepare/apply.
+    version, tag = min(candidates)
     return {"installed": installed, "status": "candidate_unverified", "version": ".".join(map(str, version)),
             "tag": tag, "release_url": "https://github.com/DanBar1971/alien-vision/releases/tag/" + tag,
             "install_allowed": False}

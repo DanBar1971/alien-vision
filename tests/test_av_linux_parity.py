@@ -69,8 +69,14 @@ class ReleaseTests(unittest.TestCase):
                     assets=[{"name": name} for name in updates.ASSETS], **kwargs)
     def test_numeric_version_order_and_no_implicit_install(self):
         result = updates.select_release([self.release("0.1.99"), self.release("0.1.100")], "0.1.65")
-        self.assertEqual(result["version"], "0.1.100")
+        self.assertEqual(result["version"], "0.1.99")
         self.assertFalse(result["install_allowed"])
+    def test_version_specific_chain(self):
+        releases = [self.release("0.1.71"), self.release("0.1.70"), self.release("0.1.69")]
+        self.assertEqual(updates.select_release(releases, "0.1.69")["version"], "0.1.70")
+        self.assertEqual(updates.select_release(releases, "0.1.70")["version"], "0.1.71")
+        self.assertEqual(updates.select_release(releases, "0.1.71")["status"], "no_candidate_in_checked_releases")
+
     def test_reject_draft_prerelease_missing_assets_and_other_channel(self):
         good=self.release("0.1.66")
         for patch in ({"draft":True}, {"prerelease":True}, {"assets":[]}, {"tag_name":"v9.0.0"}):
