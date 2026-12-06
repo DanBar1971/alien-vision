@@ -70,14 +70,18 @@ def alien_vision_archive(body: dict = Body(...)):
 from frigate.api.av_agent_registry import read as av_read_agents, write as av_write_agents, probe as av_probe_agent
 
 @router.get("/alien-vision/agents", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_agents():
+def alien_vision_agents(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         return JSONResponse(content=av_read_agents())
     except (OSError, ValueError):
         return JSONResponse(status_code=500, content={"success": False, "message": "Registry unavailable"})
 
 @router.put("/alien-vision/agents", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_agents_save(body: dict = Body(...)):
+def alien_vision_agents_save(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         return JSONResponse(content=av_write_agents(body))
     except (ValueError, TypeError):
@@ -86,7 +90,9 @@ def alien_vision_agents_save(body: dict = Body(...)):
         return JSONResponse(status_code=500, content={"success": False, "message": "Registry unavailable"})
 
 @router.post("/alien-vision/agents/test", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_agents_test(body: dict = Body(...)):
+def alien_vision_agents_test(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         return JSONResponse(content=av_probe_agent(body))
     except (ValueError, TypeError):
@@ -99,6 +105,8 @@ from frigate.api.av_dispatch import public as av_dispatch_public, save as av_dis
 
 @router.get("/alien-vision/agents/dispatch", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_dispatch_get(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         return JSONResponse(content=av_dispatch_public(request.app.frigate_config.cameras))
     except (ValueError,OSError):
@@ -106,12 +114,16 @@ def alien_vision_dispatch_get(request: AVRequest):
 
 @router.post("/alien-vision/agents/dispatch-camera", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_dispatch_camera(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     from frigate.api import av_dispatch
     try:return JSONResponse(content=av_dispatch.save_camera(body,request.app.frigate_config.cameras),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 @router.put("/alien-vision/agents/dispatch", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_dispatch_save(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         return JSONResponse(content=av_dispatch_save(body,request.app.frigate_config.cameras))
     except (ValueError,TypeError):
@@ -154,12 +166,16 @@ def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
 from frigate.api.av_plates import public as av_plates_public, change as av_plates_change
 
 @router.get("/alien-vision/plates", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_plates_get():
+def alien_vision_plates_get(request: AVRequest):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:return JSONResponse(content=av_plates_public())
     except (ValueError,OSError):return JSONResponse(status_code=500,content={"message":"Biblioteca indisponível."})
 
 @router.put("/alien-vision/plates", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_plates_save(body: dict = Body(...)):
+def alien_vision_plates_save(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:return JSONResponse(content=av_plates_change(body))
     except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
@@ -188,12 +204,16 @@ def alien_vision_lights_command(request: AVRequest, body: dict = Body(...)):
 from frigate.api.av_objects import servers as av_object_servers, request as av_object_request
 
 @router.get("/alien-vision/objects", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_objects_get(ip: str = ""):
+def alien_vision_objects_get(request: AVRequest, ip: str = ""):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:return JSONResponse(content=av_object_request(ip) if ip else {"servers":av_object_servers()})
     except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 @router.post("/alien-vision/objects", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_objects_post(body: dict = Body(...)):
+def alien_vision_objects_post(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         if set(body)!={"ip","request"}:raise ValueError("Pedido inválido.")
         return JSONResponse(content=av_object_request(body["ip"],body["request"]))
