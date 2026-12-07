@@ -44,13 +44,20 @@ class OSDStreamTests(unittest.TestCase):
         response=con.getresponse.return_value
         response.status=200
         response.read.return_value=b'{"producers":[],"consumers":[]}'
-        result=SimpleNamespace(returncode=0,stdout=b'{"streams":[{"codec_name":"h264","width":640,"height":480}]}')
+        result=SimpleNamespace(returncode=0,stdout=b'{"streams":[{"codec_name":"h264","width":640,"height":480,"nb_read_frames":"12"}]}')
         with patch.object(o.http.client,"HTTPConnection",return_value=con),patch.object(o.shutil,"which",return_value="/usr/bin/ffprobe"),patch.object(o.subprocess,"run",return_value=result) as run:
-            self.assertTrue(o.diagnose(self.config,"Sul")["video"])
+            answer=o.diagnose(self.config,"Sul")
+            self.assertTrue(answer["video"])
+            self.assertEqual(answer["frames"],12)
+            self.assertIn("-count_frames",run.call_args.args[0])
             self.assertIn("rtsp://127.0.0.1:8554/av_osd_Sul",run.call_args.args[0])
+            result.stdout=b'{"streams":[{"codec_name":"h264","width":640,"height":480,"nb_read_frames":"N/A"}]}'
+            self.assertEqual(o.diagnose(self.config,"Sul")["status"],"no_frames")
+            result.stdout=b'{"streams":[{"codec_name":"h264","width":640,"height":480,"nb_read_frames":"0"}]}'
+            self.assertFalse(o.diagnose(self.config,"Sul")["video"])
             response.status=404
             self.assertEqual(o.diagnose(self.config,"Sul")["status"],"not_registered")
-            self.assertEqual(run.call_count,1)
+            self.assertEqual(run.call_count,3)
     def test_bridge_health_does_not_expose_sources(self):
         from unittest.mock import MagicMock
         con=MagicMock()

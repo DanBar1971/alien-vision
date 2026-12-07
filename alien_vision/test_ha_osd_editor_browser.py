@@ -18,7 +18,7 @@ def handle(route):
             route.fulfill(json=config)
         elif "view=video" in url:route.fulfill(json=video)
         elif "view=entities" in url:route.fulfill(json={"entities":[{"entity":"sensor.patio","label":"Pátio","state":"23","unit":"°C","device_class":"temperature"}]})
-        elif "view=probe" in url:route.fulfill(json={"video":True,"width":640,"height":480})
+        elif "view=probe" in url:route.fulfill(json={"video":True,"width":640,"height":480,"frames":12})
         else:route.fulfill(json=config)
     elif "alien-vision-ha.html" in url:route.fulfill(content_type="text/html",body=(ROOT/"alien-vision-ha.html").read_text())
     else:route.fulfill(status=200,body="")
@@ -39,5 +39,6 @@ with sync_playwright() as p:
     expect(page.locator("#ha-card-example")).to_contain_text("av_osd_Sul")
     page.locator("#probe-video").click()
     expect(page.locator("#probe-status")).to_contain_text("640")
+    expect(page.locator("#probe-status")).to_contain_text("12 fotogramas")
     assert not errors,errors
     browser.close()
