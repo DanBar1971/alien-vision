@@ -1,0 +1,59 @@
+"""No real network or HA credentials. Verify scoped data and safe re-pairing."""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import av_ha_link as h
+
+class LinkTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.addCleanup(patch.stopall)
+        patch.object(h,"ROOT",Path(self.temp.name)).start()
+        patch.dict(os.environ,{"ALIEN_VISION_STANDALONE":"1"}).start()
+        h.CACHE.update(until=0,data=None)
+        self.cams={"Sul":object(),"Norte":object()}
+        self.raw=[{"entity_id":"sensor.patio","state":"23.5","attributes":{"unit_of_measurement":"°C","friendly_name":"Pátio"}},{"entity_id":"binary_sensor.porta","state":"off","attributes":{"device_class":"door"}},{"entity_id":"person.private","state":"home","attributes":{}}]
+        self.conn={"host":"192.168.1.10","port":8123,"tls":False,"token":"fake-token-not-a-real-secret","allow_http":True}
+
+    def pair(self):
+        with patch.object(h,"request",return_value=self.raw):
+            return h.connect(self.conn,self.cams)
+
+    def test_pairing_and_privacy(self):
+        result=self.pair()
+        self.assertTrue(result["connection"]["configured"])
+        self.assertNotIn("token",result["connection"])
+        self.assertNotIn(self.conn["token"],str(result))
+        self.assertEqual(h.path().stat().st_mode & 0o777,0o600)
+        with patch.object(h,"request",return_value=self.raw) as req:
+            self.assertEqual(len(h.entities()["entities"]),2)
+            h.save_camera({"camera":"Sul","position":"top-right","items":[{"entity":"sensor.patio","label":"Temperatura"}]},self.cams)
+            out=h.overlay(self.cams,["Sul","Norte"])
+            self.assertEqual(out,{"cameras":{"Sul":{"position":"top-right","online":True,"items":[{"label":"Temperatura","value":"23.5","unit":"°C"}]}}})
+            self.assertEqual(req.call_count,1)
+            h.CACHE.update(until=0,data=None)
+        with patch.object(h,"request",side_effect=ValueError("offline")):
+            out=h.overlay(self.cams,["Sul"])["cameras"]["Sul"]
+            self.assertFalse(out["online"]);self.assertEqual(out["items"][0]["value"],"—")
+
+    def test_connection_change_requires_new_token_and_clears_mapping(self):
+        self.pair();old=h.connection_id()
+        with patch.object(h,"request",return_value=self.raw):
+            h.save_camera({"camera":"Sul","position":"top-left","items":[{"entity":"sensor.patio","label":"T"}]},self.cams)
+            with self.assertRaises(ValueError):h.connect({**self.conn,"host":"192.168.1.11","token":""},self.cams)
+            h.connect({**self.conn,"host":"192.168.1.11"},self.cams)
+            self.assertNotEqual(old,h.connection_id())
+            self.assertEqual(h.overlay(self.cams,["Sul"]),{"cameras":{}})
+
+    def test_reject_unsafe_target_and_operations(self):
+        for host in ["127.0.0.1","169.254.169.254","8.8.8.8","example.com"]:
+            with self.assertRaises(ValueError):h.target(host,8123,False)
+        with self.assertRaises(ValueError):h.connect({**self.conn,"allow_http":False},self.cams)
+        with self.assertRaises(ValueError):h.request("POST","/services/lock/unlock",{})
+        with self.assertRaises(ValueError):h.save_camera({"camera":"invalid","position":"top-right","items":[]},self.cams)
+        with self.assertRaises(ValueError):h.save_camera({"camera":"Sul","position":"top-right","items":[{"entity":"person.private","label":"X"}]},self.cams)
+
+if __name__=="__main__":unittest.main()

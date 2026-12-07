@@ -40,7 +40,7 @@
   }
   const avStandalone = false;
   const logo = new URL("alien-vision.svg", root).href;
-  const targets = {monitor:"alien-vision-monitor.html",start:"alien-vision-settings.html",ptz:"alien-vision-settings.html",facehd:"alien-vision-settings.html",integrations:"alien-vision-settings.html",update:"alien-vision-update.html",history:"alien-vision-history.html",cameras:"alien-vision-cameras.html",performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html",objects:"alien-vision-objects.html",scanner:"alien-vision-scanner.html",audio:"alien-vision-audio.html",sd:"alien-vision-sd.html"};
+  const targets = {ha:"alien-vision-ha.html",monitor:"alien-vision-monitor.html",start:"alien-vision-settings.html",ptz:"alien-vision-settings.html",facehd:"alien-vision-settings.html",integrations:"alien-vision-settings.html",update:"alien-vision-update.html",history:"alien-vision-history.html",cameras:"alien-vision-cameras.html",performance: "alien-vision-performance.html", agents: "alien-vision-agents.html", settings:"alien-vision-settings.html", plates:"alien-vision-plates.html",objects:"alien-vision-objects.html",scanner:"alien-vision-scanner.html",audio:"alien-vision-audio.html",sd:"alien-vision-sd.html"};
   const NS = "http://www.w3.org/2000/svg";
   let active = null, panel = null, frame = null, pending = false, preferredSidebar = null, coveredPage = null, wasInert = false;
   const mobileMode=()=>innerWidth<768||(matchMedia("(pointer:coarse)").matches&&!document.querySelector("aside.scrollbar-container"));
@@ -128,8 +128,8 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     panel.id = "av-nexo-panel";
     panel.style.cssText = "position:fixed;top:0;right:0;bottom:0;z-index:9;background:hsl(var(--background,0 0% 0%));overflow:hidden;isolation:isolate";
     frame = document.createElement("iframe");
-    frame.title = kind==="monitor"?"Monitor Mode":kind==="start"?"Primeiros passos":kind==="ptz"?"Tipo de câmara e PTZ":kind==="facehd"?"Reconhecimento facial":kind==="integrations"?"Integrações externas":kind==="update"?"ALIEN UPDATE CENTER":kind==="history"?"Histórico de vídeo":kind==="cameras"?"Configuração das câmaras":kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN CAMERA LAB":kind==="audio"?"ALIEN AUDIO":kind==="sd"?"ALIEN ARCHIVE":"NEXO IA";
-    frame.src = new URL(targets[kind] + "?embedded=1&rev=0176"+(inSettings()?"&nativeSettings=1":"")+(selectedCamera?"&camera="+encodeURIComponent(selectedCamera):"")+(kind==="cameras"&&cameraView?"&mode="+encodeURIComponent(cameraView):"")+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":["start","ptz","facehd","integrations"].includes(kind)?"&view="+kind:""), root).href;
+    frame.title = kind==="ha"?"Home Assistant":kind==="monitor"?"Monitor Mode":kind==="start"?"Primeiros passos":kind==="ptz"?"Tipo de câmara e PTZ":kind==="facehd"?"Reconhecimento facial":kind==="integrations"?"Integrações externas":kind==="update"?"ALIEN UPDATE CENTER":kind==="history"?"Histórico de vídeo":kind==="cameras"?"Configuração das câmaras":kind === "performance" ? "Desempenho" : kind==="settings" ? "Definições ALIEN VISION" : kind==="plates"?"Biblioteca de Matrículas":kind==="objects"?"NEXO CLASSIFY":kind==="scanner"?"ALIEN CAMERA LAB":kind==="audio"?"ALIEN AUDIO":kind==="sd"?"ALIEN ARCHIVE":"NEXO IA";
+    frame.src = new URL(targets[kind] + "?embedded=1&rev=0177"+(inSettings()?"&nativeSettings=1":"")+(selectedCamera?"&camera="+encodeURIComponent(selectedCamera):"")+(kind==="cameras"&&cameraView?"&mode="+encodeURIComponent(cameraView):"")+(kind==="audio"?"&view=library":kind==="settings"?"&view=global":["start","ptz","facehd","integrations"].includes(kind)?"&view="+kind:""), root).href;
     frame.setAttribute("allow","fullscreen; autoplay");frame.allowFullscreen=true;
     frame.style.cssText = "width:100%;height:100%;border:0;display:block";
     if(kind!=="monitor"&&location.pathname.replace(/\/$/,"")===new URL("settings",root).pathname){const back=document.createElement("button");back.type="button";back.textContent="← Voltar às definições";back.className="av-settings-back";back.style.cssText="display:block;padding:8px 12px;width:100%;text-align:left;background:hsl(var(--secondary));color:hsl(var(--foreground));border-bottom:1px solid hsl(var(--border))";back.onclick=()=>{if(active==="cameras"&&typeof frame?.contentWindow?.avRequestLeave==="function"){frame.contentWindow.avRequestLeave(closePanel);return;}if(canLeavePanel())closePanel();};panel.style.display="flex";panel.style.flexDirection="column";frame.style.height="auto";frame.style.flex="1";panel.append(back);}
@@ -203,8 +203,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     finally{lightPending=false;schedule();}
   }
   function reconcileLight(){
-    if(avStandalone){lightButton?.remove();lightButton=null;return;}
-    let camera="";try{if(location.pathname===root.pathname||location.pathname===root.pathname.replace(/\/$/,""))camera=decodeURIComponent(location.hash.slice(1));}catch(e){}
+        let camera="";try{if(location.pathname===root.pathname||location.pathname===root.pathname.replace(/\/$/,""))camera=decodeURIComponent(location.hash.slice(1));}catch(e){}
     const control=!active&&camera?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")&&el.querySelector("button")):null;
     if(camera!==lightCamera){lightCamera=camera;lightState=null;lightChecked=0;lightButton?.remove();lightButton=null;}
     if(!control||!camera){lightButton?.remove();lightButton=null;return;}
@@ -225,7 +224,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   async function patrolFetch(camera,body=null){
     const path=new URL("api/alien-vision/patrol",root);
     if(!body)path.searchParams.set("camera",camera);
-    const opts={method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(18000)};
+    const opts={method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(body?40000:18000)};
     if(body){opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
     const res=await fetch(path,opts),d=await res.json();if(!res.ok)throw Error(d.message||"Ronda indisponível.");return d;
   }
@@ -245,9 +244,8 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     finally{patrolPending=false;schedule();}
   }
   function reconcilePatrol(){
-    if(avStandalone){patrolButton?.remove();patrolButton=null;return;}
     let camera="";try{if(location.pathname===root.pathname||location.pathname===root.pathname.replace(/\/$/,""))camera=decodeURIComponent(location.hash.slice(1));}catch(e){}
-    const control=!active&&["Camera-Sul","Camera-Norte"].includes(camera)?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")&&el.querySelector("button")):null;
+    const control=!active&&camera&&(avStandalone||["Camera-Sul","Camera-Norte"].includes(camera))?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")&&el.querySelector("button")):null;
     if(camera!==patrolCamera){patrolCamera=camera;patrolState=null;patrolChecked=0;patrolButton?.remove();patrolButton=null;}
     if(!control){patrolButton?.remove();patrolButton=null;return;}
     if(Date.now()-patrolChecked>5000&&!patrolPending)patrolRefresh(camera);
@@ -257,7 +255,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       const b=document.createElement("button");b.type="button";b.className=control.querySelector("button").className+" av-ptz-patrol";b.style.cssText="min-width:36px;display:inline-flex;justify-content:center;align-items:center";
       const svg=document.createElementNS(NS,"svg");for(const [k,v] of Object.entries({viewBox:"0 0 24 24",width:"18",height:"18",fill:"none",stroke:"currentColor","stroke-width":"2","stroke-linecap":"round","stroke-linejoin":"round"}))svg.setAttribute(k,v);
       const path=document.createElementNS(NS,"path");path.setAttribute("d","M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-2l2 6M19 16a8 8 0 0 1-13 2l-2-6");svg.append(path);b.append(svg);
-      b.addEventListener("click",async e=>{e.preventDefault();e.stopPropagation();if(patrolPending||patrolCamera!==camera||!patrolState?.configured)return;const enabled=!patrolState.enabled;patrolPending=true;paintPatrol();try{const d=await patrolFetch(camera,{camera,enabled});if(patrolCamera===camera)patrolState=d;}catch(err){alert(err.message);if(patrolCamera===camera)patrolState=null;}finally{patrolPending=false;patrolChecked=Date.now();schedule();}});
+      b.addEventListener("click",async e=>{e.preventDefault();e.stopPropagation();if(patrolPending||patrolCamera!==camera||!patrolState?.configured)return;const enabled=!patrolState.enabled;if(avStandalone&&enabled&&!confirm("Ligar ronda local em "+camera+"? Confirma que não existe outro sistema de ronda ou seguimento ativo."))return;patrolPending=true;paintPatrol();try{const d=await patrolFetch(camera,{camera,enabled});if(patrolCamera===camera)patrolState=d;}catch(err){alert(err.message);if(patrolCamera===camera)patrolState=null;}finally{patrolPending=false;patrolChecked=Date.now();schedule();}});
       patrolButton=b;control.append(b);
     }
     paintPatrol();
@@ -538,7 +536,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
       const g=document.createElement(menu?"li":"div");g.dataset.avIntegrationCategory="1";g.dataset.avSettingsCategory="integrations";
       const head=document.createElement("button");head.type="button";head.className="av-settings-menu";head.textContent="Integrações";head.dataset.avCategoryHeading="1";head.dataset.state="closed";head.setAttribute("aria-expanded","false");
       head.onclick=()=>{const open=head.dataset.state==="closed";head.dataset.state=open?"open":"closed";head.setAttribute("aria-expanded",String(open));};
-      g.append(head);fill(g,[...(avStandalone?[["integrations","NEXO / MQTT — estado"]]:[]),["agents","NEXO IA"]]);host.insertBefore(g,by.users||by.notifications||by.maintenance||null);
+      g.append(head);fill(g,[["ha","Home Assistant"],...(avStandalone?[["integrations","NEXO / MQTT — estado"]]:[]),["agents","NEXO IA"]]);host.insertBefore(g,by.users||by.notifications||by.maintenance||null);
     }
     if(by.global&&by.cameras){
       for(const b of by.global.querySelectorAll('[data-sidebar="menu-sub-button"],button')){

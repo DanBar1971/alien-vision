@@ -40,7 +40,7 @@ from frigate.api.av_performance import start_scheduler as av_start_scheduler
 def alien_vision_scheduler_startup():
     av_start_scheduler()
     av_dispatch_start()
-    av_patrol_start()
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1":av_patrol_start()
 from fastapi import Request as AVRequest
 
 
@@ -185,17 +185,20 @@ from frigate.api.av_lights import public as av_lights_public, save as av_lights_
 
 @router.get("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lights_get(request: AVRequest, camera: str | None = None):
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
     try:return JSONResponse(content=av_lights_public(request.app.frigate_config.cameras,camera))
     except (ValueError,OSError):return JSONResponse(status_code=503,content={"message":"Controlo de luz indisponível."})
 
 @router.put("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lights_save(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
     try:return JSONResponse(content=av_lights_save(body,request.app.frigate_config.cameras))
     except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
 
 @router.post("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lights_command(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
     try:return JSONResponse(content=av_lights_command(body,request.app.frigate_config.cameras))
     except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=503,content={"message":"Controlo indisponível."})
@@ -223,18 +226,34 @@ def alien_vision_objects_post(request: AVRequest, body: dict = Body(...)):
 from frigate.api.av_patrol import public as av_patrol_public, save as av_patrol_save, pause as av_patrol_pause, start as av_patrol_start, control_public as av_patrol_control, toggle as av_patrol_toggle
 
 @router.get("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_patrol_get(request: AVRequest, camera: str | None = None):
-    try:return JSONResponse(content=av_patrol_control(camera,request.app.frigate_config.cameras) if camera else av_patrol_public(request.app.frigate_config.cameras))
+def alien_vision_patrol_get(request: AVRequest, camera: str | None = None, scope: str | None = None):
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:
+        cameras=request.app.frigate_config.cameras
+        if av_environ.get("ALIEN_VISION_STANDALONE")=="1":
+            from frigate.api import av_local_patrol as local
+            return JSONResponse(content=local.control_public(camera,cameras) if camera else local.public(cameras,request.app.onvif,scope))
+        return JSONResponse(content=av_patrol_control(camera,cameras) if camera else av_patrol_public(cameras))
     except (ValueError,OSError):return JSONResponse(status_code=503,content={"message":"Rondas indisponíveis."})
 
 @router.put("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_patrol_save(request: AVRequest, body: dict = Body(...)):
-    try:return JSONResponse(content=av_patrol_save(body,request.app.frigate_config.cameras))
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:
+        if av_environ.get("ALIEN_VISION_STANDALONE")=="1":
+            from frigate.api import av_local_patrol as local
+            return JSONResponse(content=local.save(body,request.app.frigate_config.cameras,request.app.onvif))
+        return JSONResponse(content=av_patrol_save(body,request.app.frigate_config.cameras))
     except (ValueError,OSError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 @router.post("/alien-vision/patrol", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_patrol_pause(request: AVRequest, body: dict = Body(...)):
-    try:return JSONResponse(content=(av_patrol_toggle if 'enabled' in body else av_patrol_pause)(body,request.app.frigate_config.cameras))
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:
+        if av_environ.get("ALIEN_VISION_STANDALONE")=="1":
+            from frigate.api import av_local_patrol as local
+            return JSONResponse(content=(local.toggle if "enabled" in body else local.pause)(body,request.app.frigate_config.cameras,request.app.onvif))
+        return JSONResponse(content=(av_patrol_toggle if 'enabled' in body else av_patrol_pause)(body,request.app.frigate_config.cameras))
     except (ValueError,OSError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 
@@ -731,3 +750,34 @@ def alien_vision_face_hd_put(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=400,content={"message":"Configuração facial inválida ou stream HD indisponível."})
     except OSError:
         return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
+
+# Shared Home Assistant connection and per-camera read-only sensor overlay.
+from frigate.api import av_ha_link
+
+@router.get("/alien-vision/ha-link", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_ha_link_get(request: AVRequest, view: str = "config", camera: str = ""):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:
+        cameras=request.app.frigate_config.cameras
+        if view=="config": result=av_ha_link.public(cameras)
+        elif view=="entities": result=av_ha_link.entities()
+        elif view=="overlay": result=av_ha_link.overlay(cameras,camera.split(",")[:25] if camera else [])
+        else: raise ValueError("Consulta inválida.")
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError,TypeError,KeyError) as err:
+        return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Integração HA indisponível."})
+
+@router.put("/alien-vision/ha-link", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_ha_link_put(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:
+        if set(body)!={"action","value"}:raise ValueError("Pedido inválido.")
+        cameras=request.app.frigate_config.cameras
+        if body["action"]=="connect": result=av_ha_link.connect(body["value"],cameras)
+        elif body["action"]=="camera": result=av_ha_link.save_camera(body["value"],cameras)
+        else:raise ValueError("Operação inválida.")
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError,TypeError,KeyError) as err:
+        return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Integração HA indisponível."})
