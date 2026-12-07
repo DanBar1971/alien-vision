@@ -26,6 +26,7 @@ with sync_playwright() as p:
     page.evaluate("""() => {document.getElementById('wall').remove();location.hash='';const tile=document.createElement('div');tile.dataset.camera='Sul';tile.style.cssText='position:relative;width:800px;height:400px;display:flex;justify-content:center';const cv=document.createElement('canvas');cv.width=300;cv.height=400;tile.append(cv);document.body.append(tile);window.avRefreshSensorOSD()}""")
     box=page.locator('[data-camera="Sul"] .av-sensor-osd')
     expect(box).to_contain_text("Pátio")
-    assert float(box.evaluate("e=>parseFloat(e.style.right)"))>=250
+    assert float(box.evaluate("e=>parseFloat(e.style.left)"))>=250
+    assert box.evaluate("e=>e.getBoundingClientRect().right")<=page.locator("canvas").evaluate("e=>e.getBoundingClientRect().right")+1
     assert not errors,errors
     browser.close()

@@ -2,6 +2,9 @@
 Original recording/detection streams unchanged. No arbitrary exec exposed.
 """
 import ctypes
+import http.client
+import time
+import shutil
 import json
 import os
 import re
@@ -129,18 +132,22 @@ def put_text(path,text):
     tmp.write_text(text,encoding="utf-8")
     os.replace(tmp,path)
 
-def filter_spec(path,position):
-    x="16" if position.endswith("left") else "'max(0,w-tw-16)'"
-    y="16" if position.startswith("top") else "'max(0,h-th-16)'"
+def filter_spec(path,position,offset_x=0,offset_y=0):
+    dx=ha.offsets({"offset_x":offset_x,"offset_y":offset_y})
+    x0="16" if position.endswith("left") else "max(16,w-tw-16)"
+    y0="16" if position.startswith("top") else "max(16,h-th-16)"
+    x="'max(0,min(max(0,w-tw),"+x0+"+w*"+str(dx["offset_x"])+"/100))'"
+    y="'max(0,min(max(0,h-th),"+y0+"+h*"+str(dx["offset_y"])+"/100))'"
     return "fps=10,scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2,drawtext=fontfile="+FONT+":textfile="+str(path)+":reload=1:expansion=none:fontsize='min(24,max(10,w/45))':fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6:x="+x+":y="+y
 
-def argv(ffmpeg,source,path,position):
+def argv(ffmpeg,source,path,position,offset_x=0,offset_y=0):
     if not safe_name(source):raise ValueError("Invalid source")
-    return [ffmpeg,"-nostdin","-hide_banner","-loglevel","error","-rtsp_transport","tcp","-timeout","5000000","-threads","1","-i","rtsp://127.0.0.1:8554/"+source,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf",filter_spec(path,position),"-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-threads","2","-pix_fmt","yuv420p","-g","20","-crf","23","-c:a","aac","-b:a","64k","-f","mpegts","pipe:1"]
+    return [ffmpeg,"-nostdin","-hide_banner","-loglevel","error","-rtsp_transport","tcp","-timeout","5000000","-threads","1","-i","rtsp://127.0.0.1:8554/"+source,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf",filter_spec(path,position,offset_x,offset_y),"-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-threads","2","-pix_fmt","yuv420p","-g","20","-crf","23","-c:a","aac","-b:a","64k","-f","mpegts","pipe:1"]
 
 def run(name,source,ffmpeg):
     if not safe_name(name) or not safe_name(source) or not re.fullmatch(r"/[A-Za-z0-9_./-]+",ffmpeg) or not authorized(name,source):return 2
-    pos=ha.read()["cameras"][name].get("position","bottom-right")
+    row=ha.read()["cameras"][name]
+    pos=row.get("position","bottom-right");shift=ha.offsets(row)
     if pos not in ha.POSITIONS:pos="bottom-right"
     stop=threading.Event()
     def halt(*_):stop.set()
@@ -151,7 +158,7 @@ def run(name,source,ffmpeg):
         libc=ctypes.CDLL(None,use_errno=True);parent=os.getpid()
         def child_setup():
             if libc.prctl(1,signal.SIGTERM,0,0,0)!=0 or os.getppid()!=parent:os._exit(1)
-        p=subprocess.Popen(argv(ffmpeg,source,path,pos),stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL,preexec_fn=child_setup)
+        p=subprocess.Popen(argv(ffmpeg,source,path,pos,**shift),stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL,preexec_fn=child_setup)
         def poll():
             while not stop.is_set():
                 try:
@@ -176,3 +183,38 @@ def run(name,source,ffmpeg):
 
 if __name__=="__main__":
     sys.exit(run(*sys.argv[1:]) if len(sys.argv)==4 else 2)
+
+# Diagnostic is explicitly requested, bounded and reads only loopback services.
+PROBE_LOCK=threading.Lock()
+def diagnose(config,name):
+    cams,streams=runtime_config(config)
+    if not safe_name(name) or name not in cams:raise ValueError("Câmara inválida.")
+    with LOCK,ha.LOCK:
+        source=permitted_rows(cams,streams).get(name)
+    if not source:return {"status":"not_configured","registered":False,"video":False}
+    stream=PREFIX+name
+    c=http.client.HTTPConnection("127.0.0.1",1984,timeout=3)
+    try:
+        c.request("GET","/api/streams?src="+stream)
+        r=c.getresponse();data=r.read(1024*1024+1)
+        if r.status!=200 or len(data)>1024*1024:return {"status":"not_registered","registered":False,"video":False}
+        info=json.loads(data)
+        if not isinstance(info,dict) or not ("producers" in info or stream in info):return {"status":"not_registered","registered":False,"video":False}
+    except (OSError,ValueError,http.client.HTTPException):
+        return {"status":"go2rtc_unavailable","registered":False,"video":False}
+    finally:c.close()
+    if not PROBE_LOCK.acquire(False):return {"status":"busy","registered":True,"video":False}
+    try:
+        ffprobe=shutil.which("ffprobe")
+        if not ffprobe:
+            from frigate.util.config import resolve_ffmpeg_path
+            ffprobe=resolve_ffmpeg_path("default","ffprobe")
+        # No shell, no arbitrary URLs, no logs or credentials returned.
+        p=subprocess.run([ffprobe,"-v","error","-rtsp_transport","tcp","-timeout","5000000","-select_streams","v:0","-show_entries","stream=codec_name,width,height","-of","json","rtsp://127.0.0.1:8554/"+stream],capture_output=True,timeout=12,check=False)
+        rows=json.loads(p.stdout).get("streams",[]) if p.returncode==0 else []
+        if rows and rows[0].get("codec_name")=="h264" and rows[0].get("width",0)>0:
+            return {"status":"video_ok","registered":True,"video":True,"width":rows[0]["width"],"height":rows[0]["height"]}
+        return {"status":"video_failed","registered":True,"video":False}
+    except (OSError,ValueError,TypeError,KeyError,subprocess.TimeoutExpired):
+        return {"status":"video_failed","registered":True,"video":False}
+    finally:PROBE_LOCK.release()

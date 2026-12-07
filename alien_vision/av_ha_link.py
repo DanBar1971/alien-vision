@@ -145,9 +145,13 @@ def states():
 def entities():
     return {"entities":sorted(states().values(),key=lambda r:(r["label"].casefold(),r["entity"]))}
 
+def offsets(row):
+    return {k:row.get(k,0) if type(row.get(k,0)) is int and -100<=row.get(k,0)<=100 else 0 for k in ("offset_x","offset_y")}
+
 def save_camera(value,cameras):
-    if not isinstance(value,dict) or set(value)!={"camera","position","items"} or not isinstance(value["camera"],str) or value["camera"] not in cameras or value["position"] not in POSITIONS or not isinstance(value["items"],list) or len(value["items"])>8:
+    if not isinstance(value,dict) or not {"camera","position","items"}<=set(value)<= {"camera","position","items","offset_x","offset_y"} or not isinstance(value["camera"],str) or value["camera"] not in cameras or value["position"] not in POSITIONS or not isinstance(value["items"],list) or len(value["items"])>8:
         raise ValueError("Câmara ou configuração OSD inválida.")
+    if any(type(value.get(k,0)) is not int or not -100<=value.get(k,0)<=100 for k in ("offset_x","offset_y")):raise ValueError("Ajuste OSD inválido.")
     items=[];seen=set()
     for item in value["items"]:
         if not isinstance(item,dict) or set(item)!={"entity","label"} or not isinstance(item["entity"],str) or not SENSOR.fullmatch(item["entity"]) or item["entity"] in seen or not isinstance(item["label"],str) or not 1<=len(item["label"].strip())<=64 or any(ord(c)<32 for c in item["label"]):
@@ -157,7 +161,7 @@ def save_camera(value,cameras):
         v=read();previous=v["cameras"].get(value["camera"],{})
         existing={i["entity"] for i in previous.get("items",[])}
         if seen-existing and not (seen-existing)<=states().keys():raise ValueError("Seleciona sensores existentes no Home Assistant.")
-        v["cameras"][value["camera"]]={"position":value["position"],"items":items}
+        v["cameras"][value["camera"]]={"position":value["position"],"items":items,**{k:value.get(k,previous.get(k,0)) for k in ("offset_x","offset_y")}}
         write(v);return public(cameras)
 
 def display_value(row):
@@ -185,5 +189,5 @@ def overlay(cameras,selected):
                 r=rows.get(item["entity"],{})
                 value=r.get("state","unavailable")
                 out.append({"label":item["label"],"value":display_value(r),"unit":r.get("unit","") if value not in ("unknown","unavailable") else ""})
-            result[n]={"position":c["position"],"online":online,"items":out}
+            result[n]={"position":c["position"],"online":online,"items":out,**offsets(c)}
         return {"cameras":result}

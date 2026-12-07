@@ -765,6 +765,9 @@ def alien_vision_ha_link_get(request: AVRequest, view: str = "config", camera: s
         elif view=="video":
             from frigate.api import av_osd_stream
             result=av_osd_stream.public(request.app.frigate_config)
+        elif view=="probe":
+            from frigate.api import av_osd_stream
+            result=av_osd_stream.diagnose(request.app.frigate_config,camera)
         elif view=="overlay": result=av_ha_link.overlay(cameras,camera.split(",")[:25] if camera else [])
         else: raise ValueError("Consulta inválida.")
         return JSONResponse(content=result,headers={"Cache-Control":"no-store"})

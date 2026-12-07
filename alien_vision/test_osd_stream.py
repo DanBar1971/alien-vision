@@ -47,4 +47,7 @@ class OSDStreamTests(unittest.TestCase):
         self.assertGreater(sum(result.stdout),100000)
         # Upper-left quarter remains original black; text is inside the lower-right pixels.
         self.assertEqual(sum(result.stdout[:640*100*3]),0)
+        moved=subprocess.run([ffmpeg,"-v","error","-f","lavfi","-i","color=c=black:s=640x480:r=10","-vf",o.filter_spec(p,"bottom-right",-20,-40),"-frames:v","1","-threads","1","-pix_fmt","rgb24","-f","rawvideo","pipe:1"],capture_output=True,timeout=15,check=True)
+        self.assertNotEqual(result.stdout,moved.stdout)
+        self.assertGreater(sum(moved.stdout[:640*350*3]),100000)
 if __name__=="__main__":unittest.main()

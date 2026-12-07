@@ -1,3 +1,9 @@
+## 0.1.79 — OSD positioning and HA integration cleanup
+
+- Per-camera normalized OSD offsets with arrow controls, reset and preview, shared between dashboard, individual view, Monitor and rendered RTSP.
+- Move camera-device association into Integrations; physical settings reuse it automatically.
+- Explicit loopback OSD stream test, and Advanced Camera Card stream selection instructions. Existing HA dashboard is not modified automatically.
+
 ## 0.1.78 — Camera device settings and OSD
 
 - Associate a camera with its existing HA device and expose actual ICSee/Tuya/Tapo settings through the HA integration. Reversible allowlisted number/select/switch controls are writable after confirmation and HA state read-back; other device states are read-only. Native proprietary Tuya/Tapo control remains a separate task.
