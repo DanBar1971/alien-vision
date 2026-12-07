@@ -13,6 +13,7 @@ with sync_playwright() as p:
     page.route("**/assets/av-sidebar.js",lambda r:r.fulfill(body=js,content_type="application/javascript; charset=utf-8"))
     page.route("**/api/alien-vision/camera-manager",lambda r:r.fulfill(json={"cameras":[{"name":"lab","hardware_cache":{"capabilities":{"talk":True}}}]}))
     page.route("**/api/alien-vision/audio/library",lambda r:r.fulfill(json={"sounds":[{"name":"teste.mp3","enabled":True}]}))
+    page.route("**/api/alien-vision/lights?*",lambda r:r.fulfill(json={"enabled":True,"available":True,"mode":"intelligent"}))
     page.route("**/api/profile",lambda r:r.fulfill(json={"role":"admin"}))
     page.route("**/?avNative=1",lambda r:r.fulfill(body=html,content_type="text/html; charset=utf-8"))
     page.goto("http://127.0.0.1/?avNative=1#lab")
@@ -20,6 +21,7 @@ with sync_playwright() as p:
     expect(button).to_be_visible()
     button.click()
     expect(page.get_by_role("button",name="teste.mp3")).to_be_enabled()
-    assert not any("/alien-vision/lights" in u or "/alien-vision/patrol" in u or "/alien-vision/audio/status" in u for u in calls),calls
+    expect(page.locator(".av-ptz-light")).to_be_enabled()
+    assert not any("/alien-vision/patrol" in u or "/alien-vision/audio/status" in u for u in calls),calls
     assert not errors,errors
     browser.close()

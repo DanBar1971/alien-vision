@@ -40,7 +40,7 @@ from frigate.api.av_performance import start_scheduler as av_start_scheduler
 def alien_vision_scheduler_startup():
     av_start_scheduler()
     av_dispatch_start()
-    av_patrol_start()
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1":av_patrol_start()
 from fastapi import Request as AVRequest
 
 

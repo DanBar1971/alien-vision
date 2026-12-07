@@ -56,6 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             raise RuntimeError("nginx smoke test did not start")
         assert 'src="' + prefix + asset + '"' in html, "Ingress script URL not rewritten"
+        assert 'src="' + prefix + '/assets/av-sensor-osd-0177.js"' in html, "OSD ingress URL not rewritten"
         assert 'src="/BASE_PATH/' not in html or 'src="/BASE_PATH/assets/av-sidebar' not in html
         assert 'window.baseUrl="' + prefix + '/"' in html
         direct, _ = fetch("/", ingress=False)

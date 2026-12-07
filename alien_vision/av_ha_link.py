@@ -10,6 +10,7 @@ import ssl
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 from urllib.parse import quote
 
@@ -79,6 +80,10 @@ def request(method,route,body=None,connection=None):
     finally:
         if con is not None:con.close()
 
+def connection_id():
+    value=read()["connection"].get("id","")
+    return value if isinstance(value,str) and re.fullmatch(r"[a-f0-9]{32}",value) else ""
+
 def public(cameras):
     with LOCK:
         c=read()
@@ -99,7 +104,7 @@ def connect(value,cameras):
         if not token and same:token=previous.get("token","")
         if not 20<=len(token)<=8192 or not token.isascii() or any(ch.isspace() or ord(ch)<33 or ord(ch)>126 for ch in token):
             raise ValueError("Introduz um token válido; uma mudança de servidor exige novo token.")
-        c={"host":host,"port":port,"tls":tls,"token":token}
+        c={"host":host,"port":port,"tls":tls,"token":token,"id":previous.get("id") if same and previous.get("id") else uuid.uuid4().hex}
         data=request("GET","/states",connection=c)
         if not isinstance(data,list):raise ValueError("Resposta HA inesperada.")
         old["connection"]=c

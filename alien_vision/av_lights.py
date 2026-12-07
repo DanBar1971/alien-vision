@@ -4,6 +4,7 @@ import json
 import os
 import re
 import threading
+from contextlib import nullcontext
 from urllib.parse import quote
 try:
     from frigate.api import av_dispatch as d
@@ -33,7 +34,10 @@ def ha(method,path,body=None):
 def light_path():
     # A Linux installation must explicitly re-authorize associations, never
     # inherit hardware commands from an imported HA configuration.
-    return d.ROOT/("av_lights_lan.json" if os.environ.get("ALIEN_VISION_STANDALONE")=="1" else "av_lights.json")
+    if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
+        from frigate.api import av_ha_link
+        return d.ROOT/("av_lights_lan_"+(av_ha_link.connection_id() or "unpaired")+".json")
+    return d.ROOT/"av_lights.json"
 
 def light_ha(method,path,body=None):
     if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
@@ -56,8 +60,14 @@ def entity_state(entity):
         raise ValueError("A entidade não oferece os modos de luz compatíveis.")
     return s.get("state")
 
+def link_lock():
+    if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
+        from frigate.api import av_ha_link
+        return av_ha_link.LOCK
+    return nullcontext()
+
 def public(cameras,camera=None):
-    with LOCK:
+    with LOCK,link_lock():
         cfg=read()
         if camera is None:
             return {"cameras":[{"name":k,"entity":cfg.get(k,""),"suggested":"select."+re.sub(r"[^a-z0-9_]","_",k.lower())+"_white_light"} for k in sorted(cameras)]}
@@ -69,7 +79,7 @@ def public(cameras,camera=None):
 def save(value,cameras):
     if not isinstance(value,dict) or set(value)!={"cameras"} or not isinstance(value["cameras"],list) or len(value["cameras"])>len(cameras):raise ValueError("Configuração inválida.")
     new={}
-    with LOCK:
+    with LOCK,link_lock():
         old=read()
         for row in value["cameras"]:
             if not isinstance(row,dict) or set(row)!={"name","entity"} or not isinstance(row["name"],str) or row["name"] not in cameras or row["name"] in new or not isinstance(row["entity"],str):raise ValueError("Câmara inválida.")
@@ -87,7 +97,7 @@ def save(value,cameras):
 def command(value,cameras):
     if not isinstance(value,dict) or set(value)!={"camera","expected","mode"} or not isinstance(value["camera"],str) or value["camera"] not in cameras or not isinstance(value["expected"],str) or TOGGLE.get(value["expected"])!=value["mode"]:
         raise ValueError("Comando de iluminação inválido.")
-    with LOCK:
+    with LOCK,link_lock():
         camera=value["camera"]
         entity=read().get(camera)
         if not entity:raise ValueError("Botão não autorizado para esta câmara.")
