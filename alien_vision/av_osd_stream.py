@@ -156,7 +156,9 @@ def run(name,source,ffmpeg):
             while not stop.is_set():
                 try:
                     if not authorized(name,source):stop.set();return
-                    put_text(path,render_text(name))
+                    text=render_text(name)
+                    if not authorized(name,source):stop.set();return
+                    put_text(path,text)
                 except (OSError,ValueError,TypeError,KeyError):stop.set();return
                 stop.wait(10)
         th=threading.Thread(target=poll,daemon=True);th.start()

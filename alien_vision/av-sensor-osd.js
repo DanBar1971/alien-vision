@@ -9,6 +9,7 @@ function targets(){
  const wall=document.getElementById("wall");
  if(wall)return [...wall.querySelectorAll("article[data-av-camera]")].map(el=>[el.dataset.avCamera,el]);
  let name="";try{if(location.pathname.replace(/\/$/,"")===root.pathname.replace(/\/$/,""))name=decodeURIComponent(location.hash.slice(1));}catch{}
+ if(location.pathname.replace(/\/$/,"")!==root.pathname.replace(/\/$/,""))return [];
  const tiles=[...document.querySelectorAll("[data-camera]")].filter(el=>el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0&&(el.querySelector("video,canvas,img")||el.matches("video,canvas,img")));
  const selected=tiles.filter(el=>!name||el.dataset.camera===name);
  if(selected.length)return selected.map(el=>[el.dataset.camera,el]);
