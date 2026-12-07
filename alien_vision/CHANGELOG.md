@@ -1,6 +1,6 @@
-## 0.1.82 — Read-only switch states in OSD
+## 0.1.82 — Read-only Home Assistant entity states in OSD
 
-- Allow existing Home Assistant switch entities in OSD discovery and per-camera ordered configuration. Display Ligado/Desligado or — when unavailable, in preview and all existing OSD renderers.
+- Allow sensor and binary_sensor of any device class, switches, lights, fans, climate, covers, valves, locks, media players, numeric and selection helpers and other explicitly allowed state domains in per-camera OSD. Display translated common equipment states and — when unavailable; preserve other state values and units. Do not expose personal location, free-text or camera/image domains.
 - No switch service calls, no new control permissions, no changes to physical camera controls. Regression tests cover state transitions, persistent configuration and rejection of switch service calls.
 
 ## 0.1.81 — Reorder individual OSD sensors

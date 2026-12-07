@@ -77,6 +77,25 @@ class LinkTests(unittest.TestCase):
                 h.request("POST","/states/"+switch,{"state":"on"})
             self.assertTrue(all(c.args[:2]==("GET","/states") for c in transport.call_args_list))
 
+    def test_other_osd_domains_are_read_only(self):
+        examples={"light.lamp":("on","Ligado"),"fan.exhaust":("off","Desligado"),"cover.blind":("closed","Fechado"),"lock.door":("locked","Trancado"),"climate.room":("heat","heat"),"select.mode":("eco","eco"),"number.level":("42","42"),"sensor.custom":("7","7"),"binary_sensor.custom":("on","Ativo"),"automation.test":("off","Desativada"),"weather.home":("rainy","rainy")}
+        for entity,(state,_) in examples.items():
+            self.raw.append({"entity_id":entity,"state":state,"attributes":{}})
+        for entity in ("person.hidden","device_tracker.hidden","input_text.secret","camera.private","text.secret"):
+            self.raw.append({"entity_id":entity,"state":"private","attributes":{}})
+        self.pair()
+        with patch.object(h,"_transport",return_value=self.raw) as transport:
+            discovered={x["entity"] for x in h.entities()["entities"]}
+            self.assertTrue(set(examples)<=discovered)
+            self.assertFalse({"person.hidden","device_tracker.hidden","input_text.secret","camera.private","text.secret"} & discovered)
+            for entity,(_,expected) in examples.items():
+                h.save_camera({"camera":"Sul","position":"top-left","items":[{"entity":entity,"label":"Estado"}]},self.cams)
+                self.assertEqual(h.overlay(self.cams,["Sul"])["cameras"]["Sul"]["items"][0]["value"],expected)
+                for service in ("turn_on","turn_off","toggle"):
+                    with self.assertRaises(ValueError):
+                        h.request("POST","/services/"+entity.split(".")[0]+"/"+service,{"entity_id":entity})
+            self.assertTrue(all(c.args[:2]==("GET","/states") for c in transport.call_args_list))
+
     def test_offsets(self):
         self.pair()
         with patch.object(h,"request",return_value=self.raw):
