@@ -152,9 +152,28 @@ const ASPECTS=[["auto","Automática"],["8:9","8:9 — duas lentes"],["16:9","16:
 function profileInfo(cfg,name){
  const c=cfg.cameras?.[name];if(!c)return null;
  const streams=cfg.go2rtc?.streams||{},names=new Set([name,...Object.values(c.live?.streams||{})]);
- let tapo=false,ip="";
- for(const n of names){const raw=streams[n];for(const s of Array.isArray(raw)?raw:[raw]){if(typeof s!=="string"||!s.startsWith("tapo://"))continue;tapo=true;try{const u=new URL(s);if(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(u.hostname)&&u.hostname.split(".").every(x=>Number(x)<=255))ip=u.hostname;}catch{}}}
- return {tapo,ip,onvif:!!c.onvif?.host};
+ let tapo=false,xiaomi=false,ip="",model="";
+ for(const n of names){const raw=streams[n];for(const s of Array.isArray(raw)?raw:[raw]){if(typeof s!=="string"||! /^(tapo|xiaomi):\/\//.test(s))continue;const isTapo=s.startsWith("tapo://");tapo||=isTapo;xiaomi||=!isTapo;try{const u=new URL(s);if(!isTapo){const m=u.searchParams.get("model")||"";if(/^[a-zA-Z0-9_.-]{1,100}$/.test(m))model=m;continue;}if(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(u.hostname)&&u.hostname.split(".").every(x=>Number(x)<=255))ip=u.hostname;}catch{}}}
+ return {tapo,xiaomi,ip,model,onvif:!!c.onvif?.host};
+}
+function vendorPTZ(root,name,state,current){
+ const panel=directNode("div","",root);panel.className="av-direct";
+ directNode("h3","ALIEN CAMERA CONTROL — Tapo / Xiaomi (HA)",panel);
+ directNode("p","Associa o dispositivo físico em Integrações. Requer Tapo: Cameras Control ou Xiaomi Camera Native instalado e configurado no HA. Não altera vídeo, nem ativa rondas ou seguimento automático.",panel);
+ const load=directNode("button","Consultar movimentos disponíveis",panel),msg=directNode("p","Ainda não consultado.",panel),controls=directNode("div","",panel);
+ msg.setAttribute("role","status");let data=null;
+ const names={left:"← Esquerda",right:"Direita →",up:"↑ Cima",down:"↓ Baixo"};
+ const endpoint="alien-vision/ha-camera-controls";
+ function busy(value){state.busy=value;load.disabled=value;for(const b of controls.querySelectorAll("button"))b.disabled=value;}
+ function render(){controls.replaceChildren();if(!data)return;
+  for(const d of data.directions||[]){if(!Object.hasOwn(names,d.direction))continue;const b=directNode("button",names[d.direction],controls);b.title=d.integration+" · "+d.entity;
+   b.onclick=async()=>{if(!current()||state.busy||!confirm("Mover "+name+" "+names[d.direction]+" um passo? Confirma que não há outra ronda ou seguimento ativo."))return;busy(true);
+    try{const r=await directRequest(endpoint,"PUT",{action:"ptz",value:{camera:name,device:data.device,direction:d.direction,entity:d.entity,confirmed:true}},25000);if(current())msg.textContent=r.status==="ha_accepted"?"Comando aceite pelo HA. Confirma o movimento no vídeo.":"Movimento não confirmado. Não repetir automaticamente.";}
+    catch(e){if(current())msg.textContent=e.message;}finally{busy(false);}
+   };
+  }
+ }
+ load.onclick=async()=>{if(!current()||state.busy)return;busy(true);data=null;controls.replaceChildren();msg.textContent="A consultar…";try{data=await directRequest(endpoint+"?camera="+encodeURIComponent(name)+"&ptz=true");if(!current())return;msg.textContent=!data.device?"Associa primeiro o dispositivo físico em Integrações.":data.directions?.length?"Movimentos anunciados pela integração HA: "+data.directions.length:"Nenhum movimento compatível disponível. Verifica integração, associação e estado da câmara.";render();}catch(e){if(current())msg.textContent=e.message;}finally{busy(false);}};
 }
 async function cameraControls(kind,epoch){
  const name=camera,root=$("overview"),status=directNode("p","A consultar capacidades…",root);
@@ -162,15 +181,15 @@ async function cameraControls(kind,epoch){
  const state={dirty:false,busy:false};directState=state;
  try{
   const cfg=await directRequest("config");if(!current())return;const p=profileInfo(cfg,name);if(!p)throw Error("Câmara inexistente.");
-  status.textContent=p.tapo?"TP-Link / Tapo · vídeo Tapo Direct":p.onvif?"ONVIF configurado · capacidades a consultar":"Protocolo de controlo não identificado.";
+  status.textContent=p.tapo?"TP-Link / Tapo · vídeo Tapo Direct":p.xiaomi?"Xiaomi · vídeo proprietário"+(p.model?" · "+p.model:""):p.onvif?"ONVIF configurado · capacidades a consultar":"Protocolo de controlo não identificado.";
   if(kind==="hardware"){
-    if(!p.tapo){showFrame("./alien-vision-settings.html",{embedded:1,camera:name,view:"test"});return;}
-    directNode("p","O diagnóstico ICSee / DVR-IP não se aplica a esta origem Tapo. O modelo e as capacidades físicas ainda não estão validados.",root);
+    if(!p.tapo&&!p.xiaomi){showFrame("./alien-vision-settings.html",{embedded:1,camera:name,view:"test"});return;}
+    directNode("p",p.tapo?"O diagnóstico ICSee / DVR-IP não se aplica a esta origem Tapo. O modelo e as capacidades físicas ainda não estão validados.":"O vídeo Xiaomi não confirma capacidades dos motores. Modelo da configuração: "+(p.model||"não identificado")+".",root);
     if(p.ip&&avStandalone){const b=directNode("button","Testar portas de controlo Tapo",root),out=directNode("p","",root);b.onclick=async()=>{if(state.busy||!confirm("Testar as portas locais da câmara "+name+"?"))return;state.busy=true;b.disabled=true;try{const d=await directRequest("alien-vision/camera-lab/probe","POST",{ip:p.ip,confirmed:true});if(current())out.textContent=d.status==="complete"?(d.ports||[]).filter(x=>[443,8800,554,2020].includes(x.port)).map(x=>x.port+": "+(x.open?"aberta":"sem resposta")).join(" · ")+" — uma porta aberta não confirma controlo PTZ.":"Teste não concluído: "+d.status;}catch(e){if(current())out.textContent=e.message;}finally{state.busy=false;b.disabled=false;}};}
-    return;
+    vendorPTZ(root,name,state,current);return;
   }
   if(kind==="ptz"){
-    if(!p.onvif){directNode("p",p.tapo?"O vídeo Tapo Direct funciona, mas esta versão não possui controlador PTZ proprietário Tapo. Ativar os botões ou escolher PTZ não cria o controlador. Usa Hardware e capacidades para testar a porta de controlo.":"Não existe ONVIF configurado. Configura um protocolo compatível antes de ativar comandos.",root);if(p.tapo)return;}
+    if(p.tapo||p.xiaomi){directNode("p",p.tapo?"O vídeo Tapo Direct funciona; os movimentos abaixo usam a integração HA associada, não o canal de vídeo.":"O vídeo Xiaomi funciona independentemente do controlo HA. Só são apresentados movimentos publicados pela integração.",root);vendorPTZ(root,name,state,current);if(!p.onvif)return;}else if(!p.onvif){directNode("p","Não existe ONVIF configurado. Configura um protocolo compatível antes de ativar comandos.",root);}
     nativeLink("Configuração ONVIF",url("./settings",{page:"cameraOnvif",camera:name,avNative:1,avScoped:1}));
     const b=directNode("button","Abrir vídeo em direto",root);b.onclick=()=>requestLeave(()=>{window.top.location.href=new URL("./#"+encodeURIComponent(name),location.href).href;});
     if(avStandalone)directNode("p","Iluminação: associa a entidade de luz abaixo e configura a ligação Home Assistant em Integrações. Rondas: configura os perfis, presets e sensores de segurança abaixo. No Linux, o movimento exige autorização explícita no vídeo.",root).className="muted";
@@ -187,7 +206,7 @@ async function cameraControls(kind,epoch){
   for(const [k,label] of Object.entries(CONTROL_LABELS)){
     const row=directNode("label","",form),input=document.createElement("input");input.type="checkbox";input.checked=values[k];inputs.push(input);row.append(input,document.createTextNode(label));
     const nativePtz=["move","zoom","focus","click","presets"].includes(k);
-    const reason=avStandalone&&k==="light"?"Requer associação de luz em PTZ e ligação Home Assistant em Integrações":avStandalone&&k==="patrol"?"Ronda ONVIF local — requer presets e sensores HA configurados em PTZ":avStandalone&&k==="sound"?"Requer altifalante DVR-IP confirmado em Hardware e capacidades":nativePtz&&!p.onvif?(p.tapo?"Indisponível — controlador Tapo por integrar":"Indisponível — sem ONVIF"):nativePtz&&!ptzFeatures.length?"Não confirmado — consulta PTZ":nativePtz?"ONVIF respondeu; capacidade individual depende do dispositivo":"Depende da integração / hardware";
+    const reason=avStandalone&&k==="light"?"Requer associação de luz em PTZ e ligação Home Assistant em Integrações":avStandalone&&k==="patrol"?"Ronda ONVIF local — requer presets e sensores HA configurados em PTZ":avStandalone&&k==="sound"?"Requer altifalante DVR-IP confirmado em Hardware e capacidades":nativePtz&&!p.onvif?((p.tapo||p.xiaomi)?"Controlos manuais através de PTZ e rondas / integração HA":"Indisponível — sem ONVIF"):nativePtz&&!ptzFeatures.length?"Não confirmado — consulta PTZ":nativePtz?"ONVIF respondeu; capacidade individual depende do dispositivo":"Depende da integração / hardware";
     const hint=directNode("small",reason,row);hint.className="muted";
     input.onchange=()=>{values[k]=input.checked;changed();};
   }
