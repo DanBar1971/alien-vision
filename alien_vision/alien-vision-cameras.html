@@ -244,7 +244,7 @@ async function deviceSettings(epoch){
  if(row.kind==="switch"){input=document.createElement("select");input.add(new Option("Desligado","off"));input.add(new Option("Ligado","on"));input.value=row.value;read=()=>input.value;}
  else if(row.kind==="select"){input=document.createElement("select");for(const v of row.options)input.add(new Option(v,v));input.value=row.value;read=()=>input.value;}
  else {input=document.createElement("input");input.type="number";input.min=row.minimum;input.max=row.maximum;input.step=row.step;input.value=row.value;read=()=>Number(input.value);}
- l.append(input);const button=directNode("button","Aplicar via HA",l);button.onclick=async()=>{if(!current()||state.busy||!input.checkValidity()||!input.value)return;const value=read();if(!confirm("Alterar "+row.label+" na câmara "+name+" através do HA?"))return;
+ l.append(input);const button=directNode("button","Aplicar via HA",l);button.onclick=async()=>{if(!current()||state.busy||!input.checkValidity()||!input.value)return;const value=read();if(!confirm("Alterar "+row.label+" na câmara "+name+" através do HA? Alterações de vídeo podem interromper temporariamente o stream."))return;
  await action(async()=>{const r=await directRequest(base,"PUT",{action:"change",value:{camera:name,entity:row.entity,expected:row.value,value,confirmed:true}},30000);msg.textContent=r.status==="ha_verified"?"Valor confirmado no HA.":r.status==="conflict"?"Valor mudou; atualiza a consulta.":"Alteração não confirmada. Não repetir automaticamente.";if(r.field){row.value=r.field.value;input.value=row.value;} });};
  }
  msg.textContent=(d.fields||[]).length+" parâmetros / estados associados.";

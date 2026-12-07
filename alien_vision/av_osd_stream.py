@@ -132,7 +132,7 @@ def put_text(path,text):
 def filter_spec(path,position):
     x="16" if position.endswith("left") else "'max(0,w-tw-16)'"
     y="16" if position.startswith("top") else "'max(0,h-th-16)'"
-    return "fps=10,scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2,drawtext=fontfile="+FONT+":textfile="+str(path)+":reload=1:expansion=none:fontsize=min(24\\,max(10\\,w/45)):fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6:x="+x+":y="+y
+    return "fps=10,scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2,drawtext=fontfile="+FONT+":textfile="+str(path)+":reload=1:expansion=none:fontsize='min(24,max(10,w/45))':fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6:x="+x+":y="+y
 
 def argv(ffmpeg,source,path,position):
     if not safe_name(source):raise ValueError("Invalid source")
