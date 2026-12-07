@@ -133,6 +133,7 @@ COPY test_local_parity_image.py /tmp/test_local_parity_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_local_parity_image.py && rm /tmp/test_local_parity_image.py
 COPY test_camera_reboot_image.py /tmp/test_camera_reboot_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_camera_reboot_image.py && rm /tmp/test_camera_reboot_image.py
+RUN python3 -m py_compile /opt/frigate/frigate/api/av_device_settings.py /opt/frigate/frigate/api/av_ha_camera_controls.py
 COPY test_osd_stream.py /tmp/test_osd_stream.py
 RUN PYTHONPATH=/opt/frigate/frigate/api AV_TEST_FFMPEG="$(python3 /usr/local/ffmpeg/get_ffmpeg_path.py)" python3 /tmp/test_osd_stream.py && rm /tmp/test_osd_stream.py
 COPY test_face_hd_image.py /tmp/test_face_hd_image.py

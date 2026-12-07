@@ -119,7 +119,7 @@ def render_text(name):
     try:
         c=ha.overlay({name:True},[name])["cameras"].get(name)
         if not c:return "OSD indisponível"
-        lines=[i["label"]+": "+i["value"]+(" "+i["unit"] if i["unit"] else "") for i in c["items"]]
+        lines=[i["label"][:36]+": "+i["value"][:24]+(" "+i["unit"][:12] if i["unit"] else "") for i in c["items"]]
         if not c["online"]:lines.append("HA indisponível")
         return "\n".join("".join(ch if ch.isprintable() else " " for ch in line)[:100] for line in lines)
     except (OSError,ValueError,TypeError,KeyError):return "HA indisponível"
@@ -130,9 +130,9 @@ def put_text(path,text):
     os.replace(tmp,path)
 
 def filter_spec(path,position):
-    x="16" if position.endswith("left") else "max(0,w-tw-16)"
-    y="16" if position.startswith("top") else "max(0,h-th-16)"
-    return "fps=10,scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2,drawtext=fontfile="+FONT+":textfile="+str(path)+":reload=1:expansion=none:fontsize=24:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6:x="+x+":y="+y
+    x="16" if position.endswith("left") else "'max(0,w-tw-16)'"
+    y="16" if position.startswith("top") else "'max(0,h-th-16)'"
+    return "fps=10,scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2,drawtext=fontfile="+FONT+":textfile="+str(path)+":reload=1:expansion=none:fontsize=min(24\\,max(10\\,w/45)):fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6:x="+x+":y="+y
 
 def argv(ffmpeg,source,path,position):
     if not safe_name(source):raise ValueError("Invalid source")
