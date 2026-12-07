@@ -65,6 +65,9 @@ jobs:
       - run: python alien_vision/test_tapo_lab_browser.py
       - run: python -m py_compile alien_vision/av_camera_enroll.py alien_vision/test_tapo_enroll_image.py
       - run: python alien_vision/test_unified_cameras_browser.py
+      - run: python alien_vision/test_settings_integration_browser.py
+      - run: python alien_vision/test_settings_menu_browser.py
+      - run: python alien_vision/test_live_controls_browser.py
       - run: python alien_vision/test_update_autocheck_browser.py
       - run: bash -n "scripts/upgrade-alien-vision-${AV_VERSION//./}.sh"
       - run: python tests/test_av_linux_parity.py

@@ -7,6 +7,10 @@ on:
       - ".github/*.yml"
       - ".github/DISCUSSION_TEMPLATE/**"
       - ".github/ISSUE_TEMPLATE/**"
+      - "alien_vision/**"
+      - "scripts/upgrade-alien-vision-*.sh"
+      - ".github/workflows/alien-vision-linux-release.yml"
+      - ".github/workflows/pull_request.yml"
 
 env:
   DEFAULT_PYTHON: 3.11
