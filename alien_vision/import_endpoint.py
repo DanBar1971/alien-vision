@@ -812,11 +812,11 @@ def alien_vision_device_settings_put(request: AVRequest, body: dict = Body(...))
     except ValueError as err:return JSONResponse(status_code=400,content={"message":str(err)})
 
 @router.get("/alien-vision/ha-camera-controls", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_ha_camera_controls_get(request: AVRequest, camera: str, discover: bool = False):
+def alien_vision_ha_camera_controls_get(request: AVRequest, camera: str, discover: bool = False, ptz: bool = False):
     from frigate.api import av_ha_camera_controls as controls
     if av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
-    try:return JSONResponse(content=controls.public(request.app.frigate_config.cameras,camera,discover),headers={"Cache-Control":"no-store"})
+    try:return JSONResponse(content=controls.ptz_public(request.app.frigate_config.cameras,camera) if ptz else controls.public(request.app.frigate_config.cameras,camera,discover),headers={"Cache-Control":"no-store"})
     except (ValueError,OSError,TypeError,KeyError) as err:return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Controlos HA indisponíveis."})
 
 @router.put("/alien-vision/ha-camera-controls", dependencies=[Depends(require_role(["admin"]))])
@@ -829,6 +829,7 @@ def alien_vision_ha_camera_controls_put(request: AVRequest, body: dict = Body(..
         cameras=request.app.frigate_config.cameras
         if body["action"]=="associate":result=controls.associate(cameras,body["value"])
         elif body["action"]=="change":result=controls.change(cameras,body["value"])
+        elif body["action"]=="ptz":result=controls.ptz_press(cameras,body["value"])
         else:raise ValueError("Operação inválida.")
         return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
     except (ValueError,OSError,TypeError,KeyError) as err:return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Controlos HA indisponíveis."})
