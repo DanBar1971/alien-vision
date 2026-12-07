@@ -10,13 +10,32 @@ function pref(k,v){try{return localStorage.getItem("av-monitor-"+k)||v;}catch{re
 function save(k,v){try{localStorage.setItem("av-monitor-"+k,v);}catch{}}
 function wsURL(stream){const u=new URL("./live/mse/api/ws",location.href);u.protocol=u.protocol==="https:"?"wss:":"ws:";u.searchParams.set("src",stream);return u.href;}
 function streamFor(name,camera){const available=Object.entries(camera.live?.streams||{}).filter(([,v])=>typeof v==="string"&&v.length);const low=available.find(([k,v])=>/(sub|low|sd|baixa|secondary)/i.test(k+" "+v));if(low)return low[1];if(available.length)return available[0][1];return Object.prototype.hasOwnProperty.call(config.go2rtc?.streams||{},name)?name:null;}
+// Playback health is independent of transport negotiation and packet delivery.
+function playbackWatch(now){
+ let packetAt=now,frameAt=now,steadySince=null,played=false;
+ return {
+  packet(t){packetAt=t;},
+  frame(t){if(!played||t-frameAt>10000)steadySince=t;frameAt=t;played=true;},
+  fault(t){if(t-packetAt>15000)return "Sem dados de vídeo";if(t-frameAt>15000)return "Imagem congelada";return null;},
+  stable(t){return played&&steadySince!==null&&t-steadySince>=30000&&t-frameAt<=5000;}
+ };
+}
 function player(video,state,stream){
- let dead=false,ws=null,ms=null,sb=null,url=null,retry=0,watch=0,queue=[],bytes=0,last=0,attempt=0,generation=0;
- function cleanup(){generation++;clearTimeout(retry);clearInterval(watch);if(ws){ws.onclose=ws.onerror=ws.onmessage=ws.onopen=null;ws.close();ws=null;}if(sb){sb.onupdateend=sb.onerror=null;}video.pause();video.removeAttribute("src");video.load();if(url){URL.revokeObjectURL(url);url=null;}ms=null;sb=null;queue=[];bytes=0;}
+ let dead=false,ws=null,ms=null,sb=null,url=null,retry=0,watch=0,queue=[],bytes=0,attempt=0,generation=0,health=null,frameHandle=null;
+ function cleanup(){generation++;clearTimeout(retry);clearInterval(watch);if(frameHandle!==null){video.cancelVideoFrameCallback?.(frameHandle);frameHandle=null;}if(ws){ws.onclose=ws.onerror=ws.onmessage=ws.onopen=null;ws.close();ws=null;}if(sb){sb.onupdateend=sb.onerror=null;}video.pause();video.removeAttribute("src");video.load();if(url){URL.revokeObjectURL(url);url=null;}ms=null;sb=null;queue=[];bytes=0;health=null;}
  function fail(message){if(dead)return;cleanup();const delay=Math.min(30000,2000*2**Math.min(attempt++,4));state.textContent=message+" · nova tentativa em "+Math.round(delay/1000)+" s";retry=setTimeout(start,delay);}
+ function frame(session){if(dead||session!==generation||!health)return;const now=Date.now();health.frame(now);if(state.textContent!=="Em direto")state.textContent="Em direto";if(health.stable(now))attempt=0;}
  function drain(){if(dead||!sb||sb.updating)return;try{if(sb.buffered.length){const end=sb.buffered.end(sb.buffered.length-1),start=sb.buffered.start(0);if(end-video.currentTime>4)video.currentTime=Math.max(start,end-0.8);if(end-start>18){sb.remove(start,end-12);return;}}if(queue.length){const v=queue.shift();bytes-=v.byteLength;sb.appendBuffer(v);}}catch{fail("Erro de vídeo");}}
  function start(){if(dead)return;if(!stream){state.textContent="Sem stream go2rtc configurado";return;}if(!window.MediaSource){state.textContent="Navegador sem suporte MSE";return;}const codecs=CODECS.filter(c=>MediaSource.isTypeSupported('video/mp4; codecs="'+c+'"'));if(!codecs.length){state.textContent="Codec de vídeo não suportado";return;}
- cleanup();state.textContent="A ligar…";last=Date.now();ms=new MediaSource();const active=ms,session=generation;url=URL.createObjectURL(ms);video.src=url;ms.addEventListener("sourceopen",()=>{if(dead||ms!==active)return;try{ws=new WebSocket(wsURL(stream));ws.binaryType="arraybuffer";ws.onopen=()=>ws.send(JSON.stringify({type:"mse",value:codecs.join(",")}));ws.onmessage=e=>{if(dead||session!==generation)return;last=Date.now();try{if(typeof e.data==="string"){const msg=JSON.parse(e.data);if(msg.type==="error"){fail("Stream indisponível");return;}if(msg.type==="mse"&&!sb){sb=ms.addSourceBuffer(msg.value);sb.onupdateend=drain;sb.onerror=()=>fail("Erro de descodificação");state.textContent="Em direto";video.play().catch(()=>{});}return;}if(!sb)return;attempt=0;bytes+=e.data.byteLength;if(bytes>MAX_QUEUE){fail("Buffer cheio");return;}queue.push(e.data);drain();}catch{fail("Stream incompatível");}};ws.onclose=()=>{if(session===generation)fail("Ligação interrompida");};ws.onerror=()=>{if(session===generation)fail("Erro de ligação");};}catch{fail("Ligação indisponível");}},{once:true});watch=setInterval(()=>{if(Date.now()-last>15000)fail("Sem vídeo");},5000);}
+ cleanup();state.textContent="A ligar…";health=playbackWatch(Date.now());ms=new MediaSource();const active=ms,session=generation;let lastTime=video.currentTime,lastFrames=0;
+ const nativeFrame=typeof video.requestVideoFrameCallback==="function"&&typeof video.cancelVideoFrameCallback==="function";
+ function armFrame(){frameHandle=video.requestVideoFrameCallback(()=>{frameHandle=null;if(dead||session!==generation)return;frame(session);armFrame();});}
+ url=URL.createObjectURL(ms);video.src=url;if(nativeFrame)armFrame();
+ ms.addEventListener("sourceopen",()=>{if(dead||ms!==active||session!==generation)return;try{ws=new WebSocket(wsURL(stream));ws.binaryType="arraybuffer";ws.onopen=()=>{if(session===generation)ws.send(JSON.stringify({type:"mse",value:codecs.join(",")}));};ws.onmessage=e=>{if(dead||session!==generation)return;try{if(typeof e.data==="string"){const msg=JSON.parse(e.data);if(msg.type==="error"){fail("Stream indisponível");return;}if(msg.type==="mse"&&!sb){sb=ms.addSourceBuffer(msg.value);sb.onupdateend=drain;sb.onerror=()=>fail("Erro de descodificação");state.textContent="A aguardar imagem…";video.play().catch(()=>{});}return;}if(!sb)return;health.packet(Date.now());bytes+=e.data.byteLength;if(bytes>MAX_QUEUE){fail("Buffer cheio");return;}queue.push(e.data);drain();}catch{fail("Stream incompatível");}};ws.onclose=()=>{if(session===generation)fail("Ligação interrompida");};ws.onerror=()=>{if(session===generation)fail("Erro de ligação");};}catch{fail("Ligação indisponível");}},{once:true});
+ watch=setInterval(()=>{if(dead||session!==generation||!health)return;
+  if(!nativeFrame){const q=typeof video.getVideoPlaybackQuality==="function"?video.getVideoPlaybackQuality():null;const rendered=q&&Number.isFinite(q.totalVideoFrames)&&Number.isFinite(q.droppedVideoFrames)?q.totalVideoFrames-q.droppedVideoFrames:null;if(rendered!==null){if(rendered>lastFrames)frame(session);lastFrames=rendered;}else if(video.readyState>=2&&video.currentTime>lastTime+.01)frame(session);lastTime=video.currentTime;}
+  const problem=health.fault(Date.now());if(problem)fail(problem);
+ },5000);}
  start();return ()=>{dead=true;cleanup();};
 }
 function clear(){players.forEach(stop=>stop());players=[];$("wall").replaceChildren();}
