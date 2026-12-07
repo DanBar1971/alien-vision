@@ -28,7 +28,10 @@ btn.onclick=async()=>{if(!confirm("Pesquisar portas de câmaras na tua rede "+se
 </script><script>
 (()=>{const $=id=>document.getElementById(id);let controller=null,objectURL=null,generation=0;const avStandalone = false; const controls=["lab-probe","lab-rtsp","lab-go","lab-ha","lab-tapo"];
 if(avStandalone)$("lab-ha-panel").hidden=true;
-$("back-cameras").onclick=()=>{if(enrolling){$("lab-enroll-status").textContent="Conclui a gravação antes de sair.";return;}stop();if(parent!==window&&new URLSearchParams(location.search).get("embedded")==="1")parent.postMessage({type:"av-camera-navigate",kind:"cameras"},location.origin);else location.href="./alien-vision-cameras.html";};
+function leaveScanner(mode=""){if(enrolling){$("lab-enroll-status").textContent="Conclui a gravação antes de sair.";return;}stop();if(parent!==window&&new URLSearchParams(location.search).get("embedded")==="1")parent.postMessage({type:"av-camera-navigate",kind:"cameras",mode},location.origin);else location.href="./alien-vision-cameras.html"+(mode?"?mode="+mode:"");}
+$("back-cameras").onclick=()=>leaveScanner();
+$("manual-camera").onclick=()=>leaveScanner("management");
+window.avNavigationState=()=>({busy:enrolling,dirty:!$("lab-tapo-enroll").hidden&&!$("lab-enroll-restart").hidden?[]:!$("lab-tapo-enroll").hidden&&$("lab-enroll-pass").value?["Adição de câmara"]:[]});
 const guides={generic:"RTSP: testa a porta 554 e usa o caminho documentado. ONVIF: confirma o perfil no scanner.",tapo:"TP-Link / Tapo: usa RTSP nos modelos compatíveis ou Tapo Direct em 8800. Nas câmaras a bateria, abre a imagem na app se necessário.",xiaomi:"Vídeo Xiaomi pelo go2rtc: requer configuração e autenticação próprias, por vezes cloud para obter chaves. Portas TCP não confirmam compatibilidade.",esp:"ESP32-CAM: testa as portas HTTP. Configura primeiro o URL MJPEG conhecido no go2rtc.",other:"USB: configura a origem no motor de vídeo. Para HA, testa uma entidade camera.* existente."};
 function guide(){ $("lab-guide").textContent=guides[$("lab-profile").value];$("lab-tapo-panel").hidden=!avStandalone||$("lab-profile").value!=="tapo";$("lab-tapo-pass").value="";if($("lab-profile").value==="tapo")$("lab-path").value="/stream1"; }
 $("lab-profile").onchange=()=>{if(enrolling)return;stop();guide();};guide();
@@ -61,4 +64,4 @@ $("lab-go").onclick=()=>{const stream=$("lab-stream").value;if(stream&&confirm("
 $("lab-ha").onclick=()=>{const entity=$("lab-entity").value.trim();if(confirm("Pedir uma imagem à entidade "+entity+"?"))run("camera-lab/ha-snapshot",{entity,confirmed:true},"image");};
 (async()=>{try{const r=await fetch("./api/alien-vision/camera-lab/streams",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error();const d=await r.json();for(const s of d.streams){const o=document.createElement("option");o.value=s.name;o.textContent=s.name+" · "+s.protocols.join(", ");$("lab-stream").append(o);}}catch{if(!controller&&!tapoSteps.length)$("lab-status").textContent="Inventário go2rtc indisponível."; }})();
 })();
-</script><script>document.getElementById("manual-camera").onclick=()=>{if(window.parent!==window){if(typeof window.avNavigationState==="function"){const s=window.avNavigationState();if(s.busy||s.dirty?.length){alert("Termina o teste ou a configuração antes de continuar.");return;}}parent.postMessage({type:"av-camera-navigate",kind:"cameras",mode:"management"},location.origin);}else{location.href="./alien-vision-cameras.html?mode=management";}};</script></body></html>
+</script></body></html>
