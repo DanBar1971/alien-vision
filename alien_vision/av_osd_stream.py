@@ -218,3 +218,42 @@ def diagnose(config,name):
     except (OSError,ValueError,TypeError,KeyError,subprocess.TimeoutExpired):
         return {"status":"video_failed","registered":True,"video":False}
     finally:PROBE_LOCK.release()
+
+# Manual health observations. Never include stream URLs or HA credentials.
+HEALTH_LOCK=threading.Lock()
+HEALTH={}
+def bridge_health(config):
+    from datetime import datetime,timezone
+    cams,streams=runtime_config(config)
+    try:
+        # Force a lightweight direct API request, rather than reusing the state cache.
+        data=ha.request("GET","/states")
+        ha_ok=isinstance(data,list)
+    except (OSError,ValueError,TypeError,KeyError):ha_ok=False
+    registry={}
+    c=http.client.HTTPConnection("127.0.0.1",1984,timeout=3)
+    try:
+        c.request("GET","/api/streams")
+        r=c.getresponse();data=r.read(4*1024*1024+1)
+        if r.status!=200 or len(data)>4*1024*1024:raise ValueError()
+        registry=json.loads(data)
+        if not isinstance(registry,dict):raise ValueError()
+        go_ok=True
+    except (OSError,ValueError,http.client.HTTPException):
+        go_ok=False;registry={}
+    finally:c.close()
+    with HEALTH_LOCK:
+        stamp=datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for key,ok in (("HA API",ha_ok),("go2rtc",go_ok)):
+            row=HEALTH.setdefault(key,{})
+            if not ok:row["last_failure"]=stamp
+            if ok and row.get("ok") is False:row["last_recovery"]=stamp
+            row["ok"]=ok
+        observed={k:dict(v) for k,v in HEALTH.items()}
+    active=permitted_rows(cams,streams)
+    entries={}
+    for n,cfg in cams.items():
+        names=available_sources(n,cfg,streams)
+        if n in active:names.append(PREFIX+n)
+        entries[n]=[s+(" · registado" if s in registry else " · não confirmado") for s in names]
+    return {"ha":{"status":"OK" if ha_ok else "indisponível"},"go2rtc":{"status":"OK" if go_ok else "indisponível","cameras":entries},"observed":observed}

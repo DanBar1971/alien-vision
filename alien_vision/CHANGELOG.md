@@ -3,6 +3,7 @@
 - Per-camera normalized OSD offsets with arrow controls, reset and preview, shared between dashboard, individual view, Monitor and rendered RTSP.
 - Move camera-device association into Integrations; physical settings reuse it automatically.
 - Explicit loopback OSD stream test, and Advanced Camera Card stream selection instructions. Existing HA dashboard is not modified automatically.
+- Bounded exponential reconnection in ALIEN Monitor Mode; manual HA/API and go2rtc registry diagnostics with failure/recovery observations. Advanced Camera Card client recovery remains to be verified separately.
 
 ## 0.1.78 — Camera device settings and OSD
 

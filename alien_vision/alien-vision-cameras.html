@@ -238,7 +238,9 @@ async function deviceSettings(epoch){
  let linked="";
  function showHA(d){if(!current())return;linked=d.device||"";list.replaceChildren();if(!linked){msg.textContent="Nenhum dispositivo associado. Escolhe o dispositivo físico no separador Integrações.";return;}
  const readonly=directNode("details","",list);directNode("summary","Outros parâmetros e estados — só leitura",readonly);
- for(const row of d.fields||[]){const parent=row.editable?list:readonly,l=directNode("label",row.label+" · ",parent);l.className="av-direct";if(!row.editable){directNode("span",row.value+(row.unit?" "+row.unit:""),l);continue;}
+ const groups=new Map();function category(row){const s=(row.entity+" "+row.label).toLowerCase();if(/brightness|contrast|hue|saturation|flip|mirror|image|brilho|contraste|saturação|imagem/.test(s))return "Imagem e cor";if(/night|light|infrared|visão|iluminação|luz/.test(s))return "Visão noturna e iluminação";if(/audio|microphone|speaker|volume|som|áudio/.test(s))return "Áudio";if(/codec|bitrate|stream|frame|resolution|resolução/.test(s))return "Codificação de vídeo";if(/motion|detect|tracking|movimento|deteção/.test(s))return "Deteção e seguimento";return "Outras configurações";}
+ function groupFor(row){const key=category(row);if(!groups.has(key)){const el=directNode("details","",list);el.open=true;directNode("summary",key,el);groups.set(key,el);}return groups.get(key);}
+ for(const row of d.fields||[]){const parent=row.editable?groupFor(row):readonly,l=directNode("label",row.label+" · ",parent);l.className="av-direct";if(!row.editable){directNode("span",row.value+(row.unit?" "+row.unit:""),l);continue;}
  let input,read;
  if(row.kind==="switch"){input=document.createElement("select");input.add(new Option("Desligado","off"));input.add(new Option("Ligado","on"));input.value=row.value;read=()=>input.value;}
  else if(row.kind==="select"){input=document.createElement("select");for(const v of row.options)input.add(new Option(v,v));input.value=row.value;read=()=>input.value;}
