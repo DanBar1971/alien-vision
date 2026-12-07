@@ -1,5 +1,7 @@
 ## 0.1.76 — Unified Settings
 
+- Add Monitor Mode immediately after the live camera icon, opening the existing video wall directly.
+
 - Integrate ALIEN modules into the existing Settings categories, add Integrations and remove the separate onboarding menu.
 - Open camera editors in place, remove duplicate navigation and the empty legacy diagnostics view. Keep the existing backend and advanced controls.
 - Use ALIEN VISION documentation and improve contrast of active menu categories.

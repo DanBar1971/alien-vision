@@ -11,7 +11,7 @@ def group(label,expand):
     else:
         body=f'<button data-sidebar="menu-button"><div>{label}</div></button>'
     return '<div data-sidebar="group">'+body+'</div>'
-html='<html><head><style>body{margin:0;color:white;background:#111}aside{width:52px;position:fixed;left:0;top:0;bottom:0}#pageRoot{margin-left:52px;display:flex;height:95vh}[data-sidebar="sidebar"]{width:230px}main{flex:1}button{display:block;color:white;background:#222}</style></head><body><aside class="scrollbar-container"><div><a href="/">Home</a></div></aside><div id="pageRoot"><div data-sidebar="sidebar"><div data-sidebar="content"><div data-sidebar="menu">'+''.join(group(l,e) for l,e in groups)+'</div></div></div><main><a href="https://docs.frigate.video/">Documentação</a></main></div><script src="/assets/av-sidebar.js"></script></body></html>'
+html='<html><head><style>body{margin:0;color:white;background:#111}aside{width:52px;position:fixed;left:0;top:0;bottom:0}#pageRoot{margin-left:52px;display:flex;height:95vh}[data-sidebar="sidebar"]{width:230px}main{flex:1}button{display:block;color:white;background:#222}</style></head><body><aside class="scrollbar-container"><div><a href="/">Home</a><div id="native-live"><a href="/">Câmaras em direto</a></div><div id="native-review"><a href="/review">Histórico</a></div></div></aside><div id="pageRoot"><div data-sidebar="sidebar"><div data-sidebar="content"><div data-sidebar="menu">'+''.join(group(l,e) for l,e in groups)+'</div></div></div><main><a href="https://docs.frigate.video/">Documentação</a></main></div><script src="/assets/av-sidebar.js"></script></body></html>'
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
@@ -32,5 +32,11 @@ with sync_playwright() as p:
     expect(page.get_by_role("button",name="NEXO IA",exact=True)).to_be_visible()
     page.get_by_role("button",name="Câmaras",exact=True).click()
     expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("title","Configuração das câmaras")
+    monitor=page.get_by_role("button",name="Monitor Mode",exact=True)
+    expect(monitor).to_be_visible()
+    assert page.locator("#native-live + .av-monitor-entry").count()==1
+    monitor.click()
+    expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("title","Monitor Mode")
+    expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("src",__import__("re").compile(r"/alien-vision-monitor\.html\?"))
     assert not errors,errors
     browser.close()
