@@ -11,7 +11,7 @@ STAGE="$BASE/.av-update-0.1.82"
 SERVICE=alien-vision.service
 OLD=alien-vision-local:0.1.81
 NEW=alien-vision-local:0.1.82
-SOURCE=a26b55550ae66f983a66f9f9cfd98531195540fe
+SOURCE=2e610c515e1c3d16f9209e4b60432378b38958ed
 REMOTE=https://github.com/DanBar1971/alien-vision.git
 CA=/etc/alien-vision/pki/ca.crt
 die(){ printf 'STOP: %s\n' "$*" >&2; exit 1; }
