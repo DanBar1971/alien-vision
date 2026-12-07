@@ -1,5 +1,7 @@
 ## 0.1.78 — Camera device settings and OSD
 
+- Add opt-in derived RTSP stream with sensor text burned into actual H.264 frames. Bounded two-stream initial limit, on-demand transcoding, original detection and recording untouched. Restart application to register the derived stream; use that stream in HA.
+
 - Fix browser OSD positioning relative to the actual video and add dashboard tiles.
 - Direct physical ICSee/DVR-IP settings: six groups of bounded reversible fields, explicit single-camera write and read-back. Unsupported fields are not shown.
 
