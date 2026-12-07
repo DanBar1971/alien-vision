@@ -1,3 +1,8 @@
+## 0.1.78 — Camera device settings and OSD
+
+- Fix browser OSD positioning relative to the actual video and add dashboard tiles.
+- Direct physical ICSee/DVR-IP settings: six groups of bounded reversible fields, explicit single-camera write and read-back. Unsupported fields are not shown.
+
 ## 0.1.77 — Shared Home Assistant connection and sensor OSD
 
 - One shared HA connection and configurable per-camera sensor overlay in live and Monitor Mode. No changes to recorded video or camera firmware.

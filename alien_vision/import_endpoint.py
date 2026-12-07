@@ -781,3 +781,20 @@ def alien_vision_ha_link_put(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
     except (ValueError,OSError,TypeError,KeyError) as err:
         return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Integração HA indisponível."})
+
+# Direct device settings use an explicit fixed protocol field allowlist.
+@router.get("/alien-vision/device-settings", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_device_settings_get(request: AVRequest, camera: str, section: str):
+    from frigate.api import av_device_settings as device
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:return JSONResponse(content=device.execute(request.app.frigate_config.cameras,camera,section),headers={"Cache-Control":"no-store"})
+    except ValueError as err:return JSONResponse(status_code=400,content={"message":str(err)})
+
+@router.put("/alien-vision/device-settings", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_device_settings_put(request: AVRequest, body: dict = Body(...)):
+    from frigate.api import av_device_settings as device
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:return JSONResponse(content=device.change(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
+    except ValueError as err:return JSONResponse(status_code=400,content={"message":str(err)})
