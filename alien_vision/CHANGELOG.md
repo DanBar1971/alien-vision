@@ -1,3 +1,8 @@
+## 0.1.82 — Read-only Home Assistant entity states in OSD
+
+- Allow sensor and binary_sensor of any device class, switches, lights, fans, climate, covers, valves, locks, media players, numeric and selection helpers and other explicitly allowed state domains in per-camera OSD. Display translated common equipment states and — when unavailable; preserve other state values and units. Do not expose personal location, free-text or camera/image domains.
+- No switch service calls, no new control permissions, no changes to physical camera controls. Regression tests cover state transitions, persistent configuration and rejection of switch service calls.
+
 ## 0.1.81 — Reorder individual OSD sensors
 
 - Per-sensor up/down controls with numbered rows, immediate preview and explicit save per camera. Boundary controls remain disabled after requests. Existing sensor labels, positions and other cameras are preserved.

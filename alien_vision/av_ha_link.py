@@ -16,7 +16,9 @@ from urllib.parse import quote
 
 ROOT=Path("/config")
 LOCK=threading.RLock()
-SENSOR=re.compile(r"(?:sensor|binary_sensor|input_boolean)\.[a-z0-9_]{1,160}")
+# OSD is a state-only projection. Keep direct API/service allowlist ENTITY unchanged.
+# Personal locations, free-form text and camera/image content are not OSD domains.
+SENSOR=re.compile(r"(?:sensor|binary_sensor|input_boolean|switch|light|fan|humidifier|climate|cover|valve|lock|alarm_control_panel|water_heater|vacuum|media_player|number|input_number|select|input_select|counter|timer|update|weather|sun|button|input_button|event|automation|siren|lawn_mower|remote|input_datetime|date|time|datetime|image_processing|air_quality)\.[a-z0-9_]{1,160}")
 ENTITY=re.compile(r"(?:sensor|binary_sensor|input_boolean|select|switch)\.[a-z0-9_]{1,160}|sun\.sun")
 NETS=tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"))
 POSITIONS={"top-left","top-right","bottom-left","bottom-right"}
@@ -167,6 +169,15 @@ def save_camera(value,cameras):
 def display_value(row):
     state=row.get("state","unavailable")
     if state in ("unknown","unavailable"):return "—"
+    domain=row.get("entity","").split(".",1)[0]
+    if domain in ("switch","light","fan","humidifier","climate","water_heater","media_player","siren","remote","vacuum","lawn_mower") and state in ("on","off"):
+        return "Ligado" if state=="on" else "Desligado"
+    if domain in ("cover","valve"):
+        return {"open":"Aberto","closed":"Fechado","opening":"A abrir","closing":"A fechar"}.get(state,state)
+    if domain=="lock":
+        return {"locked":"Trancado","unlocked":"Destrancado","locking":"A trancar","unlocking":"A destrancar","jammed":"Bloqueado"}.get(state,state)
+    if domain=="automation" and state in ("on","off"):
+        return "Ativa" if state=="on" else "Desativada"
     if row.get("entity","").startswith(("binary_sensor.","input_boolean.")) and state in ("on","off"):
         cls=row.get("device_class")
         if cls in ("door","garage_door","window","opening"):return "Aberto" if state=="on" else "Fechado"
