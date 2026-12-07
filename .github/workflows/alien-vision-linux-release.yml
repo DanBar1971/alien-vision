@@ -71,6 +71,7 @@ jobs:
       - run: python alien_vision/test_ha_link.py
       - run: python alien_vision/test_local_patrol.py
       - run: python alien_vision/test_sensor_osd_browser.py
+      - run: python alien_vision/test_ha_osd_editor_browser.py
       - run: python alien_vision/test_device_settings.py
       - run: python alien_vision/test_ha_camera_controls.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_lights.py

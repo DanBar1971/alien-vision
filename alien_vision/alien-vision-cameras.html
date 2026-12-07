@@ -64,7 +64,7 @@ if(window.parent!==window&&new URLSearchParams(location.search).get("embedded")=
 $("open-live").onclick=e=>{if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(camera){const href=new URL(avStandalone?"./#"+encodeURIComponent(camera):"./?avNative=1#"+encodeURIComponent(camera),location.href).href;if(avStandalone)requestLeave(()=>{directState=null;window.top.location.href=href;});else openNative(href,"Vídeo / PTZ");}};
 $("native-full").onclick=e=>{if(navigationState([nativeFrame]).dirty.length||navigationState([nativeFrame]).busy){e.preventDefault();$("pending-nav").hidden=false;$("pending-text").textContent="Guarda ou termina a edição nativa antes de abrir outra janela.";$("pending-discard").hidden=true;pendingAction=null;}};
 
-function showFrame(path,params){params={...params,rev:"0178"};if(observer)observer.disconnect();frame.hidden=false;frame.style.height="540px";frame.src=url(path,params)}
+function showFrame(path,params){params={...params,rev:"0179"};if(observer)observer.disconnect();frame.hidden=false;frame.style.height="540px";frame.src=url(path,params)}
 frame.addEventListener("load",()=>{if(frame.hidden)return;try{const doc=frame.contentDocument;if(!doc?.body)return;if(observer)observer.disconnect();const resize=()=>{if(frame.hidden)return;const main=doc.querySelector("main");const h=main?Math.ceil(main.getBoundingClientRect().height+20):Math.max(500,doc.body.scrollHeight);frame.style.height=Math.min(15000,Math.max(320,h))+"px"};observer=new ResizeObserver(resize);observer.observe(doc.querySelector("main")||doc.body);resize()}catch{}});
 function closeNative(){ $("native-panel").hidden=true;nativeGeneration++;if(nativeWatch){nativeWatch.disconnect();nativeWatch=null;}nativeFrame.removeAttribute("src");frame.style.display="";$("overview").hidden=false;if(frame.hidden&&frame.dataset.restore==="1"){delete frame.dataset.restore;show();}}
 function openNative(href,label){const state=navigationState([frame]);if(state.busy||state.dirty.length){requestLeave(()=>{frame.removeAttribute("src");frame.hidden=true;frame.dataset.restore="1";openNative(href,label);},[frame]);return;}requestLeave(()=>{$("native-title").textContent=label+(new URL(href).searchParams.get("page")==="cameraManagement"?"":" — "+camera);$("native-full").href=href;nativeGeneration++;if(nativeWatch){nativeWatch.disconnect();nativeWatch=null;}nativeFrame.setAttribute("aria-busy","true");$("native-loading").hidden=false;$("native-loading").textContent="A carregar definições…";nativeFrame.src=href;$("native-panel").hidden=false;frame.style.display=["recognition","ptz"].includes(tab)&&avStandalone?"":"none";$("overview").hidden=tab!=="ptz";},[nativeFrame]);}
@@ -232,14 +232,15 @@ async function deviceSettings(epoch){
  try{data=await directRequest("alien-vision/device-settings?camera="+encodeURIComponent(name)+"&section="+group.value,"GET",null,25000);if(current()){status.textContent=data.status==="readable"?"Valores lidos do dispositivo.":"Consulta: "+data.status;render();}}
  catch(e){if(current())status.textContent=e.message;}finally{state.busy=false;refreshState();}
  };
- const bridge=directNode("div","",root);directNode("h3","Controlos da câmara através do Home Assistant — ICSee / Tuya / Tapo",bridge);directNode("p","Associa o dispositivo correto. São consultadas apenas as entidades desse dispositivo. Os comandos disponíveis dependem da integração instalada no HA; a confirmação refere-se ao estado HA, não à resposta física independente.",bridge);
- const discover=directNode("button","Consultar dispositivos HA",bridge),device=document.createElement("select"),assoc=directNode("button","Associar dispositivo",bridge),reload=directNode("button","Atualizar parâmetros HA",bridge),msg=directNode("p","Ainda não consultado.",bridge),list=directNode("div","",bridge);
- device.setAttribute("aria-label","Dispositivo HA");device.add(new Option("Selecionar dispositivo",""));bridge.insertBefore(device,assoc);assoc.disabled=true;
+ const bridge=directNode("div","",root);directNode("h3","Controlos da câmara através do Home Assistant — ICSee / Tuya / Tapo",bridge);directNode("p","Usa a associação guardada em Integrações. São consultadas apenas as entidades desse dispositivo. Os comandos disponíveis dependem da integração instalada no HA; a confirmação refere-se ao estado HA, não à resposta física independente.",bridge);
+ const reload=directNode("button","Atualizar parâmetros HA",bridge),msg=directNode("p","Ainda não consultado.",bridge),list=directNode("div","",bridge);
  const base="alien-vision/ha-camera-controls",query=base+"?camera="+encodeURIComponent(name);
- let linked="",options=[];
- function showHA(d){if(!current())return;linked=d.device||"";list.replaceChildren();if(!linked){msg.textContent="Nenhum dispositivo associado.";return;}
+ let linked="";
+ function showHA(d){if(!current())return;linked=d.device||"";list.replaceChildren();if(!linked){msg.textContent="Nenhum dispositivo associado. Escolhe o dispositivo físico no separador Integrações.";return;}
  const readonly=directNode("details","",list);directNode("summary","Outros parâmetros e estados — só leitura",readonly);
- for(const row of d.fields||[]){const parent=row.editable?list:readonly,l=directNode("label",row.label+" · ",parent);l.className="av-direct";if(!row.editable){directNode("span",row.value+(row.unit?" "+row.unit:""),l);continue;}
+ const groups=new Map();function category(row){const s=(row.entity+" "+row.label).toLowerCase();if(/brightness|contrast|hue|saturation|flip|mirror|image|brilho|contraste|saturação|imagem/.test(s))return "Imagem e cor";if(/night|light|infrared|visão|iluminação|luz/.test(s))return "Visão noturna e iluminação";if(/audio|microphone|speaker|volume|som|áudio/.test(s))return "Áudio";if(/codec|bitrate|stream|frame|resolution|resolução/.test(s))return "Codificação de vídeo";if(/motion|detect|tracking|movimento|deteção/.test(s))return "Deteção e seguimento";return "Outras configurações";}
+ function groupFor(row){const key=category(row);if(!groups.has(key)){const el=directNode("details","",list);el.open=true;directNode("summary",key,el);groups.set(key,el);}return groups.get(key);}
+ for(const row of d.fields||[]){const parent=row.editable?groupFor(row):readonly,l=directNode("label",row.label+" · ",parent);l.className="av-direct";if(!row.editable){directNode("span",row.value+(row.unit?" "+row.unit:""),l);continue;}
  let input,read;
  if(row.kind==="switch"){input=document.createElement("select");input.add(new Option("Desligado","off"));input.add(new Option("Ligado","on"));input.value=row.value;read=()=>input.value;}
  else if(row.kind==="select"){input=document.createElement("select");for(const v of row.options)input.add(new Option(v,v));input.value=row.value;read=()=>input.value;}
@@ -250,10 +251,9 @@ async function deviceSettings(epoch){
  msg.textContent=(d.fields||[]).length+" parâmetros / estados associados.";
  }
  async function action(fn){if(!current()||state.busy)return;state.busy=true;for(const e of [...root.querySelectorAll("button,input,select")])e.disabled=true;
- try{await fn();}catch(e){if(current())msg.textContent=e.message;}finally{state.busy=false;if(current()){for(const e of [...root.querySelectorAll("button,input,select")])e.disabled=false;assoc.disabled=!options.length;refreshState();}}}
- discover.onclick=()=>action(async()=>{const d=await directRequest(query+"&discover=true","GET",null,25000);if(!current())return;linked=d.device||"";options=d.devices||[];device.replaceChildren(new Option("Sem associação",""),...options.map(x=>new Option([x.name,x.manufacturer,x.model].filter(Boolean).join(" · "),x.id)));device.value=linked;msg.textContent=options.length+" dispositivos HA. Escolhe o que corresponde a "+name+".";});
- assoc.onclick=()=>action(async()=>{if(!confirm("Associar "+name+" a "+(device.selectedOptions[0]?.textContent||"nenhum dispositivo")+"?"))return;showHA(await directRequest(base,"PUT",{action:"associate",value:{camera:name,device:device.value,confirmed:true}},30000));});
+ try{await fn();}catch(e){if(current())msg.textContent=e.message;}finally{state.busy=false;if(current()){for(const e of [...root.querySelectorAll("button,input,select")])e.disabled=false;refreshState();}}}
  reload.onclick=()=>action(async()=>showHA(await directRequest(query,"GET",null,30000)));
+ void action(async()=>showHA(await directRequest(query,"GET",null,30000)));
 }
 async function directRequest(path,method="GET",body=null,timeout=15000){
  const options={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(timeout)};

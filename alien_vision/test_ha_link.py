@@ -32,13 +32,22 @@ class LinkTests(unittest.TestCase):
             self.assertEqual(len(h.entities()["entities"]),2)
             h.save_camera({"camera":"Sul","position":"top-right","items":[{"entity":"sensor.patio","label":"Temperatura"}]},self.cams)
             out=h.overlay(self.cams,["Sul","Norte"])
-            self.assertEqual(out,{"cameras":{"Sul":{"position":"top-right","online":True,"items":[{"label":"Temperatura","value":"23.5","unit":"°C"}]}}})
+            self.assertEqual(out,{"cameras":{"Sul":{"position":"top-right","online":True,"offset_x":0,"offset_y":0,"items":[{"label":"Temperatura","value":"23.5","unit":"°C"}]}}})
             self.assertEqual(req.call_count,1)
             h.CACHE.update(until=0,data=None)
         with patch.object(h,"request",side_effect=ValueError("offline")):
             out=h.overlay(self.cams,["Sul"])["cameras"]["Sul"]
             self.assertFalse(out["online"]);self.assertEqual(out["items"][0]["value"],"—")
 
+    def test_offsets(self):
+        self.pair()
+        with patch.object(h,"request",return_value=self.raw):
+            value={"camera":"Sul","position":"bottom-right","items":[{"entity":"sensor.patio","label":"T"}],"offset_x":-10,"offset_y":-20}
+            h.save_camera(value,self.cams)
+            out=h.overlay(self.cams,["Sul"])["cameras"]["Sul"]
+            self.assertEqual((out["offset_x"],out["offset_y"]),(-10,-20))
+            for invalid in (101,True,1.5):
+                with self.assertRaises(ValueError):h.save_camera({**value,"offset_x":invalid},self.cams)
     def test_connection_change_requires_new_token_and_clears_mapping(self):
         self.pair();old=h.connection_id()
         with patch.object(h,"request",return_value=self.raw):

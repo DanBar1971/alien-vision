@@ -19,13 +19,13 @@ function targets(){
 function imageBounds(el){
  const er=el.getBoundingClientRect();
  const media=[...el.querySelectorAll("video,canvas,img")].filter(x=>{const r=x.getBoundingClientRect();return r.width>0&&r.height>0;}).sort((a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return y.width*y.height-x.width*x.height;})[0];
- if(!media)return {left:0,top:0,right:0,bottom:0,width:er.width};
+ if(!media)return {left:0,top:0,right:0,bottom:0,width:er.width,height:er.height};
  const r=media.getBoundingClientRect(),iw=media.videoWidth||media.naturalWidth||media.width,ih=media.videoHeight||media.naturalHeight||media.height;
  let w=r.width,h=r.height,x=r.left,y=r.top;
  if(iw>0&&ih>0&&getComputedStyle(media).objectFit==="contain"){
   const scale=Math.min(w/iw,h/ih);const nw=iw*scale,nh=ih*scale;x+=(w-nw)/2;y+=(h-nh)/2;w=nw;h=nh;
  }
- return {left:Math.max(0,x-er.left),top:Math.max(0,y-er.top),right:Math.max(0,er.right-x-w),bottom:Math.max(0,er.bottom-y-h),width:w};
+ return {left:Math.max(0,x-er.left),top:Math.max(0,y-er.top),right:Math.max(0,er.right-x-w),bottom:Math.max(0,er.bottom-y-h),width:w,height:h};
 }
 function paint(list){
  for(const [name,el] of list){
@@ -36,9 +36,12 @@ function paint(list){
   if(box.textContent!==text)box.textContent=text;
   box.dataset.offline=String(!c.online);const p=c.position;
   const b=imageBounds(el),pad=Math.max(4,Math.min(12,Math.round(b.width*.015)));
-  box.style.top=p.startsWith("top")?(b.top+pad)+"px":"";box.style.bottom=p.startsWith("bottom")?(b.bottom+pad)+"px":"";
-  box.style.left=p.endsWith("left")?(b.left+pad)+"px":"";box.style.right=p.endsWith("right")?(b.right+pad)+"px":"";
   box.style.maxWidth=Math.max(20,b.width-2*pad)+"px";box.style.fontSize=Math.max(10,Math.min(18,b.width*.024))+"px";
+  box.style.maxHeight=Math.max(10,b.height)+"px";box.style.overflow="hidden";
+  const bw=box.offsetWidth,bh=box.offsetHeight,clamp=(v,max)=>Math.max(0,Math.min(Math.max(0,max),v));
+  const x=clamp((p.endsWith("left")?pad:b.width-bw-pad)+b.width*(c.offset_x||0)/100,b.width-bw);
+  const y=clamp((p.startsWith("top")?pad:b.height-bh-pad)+b.height*(c.offset_y||0)/100,b.height-bh);
+  box.style.left=(b.left+x)+"px";box.style.top=(b.top+y)+"px";box.style.right="";box.style.bottom="";
  }
 }
 async function tick(){
