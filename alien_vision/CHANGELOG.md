@@ -1,3 +1,10 @@
+## 0.1.80 — Actual video recovery and OSD frame diagnostics
+
+- Monitor Mode distinguishes binary transport from presented video frames. Frozen playback and packet silence recover separately; a negotiated connection is not marked live before frame progress. Retry backoff resets only after 30 seconds of continuous frame progress. Native presented-frame callbacks are preferred; playback quality or current-time progress is the fallback.
+- OSD probe requires actual decoded H.264 frame counts, not merely stream metadata; distinguish a registered stream with no decoded frames. Clarify existing Advanced Camera Card go2rtc configuration without modifying HA dashboards.
+- Add deterministic simulated MSE/WebSocket freeze/recovery test and run existing Monitor browser navigation test in release CI. These tests are not physical camera acceptance.
+- No changes to camera settings, original streams, recordings, detection, or signing trust.
+
 ## 0.1.79 — OSD positioning and HA integration cleanup
 
 - Per-camera normalized OSD offsets with arrow controls, reset and preview, shared between dashboard, individual view, Monitor and rendered RTSP.

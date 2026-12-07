@@ -210,12 +210,15 @@ def diagnose(config,name):
             from frigate.util.config import resolve_ffmpeg_path
             ffprobe=resolve_ffmpeg_path("default","ffprobe")
         # No shell, no arbitrary URLs, no logs or credentials returned.
-        p=subprocess.run([ffprobe,"-v","error","-rtsp_transport","tcp","-timeout","5000000","-select_streams","v:0","-show_entries","stream=codec_name,width,height","-of","json","rtsp://127.0.0.1:8554/"+stream],capture_output=True,timeout=12,check=False)
+        p=subprocess.run([ffprobe,"-v","error","-rtsp_transport","tcp","-timeout","5000000","-select_streams","v:0","-read_intervals","%+2","-count_frames","-show_entries","stream=codec_name,width,height,nb_read_frames","-of","json","rtsp://127.0.0.1:8554/"+stream],capture_output=True,timeout=12,check=False)
         rows=json.loads(p.stdout).get("streams",[]) if p.returncode==0 else []
         if rows and rows[0].get("codec_name")=="h264" and rows[0].get("width",0)>0:
-            return {"status":"video_ok","registered":True,"video":True,"width":rows[0]["width"],"height":rows[0]["height"]}
+            frames=str(rows[0].get("nb_read_frames","0"))
+            if not frames.isdigit() or int(frames)<=0:
+                return {"status":"no_frames","registered":True,"video":False}
+            return {"status":"video_ok","registered":True,"video":True,"width":rows[0]["width"],"height":rows[0]["height"],"frames":int(frames)}
         return {"status":"video_failed","registered":True,"video":False}
-    except (OSError,ValueError,TypeError,KeyError,subprocess.TimeoutExpired):
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.TimeoutExpired):
         return {"status":"video_failed","registered":True,"video":False}
     finally:PROBE_LOCK.release()
 
