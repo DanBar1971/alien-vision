@@ -11,14 +11,14 @@ def group(label,expand):
     else:
         body=f'<button data-sidebar="menu-button"><div>{label}</div></button>'
     return '<div data-sidebar="group">'+body+'</div>'
-html='<html><head><style>body{margin:0;color:white;background:#111}aside{width:52px;position:fixed;left:0;top:0;bottom:0}#pageRoot{margin-left:52px;display:flex;height:95vh}[data-sidebar="sidebar"]{width:230px}main{flex:1}button{display:block;color:white;background:#222}</style></head><body><aside class="scrollbar-container"><div><a href="/">Home</a><div id="native-live"><a href="/">Câmaras em direto</a></div><div id="native-review"><a href="/review">Histórico</a></div></div></aside><div id="pageRoot"><div data-sidebar="sidebar"><div data-sidebar="content"><div data-sidebar="menu">'+''.join(group(l,e) for l,e in groups)+'</div></div></div><main><a href="https://docs.frigate.video/">Documentação</a></main></div><script src="/assets/av-sidebar.js"></script></body></html>'
+html='<html><head><meta charset="utf-8"><style>body{margin:0;color:white;background:#111}aside{width:52px;position:fixed;left:0;top:0;bottom:0}#pageRoot{margin-left:52px;display:flex;height:95vh}[data-sidebar="sidebar"]{width:230px}main{flex:1}button{display:block;color:white;background:#222}</style></head><body><aside class="scrollbar-container"><div><a href="/">Home</a><div id="native-live"><a href="/">Câmaras em direto</a></div><div id="native-review"><a href="/review">Histórico</a></div></div></aside><div id="pageRoot"><div data-sidebar="sidebar"><div data-sidebar="content"><div data-sidebar="menu">'+''.join(group(l,e) for l,e in groups)+'</div></div></div><main><a href="https://docs.frigate.video/">Documentação</a></main></div><script src="/assets/av-sidebar.js"></script></body></html>'
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1280,"height":800})
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
-    page.route("**/settings",lambda r:r.fulfill(body=html,content_type="text/html"))
-    page.route("**/assets/av-sidebar.js",lambda r:r.fulfill(body=js,content_type="application/javascript"))
+    page.route("**/settings",lambda r:r.fulfill(body=html,content_type="text/html; charset=utf-8"))
+    page.route("**/assets/av-sidebar.js",lambda r:r.fulfill(body=js,content_type="application/javascript; charset=utf-8"))
     page.route("**/api/profile",lambda r:r.fulfill(json={"role":"admin"}))
     page.route("**/alien-vision-*.html*",lambda r:r.fulfill(body="<html>Module</html>",content_type="text/html"))
     page.goto("http://127.0.0.1/settings")

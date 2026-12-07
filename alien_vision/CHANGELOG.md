@@ -1,5 +1,7 @@
 ## 0.1.76 — Unified Settings
 
+- Restore the ALIEN live camera overlay when opening cameras from Settings, including older top-level live links. Use the existing verified local audio backend for quick sounds on Linux, and explicitly report that the HA-dependent light and patrol drivers are not available on Linux. Preserve button preferences.
+
 - Add Monitor Mode immediately after the live camera icon, opening the existing video wall directly.
 
 - Integrate ALIEN modules into the existing Settings categories, add Integrations and remove the separate onboarding menu.
