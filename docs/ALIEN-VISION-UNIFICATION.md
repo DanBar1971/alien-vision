@@ -16,3 +16,9 @@ Baseline: HA branch alien-vision-0165-monitor-visibility and Linux v0.1.76. Both
 | System updates | HA Supervisor | signed Update Center | one source revision; different installation mechanisms |
 
 0.1.77 is the first functional convergence milestone, not proof of complete parity. Confirm actual camera/sensor compatibility on the installed hardware. Sensor OSD is browser-only; no rewriting stream, camera firmware or recordings. HA token stays server-side; HTTP is explicit trusted-LAN fallback, HTTPS requires valid certificate for the selected IP.
+
+## Release validation
+
+The same source tree builds the Supervisor add-on and Linux NVR image. CI checks the shared camera/sensor UI, existing plate library, NEXO object proxy and HA patrol/light regressions, local patrol interlocks and no automatic arming, then builds both AMD64 variants. ARM64 and actual HAOS installation remain device-validation tasks. An existing HA repository subscription on an older branch is not automatically redirected or replaced by Linux updates. Do not remove the old add-on or change its repo until backups and a compatible migration have been verified.
+
+Sensor OSD values are not burned into recordings or written into the camera's own OSD registers. Native DVR-IP lighting and proprietary Tapo PTZ still require device-specific implementation. The light control uses a deliberately associated compatible HA select entity; if the HA link is changed, a new association is required. Local patrol sends ONVIF commands to this NVR's camera, not to an old HA camera service, but depends on fresh HA interlocks for safe movement.

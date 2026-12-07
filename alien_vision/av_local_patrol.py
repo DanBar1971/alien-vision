@@ -2,6 +2,7 @@
 Reuse the HA deployment's profile schema and sweep ordering. No inherited motion.
 """
 import asyncio
+import fcntl
 import re
 import threading
 import time
@@ -40,10 +41,17 @@ def mapping(value):
         raise ValueError("Seleciona sensores binários distintos de movimento e pessoa, e opcionalmente o interruptor da ronda antiga.")
     return dict(value)
 
-def ha_snapshot():
-    raw=ha.request("GET","/states")
-    if not isinstance(raw,list):raise ValueError("Estado HA indisponível.")
-    return {r.get("entity_id"):r.get("state") for r in raw if isinstance(r,dict) and isinstance(r.get("entity_id"),str)}
+def ha_snapshot(row):
+    # Fetch only the four interlocks, not the whole HA entity registry on
+    # every movement. A missing, unknown or failed state is not a permission.
+    m=row["mapping"];out={}
+    for entity in ("sun.sun",m["motion"],m["person"],m["legacy"]):
+        if not entity:continue
+        r=ha.request("GET","/states/"+entity)
+        if not isinstance(r,dict) or r.get("entity_id")!=entity or not isinstance(r.get("state"),str):
+            raise ValueError("Estado HA indisponível.")
+        out[entity]=r["state"]
+    return out
 
 def safe(row,states):
     if states.get("sun.sun") not in ("above_horizon","below_horizon"):return False
@@ -51,7 +59,7 @@ def safe(row,states):
     return all(states.get(k)=="off" for k in (m["motion"],m["person"],m["legacy"]) if k)
 
 def bound(row,cam):
-    return eligible(cam) and bool(ha.connection_id()) and row.get("connection_id")==ha.connection_id() and row.get("host")==str(cam.onvif.host)
+    return eligible(cam) and bool(ha.connection_id()) and row.get("connection_id")==ha.connection_id() and row.get("host")==str(cam.onvif.host) and row.get("port")==int(cam.onvif.port)
 
 def call(controller,coro,timeout=10):
     if not controller.loop.is_running():
@@ -119,10 +127,10 @@ def save(value,cameras,controller):
             options=presets(controller,name)
             profiles={k:common.validate_profile(row[k],options) for k in ("day","night")}
             if any(p["enabled"] for p in profiles.values()):
-                states=ha_snapshot()
+                states=ha_snapshot({"mapping":m})
                 if any(k not in states for k in (m["motion"],m["person"],m["legacy"]) if k) or states.get("sun.sun") not in ("above_horizon","below_horizon"):
                     raise ValueError("Sensores ou estado solar indisponíveis no HA.")
-            new[name]={**profiles,"mapping":m,"connection_id":ha.connection_id(),"host":str(cameras[name].onvif.host)}
+            new[name]={**profiles,"mapping":m,"connection_id":ha.connection_id(),"host":str(cameras[name].onvif.host),"port":int(cameras[name].onvif.port)}
         cfg.update(new);d.atomic(file(),cfg)
         for name in new:disarm(name,"Configuração guardada. Liga a ronda no vídeo para autorizar movimento.")
     return public(cameras,controller,next(iter(new)) if len(new)==1 else None)
@@ -136,7 +144,7 @@ def toggle(value,cameras,controller):
             if not control_public(name,cameras)["configured"]:raise ValueError("Configura primeiro perfis e sensores.")
             options=presets(controller,name)
             for k in ("day","night"):common.validate_profile(row[k],options)
-            if not safe(row,ha_snapshot()):raise ValueError("Movimento/pessoa, ronda antiga ou HA indisponível. Ronda não autorizada.")
+            if not safe(row,ha_snapshot(row)):raise ValueError("Movimento/pessoa, ronda antiga ou HA indisponível. Ronda não autorizada.")
             ARMED[name]=controller;PARK.pop(name,None);PAUSE.pop(name,None);RUNTIME.pop(name,None)
             STATUS[name]="Ronda autorizada nesta sessão.";start()
         else:
@@ -165,7 +173,9 @@ def tick():
             row=cfg.get(name,{})
             if not bound(row,controller.config.cameras.get(name)):
                 disarm(name,"Configuração, ligação ou câmara mudou — rearmar.");continue
-            try:states=ha_snapshot()
+            due=RUNTIME.get(name,{}).get("due",0)
+            if name not in PARK and time.monotonic()<max(PAUSE.get(name,0),due-20):continue
+            try:states=ha_snapshot(row)
             except ValueError:
                 STATUS[name]="HA indisponível — sem movimentos."
                 RUNTIME.setdefault(name,{})["quiet"]=time.monotonic()+20
@@ -205,12 +215,18 @@ def tick():
 
 def worker():
     try:
-        while True:
-            time.sleep(5)
-            try:tick()
-            except Exception:
+        with open(d.ROOT/"av_patrol_local.lock","a") as f:
+            try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:
                 with LOCK:
-                    for n in list(set(ARMED)|set(PARK)):disarm(n,"Erro na ronda — desligada.")
+                    for n in list(set(ARMED)|set(PARK)):disarm(n,"Outro motor local detém a ronda.")
+                return
+            while True:
+                time.sleep(5)
+                try:tick()
+                except Exception:
+                    with LOCK:
+                        for n in list(set(ARMED)|set(PARK)):disarm(n,"Erro na ronda — desligada.")
     finally:RUN_LOCK.release()
 
 def start():

@@ -64,6 +64,9 @@ for role in ("admin", "viewer"):
     check(role + " invalid Tapo rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo enrollment rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo/add", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     if role == "admin":
+        check("HA link rejects invalid address", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"connect","value":{"host":"127.0.0.1","port":8123,"tls":False,"token":"not-a-real-credential","allow_http":True}}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))
+        check("HA link CSRF denied", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"camera","value":{}}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))
+        check("invalid patrol camera rejected", request(session, HTTPS, "alien-vision/patrol", "POST", {"camera":"missing","enabled":True}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))
         check("Tapo enrollment CSRF denied", request(session, HTTPS, "alien-vision/camera-lab/tapo/add", "POST", {"confirmed":False}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))
         check("admin save empty PTZ", request(session, HTTPS, "alien-vision/ptz", "PUT",
               {"cameras":[]}, {"X-CSRF-Token":"1", "Origin":"https://127.0.0.1:8971"})[0], (200,))

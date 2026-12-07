@@ -17,7 +17,7 @@ from urllib.parse import quote
 ROOT=Path("/config")
 LOCK=threading.RLock()
 SENSOR=re.compile(r"(?:sensor|binary_sensor|input_boolean)\.[a-z0-9_]{1,160}")
-ENTITY=re.compile(r"(?:sensor|binary_sensor|input_boolean|select)\.[a-z0-9_]{1,160}")
+ENTITY=re.compile(r"(?:sensor|binary_sensor|input_boolean|select|switch)\.[a-z0-9_]{1,160}|sun\.sun")
 NETS=tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"))
 POSITIONS={"top-left","top-right","bottom-left","bottom-right"}
 CACHE={"until":0,"data":None}
@@ -157,6 +157,17 @@ def save_camera(value,cameras):
         v["cameras"][value["camera"]]={"position":value["position"],"items":items}
         write(v);return public(cameras)
 
+def display_value(row):
+    state=row.get("state","unavailable")
+    if state in ("unknown","unavailable"):return "—"
+    if row.get("entity","").startswith(("binary_sensor.","input_boolean.")) and state in ("on","off"):
+        cls=row.get("device_class")
+        if cls in ("door","garage_door","window","opening"):return "Aberto" if state=="on" else "Fechado"
+        if cls in ("motion","occupancy","presence"):return "Detetada" if state=="on" else "Sem presença"
+        if cls=="moisture":return "Água detetada" if state=="on" else "Seco"
+        return "Ativo" if state=="on" else "Inativo"
+    return state
+
 def overlay(cameras,selected):
     with LOCK:
         conf=read()["cameras"]
@@ -170,6 +181,6 @@ def overlay(cameras,selected):
             for item in c["items"]:
                 r=rows.get(item["entity"],{})
                 value=r.get("state","unavailable")
-                out.append({"label":item["label"],"value":value if value not in ("unknown","unavailable") else "—","unit":r.get("unit","") if value not in ("unknown","unavailable") else ""})
+                out.append({"label":item["label"],"value":display_value(r),"unit":r.get("unit","") if value not in ("unknown","unavailable") else ""})
             result[n]={"position":c["position"],"online":online,"items":out}
         return {"cameras":result}
