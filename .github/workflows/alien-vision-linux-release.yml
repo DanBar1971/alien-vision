@@ -68,12 +68,21 @@ jobs:
       - run: python alien_vision/test_settings_integration_browser.py
       - run: python alien_vision/test_settings_menu_browser.py
       - run: python alien_vision/test_live_controls_browser.py
+      - run: python alien_vision/test_ha_link.py
+      - run: python alien_vision/test_local_patrol.py
+      - run: python alien_vision/test_sensor_osd_browser.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_lights.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_patrol.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_plates.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_objects.py
       - run: python alien_vision/test_update_autocheck_browser.py
       - run: bash -n "scripts/upgrade-alien-vision-${AV_VERSION//./}.sh"
       - run: python tests/test_av_linux_parity.py
       - run: python tests/test_av_release_verification.py
       - run: python tests/test_av_update_bridge.py
       - run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=1 -t alien-vision-ci:${AV_VERSION} alien_vision
+      - name: Build HAOS variant from the same source
+        run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=0 -t alien-vision-ha-ci:${AV_VERSION} alien_vision
       - name: Isolated HTTPS runtime smoke
         shell: bash
         run: |
@@ -198,7 +207,14 @@ jobs:
           find_draft > "$RUNNER_TEMP/av-target.json"
           if [[ $(jq length "$RUNNER_TEMP/av-target.json") == 0 ]]; then
             gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Install from ALIEN UPDATE CENTER."
-            find_draft > "$RUNNER_TEMP/av-target.json"
+            # The draft can be briefly absent from the releases listing immediately
+            # after creation. Retry lookup only; never recreate or overwrite assets.
+            for attempt in $(seq 1 15); do
+              find_draft > "$RUNNER_TEMP/av-target.json"
+              count=$(jq length "$RUNNER_TEMP/av-target.json")
+              [[ "$count" == 0 ]] || break
+              sleep 2
+            done
           fi
           python3 - <<'PY'
           import json,os,pathlib,re,subprocess,hashlib
