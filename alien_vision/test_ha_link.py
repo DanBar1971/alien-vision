@@ -39,6 +39,21 @@ class LinkTests(unittest.TestCase):
             out=h.overlay(self.cams,["Sul"])["cameras"]["Sul"]
             self.assertFalse(out["online"]);self.assertEqual(out["items"][0]["value"],"—")
 
+    def test_per_camera_sensor_order_persists(self):
+        self.pair()
+        with patch.object(h,"request",return_value=self.raw):
+            a={"entity":"sensor.patio","label":"Temperatura"}
+            b={"entity":"binary_sensor.porta","label":"Porta"}
+            for camera in ("Sul","Norte"):
+                h.save_camera({"camera":camera,"position":"bottom-right","items":[b,a],"offset_x":-10,"offset_y":5},self.cams)
+            h.save_camera({"camera":"Sul","position":"bottom-right","items":[a,b]},self.cams)
+            self.assertEqual(h.read()["cameras"]["Sul"]["items"],[a,b])
+            self.assertEqual(h.public(self.cams)["cameras"]["Sul"]["items"],[a,b])
+            out=h.overlay(self.cams,["Sul","Norte"])["cameras"]
+            self.assertEqual([x["label"] for x in out["Sul"]["items"]],["Temperatura","Porta"])
+            self.assertEqual([x["label"] for x in out["Norte"]["items"]],["Porta","Temperatura"])
+            self.assertEqual((out["Sul"]["offset_x"],out["Sul"]["offset_y"]),(-10,5))
+
     def test_offsets(self):
         self.pair()
         with patch.object(h,"request",return_value=self.raw):

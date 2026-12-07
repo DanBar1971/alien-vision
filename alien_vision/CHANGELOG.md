@@ -1,3 +1,8 @@
+## 0.1.81 — Reorder individual OSD sensors
+
+- Per-sensor up/down controls with numbered rows, immediate preview and explicit save per camera. Boundary controls remain disabled after requests. Existing sensor labels, positions and other cameras are preserved.
+- Browser tests cover both directions, save, reload, boundary controls and preview; backend tests verify ordered persistence and camera isolation. Existing Web and derived RTSP renderers already preserve list order.
+
 ## 0.1.80 — Actual video recovery and OSD frame diagnostics
 
 - Monitor Mode distinguishes binary transport from presented video frames. Frozen playback and packet silence recover separately; a negotiated connection is not marked live before frame progress. Retry backoff resets only after 30 seconds of continuous frame progress. Native presented-frame callbacks are preferred; playback quality or current-time progress is the fallback.
