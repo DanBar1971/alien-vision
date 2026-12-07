@@ -1,3 +1,8 @@
+## 0.1.83 — Tapo / Xiaomi manual PTZ via Home Assistant (first stage)
+
+- Discover explicit movement buttons published by Tapo Cameras Control or Xiaomi Camera Native on the associated HA device. Show only available directions; revalidate device, integration and entity before a single confirmed button press. HA acceptance does not prove physical movement. No generic button services, no automatic tracking or patrol, no new video connection.
+- Identify Tapo and Xiaomi proprietary sources in Camera Manager, and expose the scoped PTZ panel. Direct vendor authentication and standalone native drivers remain future work; existing go2rtc is unchanged.
+
 ## 0.1.82 — Read-only Home Assistant entity states in OSD
 
 - Allow sensor and binary_sensor of any device class, switches, lights, fans, climate, covers, valves, locks, media players, numeric and selection helpers and other explicitly allowed state domains in per-camera OSD. Display translated common equipment states and — when unavailable; preserve other state values and units. Do not expose personal location, free-text or camera/image domains.

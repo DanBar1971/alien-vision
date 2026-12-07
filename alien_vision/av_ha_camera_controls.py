@@ -136,3 +136,61 @@ def change(cameras,value):
                 time.sleep(.35)
         except (ValueError,TypeError,OSError):pass
         return {"status":"unverified"}
+
+# Only the movement buttons published by the two supported HA integrations.
+# Never infer capabilities from video ports, device names, or a generic button.
+PTZ_BUTTON=re.compile(r"button\.[a-z0-9_]{1,160}")
+PTZ_SUFFIXES={
+    "xiaomi_camera_native":{"left":"pan_left","right":"pan_right","up":"tilt_up","down":"tilt_down"},
+    "tapo_control":{"left":"move_left","right":"move_right","up":"move_up","down":"move_down"},
+}
+
+def ptz_candidates(device):
+    if not isinstance(device,str) or not DEVICE.fullmatch(device):raise ValueError("Dispositivo inválido.")
+    # Registry intersections are evaluated by HA. Only constant integration names
+    # and a validated device ID enter the template.
+    source="{{ {'xiaomi_camera_native': integration_entities('xiaomi_camera_native') | list, 'tapo_control': integration_entities('tapo_control') | list, 'device': device_entities('"+device+"') | list} | to_json }}"
+    raw=template(source)
+    if not isinstance(raw,dict) or not isinstance(raw.get("device"),list):raise ValueError("Capacidades HA indisponíveis.")
+    scoped={x for x in raw["device"] if isinstance(x,str) and PTZ_BUTTON.fullmatch(x)}
+    result={}
+    for integration,dirs in PTZ_SUFFIXES.items():
+        members=raw.get(integration)
+        if not isinstance(members,list):raise ValueError("Capacidades HA indisponíveis.")
+        members={x for x in members if isinstance(x,str)} & scoped
+        for direction,suffix in dirs.items():
+            for e in members:
+                key=e.split(".",1)[1]
+                if key==suffix or key.endswith("_"+suffix):
+                    result.setdefault(direction,[]).append((integration,e))
+    return {k:v[0] for k,v in result.items() if len(v)==1}
+
+def ptz_public(cameras,name):
+    checked_camera(cameras,name)
+    with ha.LOCK:
+        device=association(name)
+        if not device:return {"device":"","directions":[]}
+        candidates=ptz_candidates(device)
+        if not candidates:return {"device":device,"directions":[]}
+        raw=ha.request("GET","/states")
+        if not isinstance(raw,list):raise ValueError("Estados HA inválidos.")
+        states={x.get("entity_id"):x.get("state") for x in raw[:20000] if isinstance(x,dict) and isinstance(x.get("entity_id"),str)}
+        return {"device":device,"directions":[{"direction":k,"integration":v[0],"entity":v[1]} for k,v in sorted(candidates.items()) if isinstance(states.get(v[1]),str) and states[v[1]]!="unavailable"]}
+
+def ptz_press(cameras,value):
+    if not isinstance(value,dict) or set(value)!={"camera","direction","entity","device","confirmed"} or value["confirmed"] is not True:
+        raise ValueError("Confirma o movimento manual.")
+    name=value["camera"];checked_camera(cameras,name)
+    direction=value["direction"];entity=value["entity"];device=value["device"]
+    if not isinstance(direction,str) or direction not in ("left","right","up","down") or not isinstance(entity,str) or not PTZ_BUTTON.fullmatch(entity) or not isinstance(device,str) or not DEVICE.fullmatch(device):raise ValueError("Movimento inválido.")
+    with ha.LOCK:
+        if association(name)!=device:raise ValueError("A associação HA mudou. Atualiza as capacidades.")
+        candidate=ptz_candidates(device).get(direction)
+        if not candidate or candidate[1]!=entity:raise ValueError("Movimento não publicado pela integração associada.")
+        old=ha._transport("GET","/states/"+entity)
+        if not isinstance(old,dict) or old.get("entity_id")!=entity or not isinstance(old.get("state"),str) or old["state"]=="unavailable":raise ValueError("Botão HA indisponível.")
+        try:
+            ha._transport("POST","/services/button/press",{"entity_id":entity})
+        except (ValueError,OSError,TypeError):
+            return {"status":"unverified"}
+        return {"status":"ha_accepted","direction":direction}
