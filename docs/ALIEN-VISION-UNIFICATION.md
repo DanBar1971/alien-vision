@@ -6,7 +6,7 @@ Baseline: HA branch alien-vision-0165-monitor-visibility and Linux v0.1.76. Both
 |---|---|---|---|
 | Camera manager, Tapo, streams, Monitor Mode | shared foundation | newer settings and Tapo Direct | same UI and tests |
 | White light | Supervisor select | blocked | 0.1.77 restores via explicit LAN HA association; local DVR-IP driver still pending |
-| Patrol | HA sun, motion/person, preset service, legacy guard | blocked | restore via shared patrol engine and validated local ONVIF; require explicit rearm and conflict guard |
+| Patrol | HA sun, motion/person, preset service, legacy guard | blocked | 0.1.77 local ONVIF patrol, shared profile schema and sweep order, explicit session arming and fresh HA conflict guard |
 | Sensor overlay | OSD probe only | OSD probe restricted | 0.1.77 display overlay, per camera, HA read-only sensors; recorded OSD pending |
 | Plates / OCR | native LPR, library, external dispatch | same endpoints allowed | test real vehicle events, OCR server and library round trip; no automatic enable |
 | Classification | native and NEXO CLASSIFY | same endpoints allowed | verify real dataset/training/inference and persistence |

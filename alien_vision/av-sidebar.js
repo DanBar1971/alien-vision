@@ -224,7 +224,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   async function patrolFetch(camera,body=null){
     const path=new URL("api/alien-vision/patrol",root);
     if(!body)path.searchParams.set("camera",camera);
-    const opts={method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(18000)};
+    const opts={method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(body?40000:18000)};
     if(body){opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
     const res=await fetch(path,opts),d=await res.json();if(!res.ok)throw Error(d.message||"Ronda indisponível.");return d;
   }
@@ -244,9 +244,8 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     finally{patrolPending=false;schedule();}
   }
   function reconcilePatrol(){
-    if(avStandalone){patrolButton?.remove();patrolButton=null;return;}
     let camera="";try{if(location.pathname===root.pathname||location.pathname===root.pathname.replace(/\/$/,""))camera=decodeURIComponent(location.hash.slice(1));}catch(e){}
-    const control=!active&&["Camera-Sul","Camera-Norte"].includes(camera)?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")&&el.querySelector("button")):null;
+    const control=!active&&camera&&(avStandalone||["Camera-Sul","Camera-Norte"].includes(camera))?Array.from(document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"]')).find(el=>el.classList.contains("select-none")&&el.querySelector("button")):null;
     if(camera!==patrolCamera){patrolCamera=camera;patrolState=null;patrolChecked=0;patrolButton?.remove();patrolButton=null;}
     if(!control){patrolButton?.remove();patrolButton=null;return;}
     if(Date.now()-patrolChecked>5000&&!patrolPending)patrolRefresh(camera);
@@ -256,7 +255,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       const b=document.createElement("button");b.type="button";b.className=control.querySelector("button").className+" av-ptz-patrol";b.style.cssText="min-width:36px;display:inline-flex;justify-content:center;align-items:center";
       const svg=document.createElementNS(NS,"svg");for(const [k,v] of Object.entries({viewBox:"0 0 24 24",width:"18",height:"18",fill:"none",stroke:"currentColor","stroke-width":"2","stroke-linecap":"round","stroke-linejoin":"round"}))svg.setAttribute(k,v);
       const path=document.createElementNS(NS,"path");path.setAttribute("d","M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-2l2 6M19 16a8 8 0 0 1-13 2l-2-6");svg.append(path);b.append(svg);
-      b.addEventListener("click",async e=>{e.preventDefault();e.stopPropagation();if(patrolPending||patrolCamera!==camera||!patrolState?.configured)return;const enabled=!patrolState.enabled;patrolPending=true;paintPatrol();try{const d=await patrolFetch(camera,{camera,enabled});if(patrolCamera===camera)patrolState=d;}catch(err){alert(err.message);if(patrolCamera===camera)patrolState=null;}finally{patrolPending=false;patrolChecked=Date.now();schedule();}});
+      b.addEventListener("click",async e=>{e.preventDefault();e.stopPropagation();if(patrolPending||patrolCamera!==camera||!patrolState?.configured)return;const enabled=!patrolState.enabled;if(avStandalone&&enabled&&!confirm("Ligar ronda local em "+camera+"? Confirma que não existe outro sistema de ronda ou seguimento ativo."))return;patrolPending=true;paintPatrol();try{const d=await patrolFetch(camera,{camera,enabled});if(patrolCamera===camera)patrolState=d;}catch(err){alert(err.message);if(patrolCamera===camera)patrolState=null;}finally{patrolPending=false;patrolChecked=Date.now();schedule();}});
       patrolButton=b;control.append(b);
     }
     paintPatrol();

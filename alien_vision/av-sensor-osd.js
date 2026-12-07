@@ -3,7 +3,7 @@
 "use strict";
 const root=new URL("../",document.currentScript.src);
 const style=document.createElement("style");style.textContent=".av-sensor-osd{position:absolute;z-index:5;pointer-events:none;background:#000b;color:#fff;padding:6px 9px;border-radius:4px;font:600 clamp(11px,1.3vw,17px)/1.4 system-ui;white-space:pre-line;max-width:85%;overflow-wrap:anywhere;box-shadow:0 1px 5px #0006}.av-sensor-osd[data-offline=true]{color:#ffdc91}";document.head.append(style);
-let timer=0,busy=false,dead=false,lastKey="",cache={};
+let timer=0,busy=false,queued=false,dead=false,lastKey="",cache={};
 function targets(){
  if(document.hidden||dead||document.body.dataset.avModule)return [];
  const wall=document.getElementById("wall");
@@ -25,14 +25,14 @@ function paint(list){
  }
 }
 async function tick(){
- if(dead||busy)return;const list=targets(),key=list.map(x=>x[0]).join(",");
+ if(dead)return;if(busy){queued=true;return;}const list=targets(),key=list.map(x=>x[0]).join(",");
  if(key!==lastKey){cache={};lastKey=key;}
  for(const box of document.querySelectorAll(".av-sensor-osd"))if(!list.some(([,el])=>box.parentElement===el))box.remove();
  if(!key)return;
  busy=true;
  try{const u=new URL("api/alien-vision/ha-link",root);u.searchParams.set("view","overlay");u.searchParams.set("camera",key);const r=await fetch(u,{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const d=await r.json();if(dead||targets().map(x=>x[0]).join(",")!==key)return;cache=d.cameras||{};paint(targets());}
  catch{if(!dead&&lastKey===key){for(const c of Object.values(cache)){c.online=false;for(const i of c.items){i.value="—";i.unit="";}}paint(targets());}}
- finally{busy=false;}
+ finally{busy=false;if(queued){queued=false;setTimeout(tick,0);}}
 }
 timer=setInterval(tick,15000);window.addEventListener("hashchange",()=>{cache={};lastKey="";for(const b of document.querySelectorAll(".av-sensor-osd"))b.remove();setTimeout(tick,300);});document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick();});window.addEventListener("pagehide",()=>{dead=true;clearInterval(timer);});setTimeout(tick,1000);
 window.avRefreshSensorOSD=()=>tick();

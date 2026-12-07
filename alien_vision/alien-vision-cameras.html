@@ -172,7 +172,7 @@ async function cameraControls(kind,epoch){
     if(!p.onvif){directNode("p",p.tapo?"O vídeo Tapo Direct funciona, mas esta versão não possui controlador PTZ proprietário Tapo. Ativar os botões ou escolher PTZ não cria o controlador. Usa Hardware e capacidades para testar a porta de controlo.":"Não existe ONVIF configurado. Configura um protocolo compatível antes de ativar comandos.",root);if(p.tapo)return;}
     nativeLink("Configuração ONVIF",url("./settings",{page:"cameraOnvif",camera:name,avNative:1,avScoped:1}));
     const b=directNode("button","Abrir vídeo em direto",root);b.onclick=()=>requestLeave(()=>{window.top.location.href=new URL("./#"+encodeURIComponent(name),location.href).href;});
-    if(avStandalone)directNode("p","Iluminação: associa a entidade de luz abaixo e configura a ligação Home Assistant em Integrações. Rondas: o controlador local ainda está por integrar.",root).className="muted";
+    if(avStandalone)directNode("p","Iluminação: associa a entidade de luz abaixo e configura a ligação Home Assistant em Integrações. Rondas: configura os perfis, presets e sensores de segurança abaixo. No Linux, o movimento exige autorização explícita no vídeo.",root).className="muted";
     showFrame("./alien-vision-settings.html",{embedded:1,camera:name,view:"ptz"});$("native-links").querySelector("a")?.click();return;
   }
   const prefKey="av-camera-controls-v1:"+name,aspectKey="av-camera-aspect-v1:"+name;
@@ -186,7 +186,7 @@ async function cameraControls(kind,epoch){
   for(const [k,label] of Object.entries(CONTROL_LABELS)){
     const row=directNode("label","",form),input=document.createElement("input");input.type="checkbox";input.checked=values[k];inputs.push(input);row.append(input,document.createTextNode(label));
     const nativePtz=["move","zoom","focus","click","presets"].includes(k);
-    const reason=avStandalone&&k==="light"?"Requer associação de luz em PTZ e ligação Home Assistant em Integrações":avStandalone&&k==="patrol"?"Indisponível no Linux — motor de rondas local por integrar":avStandalone&&k==="sound"?"Requer altifalante DVR-IP confirmado em Hardware e capacidades":nativePtz&&!p.onvif?(p.tapo?"Indisponível — controlador Tapo por integrar":"Indisponível — sem ONVIF"):nativePtz&&!ptzFeatures.length?"Não confirmado — consulta PTZ":nativePtz?"ONVIF respondeu; capacidade individual depende do dispositivo":"Depende da integração / hardware";
+    const reason=avStandalone&&k==="light"?"Requer associação de luz em PTZ e ligação Home Assistant em Integrações":avStandalone&&k==="patrol"?"Ronda ONVIF local — requer presets e sensores HA configurados em PTZ":avStandalone&&k==="sound"?"Requer altifalante DVR-IP confirmado em Hardware e capacidades":nativePtz&&!p.onvif?(p.tapo?"Indisponível — controlador Tapo por integrar":"Indisponível — sem ONVIF"):nativePtz&&!ptzFeatures.length?"Não confirmado — consulta PTZ":nativePtz?"ONVIF respondeu; capacidade individual depende do dispositivo":"Depende da integração / hardware";
     const hint=directNode("small",reason,row);hint.className="muted";
     input.onchange=()=>{values[k]=input.checked;changed();};
   }

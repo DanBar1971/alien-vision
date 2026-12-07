@@ -2,7 +2,7 @@
 
 - One shared HA connection and configurable per-camera sensor overlay in live and Monitor Mode. No changes to recorded video or camera firmware.
 - Restore ICSee-compatible white-light control via explicitly paired HA on Linux; existing Supervisor path remains for HAOS. No inherited Linux light association.
-- No automatic camera motion or new proprietary PTZ drivers in this release.
+- Restore local ONVIF day/night patrols with explicit per-session arming, HA motion/person/legacy interlocks, preset validation and fail-closed behavior. No inherited automatic movement. Proprietary Tapo PTZ still pending.
 
 ## 0.1.76 — Unified Settings
 

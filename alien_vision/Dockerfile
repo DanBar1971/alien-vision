@@ -29,7 +29,7 @@ COPY av_lights.py av_ha_link.py /opt/frigate/frigate/api/
 COPY alien-vision-ha.html /opt/frigate/web/alien-vision-ha.html
 COPY av-sensor-osd.js /opt/frigate/web/assets/av-sensor-osd-0177.js
 COPY av_objects.py /opt/frigate/frigate/api/av_objects.py
-COPY av_patrol.py /opt/frigate/frigate/api/av_patrol.py
+COPY av_patrol.py av_local_patrol.py /opt/frigate/frigate/api/
 COPY alien-vision-objects.html /opt/frigate/web/alien-vision-objects.html
 COPY alien-vision-plates.html /opt/frigate/web/alien-vision-plates.html
 COPY av_ptz.py /opt/frigate/frigate/ptz/av_ptz.py
