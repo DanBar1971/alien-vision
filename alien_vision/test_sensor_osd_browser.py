@@ -23,5 +23,9 @@ with sync_playwright() as p:
     page.evaluate("""() => {document.getElementById('player-container').remove();const wall=document.createElement('main');wall.id='wall';for(const n of ['Sul','Norte']){const a=document.createElement('article');a.dataset.avCamera=n;wall.append(a)}document.body.append(wall);window.avRefreshSensorOSD()}""")
     expect(page.locator('[data-av-camera="Sul"] .av-sensor-osd')).to_contain_text("Pátio")
     expect(page.locator('[data-av-camera="Norte"] .av-sensor-osd')).to_have_count(0)
+    page.evaluate("""() => {document.getElementById('wall').remove();location.hash='';const tile=document.createElement('div');tile.dataset.camera='Sul';tile.style.cssText='position:relative;width:800px;height:400px;display:flex;justify-content:center';const cv=document.createElement('canvas');cv.width=300;cv.height=400;tile.append(cv);document.body.append(tile);window.avRefreshSensorOSD()}""")
+    box=page.locator('[data-camera="Sul"] .av-sensor-osd')
+    expect(box).to_contain_text("Pátio")
+    assert float(box.evaluate("e=>parseFloat(e.style.right)"))>=250
     assert not errors,errors
     browser.close()

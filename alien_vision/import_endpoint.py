@@ -762,6 +762,9 @@ def alien_vision_ha_link_get(request: AVRequest, view: str = "config", camera: s
         cameras=request.app.frigate_config.cameras
         if view=="config": result=av_ha_link.public(cameras)
         elif view=="entities": result=av_ha_link.entities()
+        elif view=="video":
+            from frigate.api import av_osd_stream
+            result=av_osd_stream.public(request.app.frigate_config)
         elif view=="overlay": result=av_ha_link.overlay(cameras,camera.split(",")[:25] if camera else [])
         else: raise ValueError("Consulta inválida.")
         return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
@@ -777,7 +780,49 @@ def alien_vision_ha_link_put(request: AVRequest, body: dict = Body(...)):
         cameras=request.app.frigate_config.cameras
         if body["action"]=="connect": result=av_ha_link.connect(body["value"],cameras)
         elif body["action"]=="camera": result=av_ha_link.save_camera(body["value"],cameras)
+        elif body["action"]=="video":
+            from frigate.api import av_osd_stream
+            result=av_osd_stream.save(request.app.frigate_config,body["value"])
         else:raise ValueError("Operação inválida.")
         return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
     except (ValueError,OSError,TypeError,KeyError) as err:
         return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Integração HA indisponível."})
+
+# Direct device settings use an explicit fixed protocol field allowlist.
+@router.get("/alien-vision/device-settings", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_device_settings_get(request: AVRequest, camera: str, section: str):
+    from frigate.api import av_device_settings as device
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:return JSONResponse(content=device.execute(request.app.frigate_config.cameras,camera,section),headers={"Cache-Control":"no-store"})
+    except ValueError as err:return JSONResponse(status_code=400,content={"message":str(err)})
+
+@router.put("/alien-vision/device-settings", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_device_settings_put(request: AVRequest, body: dict = Body(...)):
+    from frigate.api import av_device_settings as device
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:return JSONResponse(content=device.change(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
+    except ValueError as err:return JSONResponse(status_code=400,content={"message":str(err)})
+
+@router.get("/alien-vision/ha-camera-controls", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_ha_camera_controls_get(request: AVRequest, camera: str, discover: bool = False):
+    from frigate.api import av_ha_camera_controls as controls
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:return JSONResponse(content=controls.public(request.app.frigate_config.cameras,camera,discover),headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError,TypeError,KeyError) as err:return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Controlos HA indisponíveis."})
+
+@router.put("/alien-vision/ha-camera-controls", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_ha_camera_controls_put(request: AVRequest, body: dict = Body(...)):
+    from frigate.api import av_ha_camera_controls as controls
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:
+        if set(body)!={"action","value"}:raise ValueError("Pedido inválido.")
+        cameras=request.app.frigate_config.cameras
+        if body["action"]=="associate":result=controls.associate(cameras,body["value"])
+        elif body["action"]=="change":result=controls.change(cameras,body["value"])
+        else:raise ValueError("Operação inválida.")
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError,TypeError,KeyError) as err:return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Controlos HA indisponíveis."})

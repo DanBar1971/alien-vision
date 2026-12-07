@@ -1,0 +1,178 @@
+"""Opt-in H264 restream with sensor text burned into actual frames.
+Original recording/detection streams unchanged. No arbitrary exec exposed.
+"""
+import ctypes
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+try:
+    from frigate.api import av_ha_link as ha
+except ImportError:
+    import av_ha_link as ha
+
+NAME=re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}")
+PREFIX="av_osd_"
+MAX_ENABLED=2
+FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+LOCK=threading.RLock()
+
+def file():
+    return ha.ROOT/"av_osd_streams.json"
+
+def identity():
+    return ha.connection_id() if ha.standalone() else "supervisor"
+
+def read():
+    try:v=json.loads(file().read_text())
+    except FileNotFoundError:return {}
+    if not isinstance(v,dict):raise ValueError("Configuração de streams OSD inválida.")
+    return v
+
+def write(v):
+    fd,tmp=tempfile.mkstemp(prefix=".av-osd-stream-",dir=ha.ROOT)
+    try:
+        with os.fdopen(fd,"w") as out:
+            json.dump(v,out);out.flush();os.fsync(out.fileno())
+        os.replace(tmp,file())
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+
+def safe_name(n):
+    return isinstance(n,str) and NAME.fullmatch(n) is not None and not n.startswith(PREFIX)
+
+def available_sources(camera,cam,streams):
+    if not safe_name(camera) or not isinstance(cam,dict) or not isinstance(streams,dict):return []
+    names={camera}
+    live=cam.get("live") or {}
+    if isinstance(live,dict) and isinstance(live.get("streams"),dict):
+        names.update(v for v in live["streams"].values() if isinstance(v,str))
+    ff=cam.get("ffmpeg") or {}
+    if isinstance(ff,dict):
+        for row in ff.get("inputs",[]) or []:
+            if isinstance(row,dict):
+                m=re.fullmatch(r"rtsp://(?:127\.0\.0\.1|localhost):8554/([A-Za-z0-9_-]+)",str(row.get("path","")))
+                if m:names.add(m.group(1))
+    return sorted(n for n in names if safe_name(n) and n in streams)
+
+def runtime_config(config):
+    return {n:c.model_dump(mode="json") for n,c in config.cameras.items()},config.go2rtc.model_dump().get("streams",{}) or {}
+
+def permitted_rows(cameras,streams):
+    cfg=read();link=ha.read();cid=identity()
+    if not cid:return {}
+    out={}
+    for camera,row in sorted(cfg.items()):
+        if len(out)>=MAX_ENABLED:break
+        if not isinstance(row,dict) or camera not in cameras or row.get("connection_id")!=cid:continue
+        source=row.get("source")
+        if source not in available_sources(camera,cameras[camera],streams):continue
+        if not link["cameras"].get(camera,{}).get("items"):continue
+        if PREFIX+camera in streams:continue
+        out[camera]=source
+    return out
+
+def public(config):
+    with LOCK,ha.LOCK:
+        cams,streams=runtime_config(config);active=permitted_rows(cams,streams)
+        return {"maximum":MAX_ENABLED,"cameras":{n:{"sources":available_sources(n,c,streams),"source":active.get(n,""),"stream":PREFIX+n if n in active else "","collision":PREFIX+n in streams} for n,c in cams.items()}}
+
+def save(config,value):
+    if not isinstance(value,dict) or set(value)!={"camera","source","confirmed"} or value["confirmed"] is not True or not isinstance(value["source"],str):raise ValueError("Confirma o stream OSD.")
+    name=value["camera"];source=value["source"]
+    with LOCK,ha.LOCK:
+        cams,streams=runtime_config(config)
+        if not safe_name(name) or name not in cams:raise ValueError("Câmara inválida.")
+        cfg=read()
+        if not source:cfg.pop(name,None);write(cfg);return public(config)
+        if source not in available_sources(name,cams[name],streams) or PREFIX+name in streams:
+            raise ValueError("Origem não associada à câmara, ou nome OSD em conflito.")
+        cid=identity()
+        if not cid or not ha.read()["cameras"].get(name,{}).get("items"):
+            raise ValueError("Guarda primeiro a ligação HA e os sensores desta câmara.")
+        current=permitted_rows(cams,streams)
+        if name not in current and len(current)>=MAX_ENABLED:raise ValueError("Limite inicial de dois streams OSD. Desativa outro antes de continuar.")
+        cfg[name]={"source":source,"connection_id":cid}
+        write(cfg);return public(config)
+
+def startup(config,go2rtc,ffmpeg_path):
+    streams=go2rtc.get("streams")
+    if not isinstance(streams,dict):return
+    if not isinstance(ffmpeg_path,str) or not re.fullmatch(r"/[A-Za-z0-9_./-]+",ffmpeg_path):return
+    try:
+        with LOCK,ha.LOCK:
+            for name,source in permitted_rows(config.get("cameras",{}),streams).items():
+                streams[PREFIX+name]="exec:python3 /opt/frigate/frigate/api/av_osd_stream.py "+name+" "+source+" "+ffmpeg_path+"#killsignal=15#killtimeout=5"
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):
+        print("[ALIEN VISION] Derived OSD configuration unavailable; original streams unchanged.")
+
+def authorized(name,source):
+    row=read().get(name,{})
+    return bool(isinstance(row,dict) and identity() and row.get("connection_id")==identity() and row.get("source")==source and ha.read()["cameras"].get(name,{}).get("items"))
+
+def render_text(name):
+    try:
+        c=ha.overlay({name:True},[name])["cameras"].get(name)
+        if not c:return "OSD indisponível"
+        lines=[i["label"][:36]+": "+i["value"][:24]+(" "+i["unit"][:12] if i["unit"] else "") for i in c["items"]]
+        if not c["online"]:lines.append("HA indisponível")
+        return "\n".join("".join(ch if ch.isprintable() else " " for ch in line)[:100] for line in lines)
+    except (OSError,ValueError,TypeError,KeyError):return "HA indisponível"
+
+def put_text(path,text):
+    tmp=path.with_suffix(".tmp")
+    tmp.write_text(text,encoding="utf-8")
+    os.replace(tmp,path)
+
+def filter_spec(path,position):
+    x="16" if position.endswith("left") else "'max(0,w-tw-16)'"
+    y="16" if position.startswith("top") else "'max(0,h-th-16)'"
+    return "fps=10,scale=w='min(iw,1280)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2,drawtext=fontfile="+FONT+":textfile="+str(path)+":reload=1:expansion=none:fontsize='min(24,max(10,w/45))':fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=6:x="+x+":y="+y
+
+def argv(ffmpeg,source,path,position):
+    if not safe_name(source):raise ValueError("Invalid source")
+    return [ffmpeg,"-nostdin","-hide_banner","-loglevel","error","-rtsp_transport","tcp","-timeout","5000000","-threads","1","-i","rtsp://127.0.0.1:8554/"+source,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf",filter_spec(path,position),"-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-threads","2","-pix_fmt","yuv420p","-g","20","-crf","23","-c:a","aac","-b:a","64k","-f","mpegts","pipe:1"]
+
+def run(name,source,ffmpeg):
+    if not safe_name(name) or not safe_name(source) or not re.fullmatch(r"/[A-Za-z0-9_./-]+",ffmpeg) or not authorized(name,source):return 2
+    pos=ha.read()["cameras"][name].get("position","bottom-right")
+    if pos not in ha.POSITIONS:pos="bottom-right"
+    stop=threading.Event()
+    def halt(*_):stop.set()
+    signal.signal(signal.SIGTERM,halt);signal.signal(signal.SIGINT,halt)
+    with tempfile.TemporaryDirectory(prefix="av-osd-",dir="/tmp") as tmp:
+        path=Path(tmp)/"sensors.txt"
+        put_text(path,"A consultar sensores…")
+        libc=ctypes.CDLL(None,use_errno=True);parent=os.getpid()
+        def child_setup():
+            if libc.prctl(1,signal.SIGTERM,0,0,0)!=0 or os.getppid()!=parent:os._exit(1)
+        p=subprocess.Popen(argv(ffmpeg,source,path,pos),stdin=subprocess.DEVNULL,stderr=subprocess.DEVNULL,preexec_fn=child_setup)
+        def poll():
+            while not stop.is_set():
+                try:
+                    if not authorized(name,source):stop.set();return
+                    text=render_text(name)
+                    if not authorized(name,source):stop.set();return
+                    put_text(path,text)
+                except (OSError,ValueError,TypeError,KeyError):stop.set();return
+                stop.wait(10)
+        th=threading.Thread(target=poll,daemon=True);th.start()
+        try:
+            while not stop.wait(.25):
+                if p.poll() is not None:break
+        finally:
+            stop.set()
+            if p.poll() is None:
+                p.terminate()
+                try:p.wait(2)
+                except subprocess.TimeoutExpired:p.kill();p.wait()
+            th.join(timeout=1)
+    return 0
+
+if __name__=="__main__":
+    sys.exit(run(*sys.argv[1:]) if len(sys.argv)==4 else 2)

@@ -41,6 +41,9 @@ for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "s
     check("internal HTTP denied " + path, request(anonymous, HTTP, endpoint)[0], (403,))
 check("spoofed role denied", request(anonymous, HTTPS, "alien-vision/ptz",
       headers={"Remote-Role":"admin", "Remote-User":"admin"})[0], (401, 403))
+for endpoint in ("alien-vision/device-settings?camera=missing&section=image","alien-vision/ha-camera-controls?camera=missing"):
+    check("anonymous device control denied",request(anonymous, HTTPS, endpoint)[0],(401,403))
+    check("internal device control denied",request(anonymous, HTTP, endpoint)[0],(403,))
 check("anonymous hardware reboot denied", request(anonymous, HTTPS, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1"})[0], (401,403))
 check("internal hardware reboot denied", request(anonymous, HTTP, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1"})[0], (403,))
 check("anonymous Tapo denied", request(anonymous, HTTPS, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1"})[0], (401,403))
@@ -60,6 +63,8 @@ for role in ("admin", "viewer"):
     expected = (200,) if role == "admin" else (401, 403)
     for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates", "ha-link", "lights", "patrol"):
         check(role + " " + path, request(session, HTTPS, "alien-vision/" + path)[0], expected)
+    for endpoint in ("alien-vision/device-settings?camera=missing&section=image","alien-vision/ha-camera-controls?camera=missing"):
+        check(role + " device controls scope",request(session, HTTPS, endpoint)[0],(400,) if role=="admin" else (401,403))
     check(role + " hardware reboot rejects nonexistent camera", request(session, HTTPS, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo enrollment rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo/add", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
