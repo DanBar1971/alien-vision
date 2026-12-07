@@ -1,3 +1,9 @@
+## 0.1.77 — Shared Home Assistant connection and sensor OSD
+
+- One shared HA connection and configurable per-camera sensor overlay in live and Monitor Mode. No changes to recorded video or camera firmware.
+- Restore ICSee-compatible white-light control via explicitly paired HA on Linux; existing Supervisor path remains for HAOS. No inherited Linux light association.
+- No automatic camera motion or new proprietary PTZ drivers in this release.
+
 ## 0.1.76 — Unified Settings
 
 - Restore the ALIEN live camera overlay when opening cameras from Settings, including older top-level live links. Use the existing verified local audio backend for quick sounds on Linux, and explicitly report that the HA-dependent light and patrol drivers are not available on Linux. Preserve button preferences.

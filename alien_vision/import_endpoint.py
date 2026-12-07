@@ -185,17 +185,20 @@ from frigate.api.av_lights import public as av_lights_public, save as av_lights_
 
 @router.get("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lights_get(request: AVRequest, camera: str | None = None):
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
     try:return JSONResponse(content=av_lights_public(request.app.frigate_config.cameras,camera))
     except (ValueError,OSError):return JSONResponse(status_code=503,content={"message":"Controlo de luz indisponível."})
 
 @router.put("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lights_save(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
     try:return JSONResponse(content=av_lights_save(body,request.app.frigate_config.cameras))
     except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
 
 @router.post("/alien-vision/lights", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_lights_command(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
     try:return JSONResponse(content=av_lights_command(body,request.app.frigate_config.cameras))
     except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=503,content={"message":"Controlo indisponível."})
@@ -731,3 +734,34 @@ def alien_vision_face_hd_put(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=400,content={"message":"Configuração facial inválida ou stream HD indisponível."})
     except OSError:
         return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
+
+# Shared Home Assistant connection and per-camera read-only sensor overlay.
+from frigate.api import av_ha_link
+
+@router.get("/alien-vision/ha-link", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_ha_link_get(request: AVRequest, view: str = "config", camera: str = ""):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:
+        cameras=request.app.frigate_config.cameras
+        if view=="config": result=av_ha_link.public(cameras)
+        elif view=="entities": result=av_ha_link.entities()
+        elif view=="overlay": result=av_ha_link.overlay(cameras,camera.split(",")[:25] if camera else [])
+        else: raise ValueError("Consulta inválida.")
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError,TypeError,KeyError) as err:
+        return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Integração HA indisponível."})
+
+@router.put("/alien-vision/ha-link", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_ha_link_put(request: AVRequest, body: dict = Body(...)):
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    try:
+        if set(body)!={"action","value"}:raise ValueError("Pedido inválido.")
+        cameras=request.app.frigate_config.cameras
+        if body["action"]=="connect": result=av_ha_link.connect(body["value"],cameras)
+        elif body["action"]=="camera": result=av_ha_link.save_camera(body["value"],cameras)
+        else:raise ValueError("Operação inválida.")
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError,TypeError,KeyError) as err:
+        return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Integração HA indisponível."})

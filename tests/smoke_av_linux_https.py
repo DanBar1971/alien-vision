@@ -35,7 +35,7 @@ def check(label, actual, expected):
     print(f"PASS: {label} ({actual})")
 
 anonymous = client()
-for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates"):
+for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates", "ha-link", "lights"):
     endpoint = "alien-vision/" + path
     check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
     check("internal HTTP denied " + path, request(anonymous, HTTP, endpoint)[0], (403,))
@@ -58,7 +58,7 @@ for role in ("admin", "viewer"):
     check("login isolated " + role, request(session, HTTPS, "login", "POST",
           {"user":username,"password":password}, {"X-CSRF-Token":"1"})[0], (200,))
     expected = (200,) if role == "admin" else (401, 403)
-    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates"):
+    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates", "ha-link", "lights"):
         check(role + " " + path, request(session, HTTPS, "alien-vision/" + path)[0], expected)
     check(role + " hardware reboot rejects nonexistent camera", request(session, HTTPS, "alien-vision/camera-manager/reboot", "POST", {"camera":"missing","ticket":"test","confirmed":True}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
@@ -71,7 +71,7 @@ for role in ("admin", "viewer"):
               {"cameras":[]}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))
         check("admin save empty face settings", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (200,))
         check("update host not mounted", request(session, HTTPS, "alien-vision/update", "POST", {"action":"check","target":"","nonce":"test"}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (409,))
-        for path in ("camera-lab/ha-snapshot", "audio/voices", "audio/announce", "lights", "patrol"):
+        for path in ("camera-lab/ha-snapshot", "audio/voices", "audio/announce", "patrol"):
             check("HA-only denied " + path, request(session, HTTPS, "alien-vision/" + path)[0], (403,))
     else:
         check("viewer face settings denied", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1"})[0], (401,403))

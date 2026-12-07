@@ -30,14 +30,25 @@ def ha(method,path,body=None):
         raise ValueError("Controlo da luz indisponível no Home Assistant.") from None
     finally:con.close()
 
+def light_path():
+    # A Linux installation must explicitly re-authorize associations, never
+    # inherit hardware commands from an imported HA configuration.
+    return d.ROOT/("av_lights_lan.json" if os.environ.get("ALIEN_VISION_STANDALONE")=="1" else "av_lights.json")
+
+def light_ha(method,path,body=None):
+    if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
+        from frigate.api import av_ha_link
+        return av_ha_link.request(method,path,body)
+    return ha(method,path,body)
+
 def read():
-    v=d.read_json(d.ROOT/"av_lights.json",{})
+    v=d.read_json(light_path(),{})
     if not isinstance(v,dict):raise ValueError("Configuração de luz inválida.")
     return v
 
 def entity_state(entity):
     if not isinstance(entity,str) or not ENTITY.fullmatch(entity):raise ValueError("Seleciona uma entidade select.*_white_light.")
-    s=ha("GET","/states/"+quote(entity,safe="."))
+    s=light_ha("GET","/states/"+quote(entity,safe="."))
     if not isinstance(s,dict) or s.get("entity_id")!=entity:raise ValueError("Entidade indisponível.")
     attrs=s.get("attributes",{})
     opts=attrs.get("options",[])
@@ -70,7 +81,7 @@ def save(value,cameras):
         merged={**old,**new}
         selected=[v for v in merged.values() if v]
         if len(set(selected))!=len(selected):raise ValueError("Uma entidade não pode controlar duas câmaras.")
-        d.atomic(d.ROOT/"av_lights.json",merged)
+        d.atomic(light_path(),merged)
         return public(cameras)
 
 def command(value,cameras):
@@ -82,6 +93,6 @@ def command(value,cameras):
         if not entity:raise ValueError("Botão não autorizado para esta câmara.")
         actual=entity_state(entity)
         if actual!=value["expected"]:raise ValueError("O modo da luz mudou. Atualiza o estado primeiro.")
-        ha("POST","/services/select/select_option",{"entity_id":entity,"option":value["mode"]})
+        light_ha("POST","/services/select/select_option",{"entity_id":entity,"option":value["mode"]})
         # Read back the HA state; do not claim physical illumination was verified.
         return public(cameras,camera)
