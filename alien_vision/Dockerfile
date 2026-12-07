@@ -17,6 +17,7 @@ COPY patch_face_hd.py /tmp/patch_face_hd.py
 RUN python3 /tmp/patch_face_hd.py && rm /tmp/patch_face_hd.py \
     && python3 -m py_compile /opt/frigate/frigate/api/av_face_hd.py /opt/frigate/frigate/api/av_face_settings.py /opt/frigate/frigate/data_processing/real_time/face.py
 COPY alien-vision-update.html /opt/frigate/web/alien-vision-update.html
+COPY alien-vision-docs.html /opt/frigate/web/alien-vision-docs.html
 RUN python3 -m py_compile /opt/frigate/frigate/api/av_update.py
 COPY av_migration.py /opt/frigate/frigate/api/av_migration.py
 COPY alien-vision-migration.html alien-vision-monitor.html /opt/frigate/web/

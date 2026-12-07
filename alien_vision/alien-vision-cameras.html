@@ -22,7 +22,8 @@ let pendingAction=null,directState=null,editorEpoch=0,directCleanup=null;
 $("add-camera").onclick=()=>requestLeave(()=>{if(parent!==window&&new URLSearchParams(location.search).get("embedded")==="1"){parent.postMessage({type:"av-camera-navigate",kind:"scanner"},location.origin);}else location.href=url("./alien-vision-scanner.html",{from:"cameras"});});
 const nativeFrame=$("native-frame");
 let nativeWatch=null,nativeGeneration=0;
-$("manage-list").onclick=()=>requestLeave(()=>{tab="general";show();$("native-links").replaceChildren();openNative(url("./settings",{page:"cameraManagement",avNative:1,avScoped:1}),"Gerir lista de câmaras");});
+function openManagement(wizard=false){requestLeave(()=>{tab="general";show();$("native-links").replaceChildren();openNative(url("./settings",{page:"cameraManagement",avNative:1,avScoped:1,...(wizard?{avWizard:1}:{})}),wizard?"Adicionar câmara RTSP / ONVIF":"Gerir lista de câmaras");});}
+$("manage-list").onclick=()=>openManagement();
 function childState(child,native=false){
     try{
         const w=child.contentWindow,d=child.contentDocument;
@@ -86,7 +87,7 @@ $("native-frame").addEventListener("load",()=>{
   `;doc.head.append(style);
   const target=new URL(nativeFrame.src).searchParams;
   const requested=target.get("camera");
-  let expectedLabel=null;
+  let wizardOpened=false,expectedLabel=null;
   if(requested&&target.get("page")!=="cameraManagement"){
     directRequest("config").then(cfg=>{
       if(gen!==nativeGeneration)return;
@@ -118,6 +119,7 @@ $("native-frame").addEventListener("load",()=>{
     chooser.dataset.avFormHide="1";
    }
    $("native-loading").hidden=true;nativeFrame.setAttribute("aria-busy","false");
+   if(target.get("avWizard")==="1"&&!wizardOpened){const add=[...main.querySelectorAll("button")].find(b=>/^(Add New Camera|Add camera|Adicionar nova câmara|Adicionar câmara|Adicionar nova câmera|Adicionar câmera)$/i.test(b.textContent.trim()));if(add&&!add.disabled){wizardOpened=true;add.click();}}
   };
   if(nativeWatch)nativeWatch.disconnect();nativeWatch=new MutationObserver(check);nativeWatch.observe(doc.body,{childList:true,subtree:true,characterData:true});check();
   setTimeout(()=>{if(gen===nativeGeneration&&nativeFrame.getAttribute("aria-busy")==="true"){$("native-loading").textContent="Não foi possível confirmar o editor desta câmara. Nenhuma alteração foi efetuada. Volta a selecionar o separador ou verifica o estado da câmara.";}},10000);
@@ -521,6 +523,6 @@ async function load(){const token=++loadToken;cam.disabled=true;try{let r=await 
 cam.onchange=()=>{const next=cam.value;if(next===camera)return;cam.value=camera;requestLeave(()=>{camera=next;cam.value=camera;try{localStorage.setItem("av-hub-camera",camera)}catch{}$("open-live").href="./?avNative=1#"+encodeURIComponent(camera);show();preview()})};
 $("refresh").onclick=()=>requestLeave(()=>void load());
 $("preview-toggle").onclick=()=>{paused=!paused;$("preview-toggle").textContent=paused?"Retomar imagem":"Pausar imagem";if(paused){stopPreview();$("preview-status").textContent="Pré-visualização em pausa."}else preview()};
-document.addEventListener("visibilitychange",preview);window.addEventListener("pagehide",stopPreview);void load().then(()=>{if(new URLSearchParams(location.search).get("mode")==="management")$("manage-list").click();});
+document.addEventListener("visibilitychange",preview);window.addEventListener("pagehide",stopPreview);void load().then(()=>{const mode=new URLSearchParams(location.search).get("mode");if(["management","manual"].includes(mode))openManagement(mode==="manual");});
 })();
 </script></body></html>

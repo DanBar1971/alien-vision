@@ -3,7 +3,7 @@
   "use strict";
   const root = new URL("../", document.currentScript.src);
   const inSettings=()=>location.pathname.replace(/\/$/,"")===new URL("settings",root).pathname.replace(/\/$/,"");
-  const docsURL="https://github.com/DanBar1971/alien-vision/blob/alien-vision-linux-release/docs/ALIEN-VISION-USER-GUIDE.md";
+  const docsURL=new URL("alien-vision-docs.html",root).href;
   function productDocs(){
     for(const a of document.querySelectorAll('a[href]')){
       let u;try{u=new URL(a.href,location.href);}catch{continue;}
@@ -482,7 +482,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
       const key=g.dataset.avSettingsCategory||identify(t);
       if(!key)continue;
       g.dataset.avSettingsCategory=key;h.dataset.avCategoryHeading="1";by[key]=g;
-      if(key==="ai"&&label!==h&&label.childElementCount===0)label.dataset.avAiLabel="1";
+      if(key==="ai"&&label!==h&&label.childElementCount===0){label.dataset.avAiLabel="1";h.setAttribute("aria-label","IA");}
     }
     findNativeCameraMenu();
     if(by.cameras){
@@ -540,7 +540,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
     if (e.target.closest("aside.scrollbar-container,[data-sidebar=sidebar]") && !e.target.closest('[role="menu"],[role="dialog"]')) {if(!canLeavePanel()){e.preventDefault();e.stopImmediatePropagation();return;}closePanel();}
   },true);
   window.addEventListener("message",e=>{
-    if(frame&&e.source===frame.contentWindow&&e.origin===location.origin&&e.data?.type==="av-camera-navigate"&&((active==="cameras"&&e.data.kind==="scanner")||(active==="scanner"&&e.data.kind==="cameras"))){showPanel(e.data.kind,null,"",true,e.data.mode==="management"?"management":"");return;}
+    if(frame&&e.source===frame.contentWindow&&e.origin===location.origin&&e.data?.type==="av-camera-navigate"&&((active==="cameras"&&e.data.kind==="scanner")||(active==="scanner"&&e.data.kind==="cameras"))){showPanel(e.data.kind,null,"",true,["management","manual"].includes(e.data.mode)?e.data.mode:"");return;}
     if(frame && e.source===frame.contentWindow && e.origin===location.origin && active==="start" && e.data?.type==="av-open-settings" && ["scanner","cameras","ptz","facehd","agents","integrations","performance","update"].includes(e.data.kind)){if(avStandalone&&e.data.kind==="agents"||!avStandalone&&["facehd","integrations","update"].includes(e.data.kind))return;showPanel(e.data.kind);return;}
     if(frame && e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==="av-close-panel"&&(e.data.approved===true||canLeavePanel())) closePanel();
   });

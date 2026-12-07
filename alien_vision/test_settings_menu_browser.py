@@ -27,7 +27,7 @@ with sync_playwright() as p:
     expect(page.locator('[data-av-settings-category="ai"]').get_by_role("link",name="Biblioteca de faces")).to_be_visible()
     expect(page.get_by_text("Gerir câmaras",exact=True)).not_to_be_visible()
     expect(page.get_by_text("Primeiros passos",exact=True)).to_have_count(0)
-    expect(page.get_by_role("link",name="Documentação")).to_have_attribute("href","https://github.com/DanBar1971/alien-vision/blob/alien-vision-linux-release/docs/ALIEN-VISION-USER-GUIDE.md")
+    expect(page.get_by_role("link",name="Documentação")).to_have_attribute("href","http://127.0.0.1/alien-vision-docs.html")
     page.get_by_role("button",name="Integrações",exact=True).click()
     expect(page.get_by_role("button",name="NEXO IA",exact=True)).to_be_visible()
     page.get_by_role("button",name="Câmaras",exact=True).click()

@@ -30,7 +30,7 @@ btn.onclick=async()=>{if(!confirm("Pesquisar portas de câmaras na tua rede "+se
 if(avStandalone)$("lab-ha-panel").hidden=true;
 function leaveScanner(mode=""){if(enrolling){$("lab-enroll-status").textContent="Conclui a gravação antes de sair.";return;}stop();if(parent!==window&&new URLSearchParams(location.search).get("embedded")==="1")parent.postMessage({type:"av-camera-navigate",kind:"cameras",mode},location.origin);else location.href="./alien-vision-cameras.html"+(mode?"?mode="+mode:"");}
 $("back-cameras").onclick=()=>leaveScanner();
-$("manual-camera").onclick=()=>leaveScanner("management");
+$("manual-camera").onclick=()=>leaveScanner("manual");
 window.avNavigationState=()=>({busy:enrolling,dirty:!$("lab-tapo-enroll").hidden&&!$("lab-enroll-restart").hidden?[]:!$("lab-tapo-enroll").hidden&&$("lab-enroll-pass").value?["Adição de câmara"]:[]});
 const guides={generic:"RTSP: testa a porta 554 e usa o caminho documentado. ONVIF: confirma o perfil no scanner.",tapo:"TP-Link / Tapo: usa RTSP nos modelos compatíveis ou Tapo Direct em 8800. Nas câmaras a bateria, abre a imagem na app se necessário.",xiaomi:"Vídeo Xiaomi pelo go2rtc: requer configuração e autenticação próprias, por vezes cloud para obter chaves. Portas TCP não confirmam compatibilidade.",esp:"ESP32-CAM: testa as portas HTTP. Configura primeiro o URL MJPEG conhecido no go2rtc.",other:"USB: configura a origem no motor de vídeo. Para HA, testa uma entidade camera.* existente."};
 function guide(){ $("lab-guide").textContent=guides[$("lab-profile").value];$("lab-tapo-panel").hidden=!avStandalone||$("lab-profile").value!=="tapo";$("lab-tapo-pass").value="";if($("lab-profile").value==="tapo")$("lab-path").value="/stream1"; }
