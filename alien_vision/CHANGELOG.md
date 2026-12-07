@@ -1,3 +1,8 @@
+## 0.1.82 — Read-only switch states in OSD
+
+- Allow existing Home Assistant switch entities in OSD discovery and per-camera ordered configuration. Display Ligado/Desligado or — when unavailable, in preview and all existing OSD renderers.
+- No switch service calls, no new control permissions, no changes to physical camera controls. Regression tests cover state transitions, persistent configuration and rejection of switch service calls.
+
 ## 0.1.81 — Reorder individual OSD sensors
 
 - Per-sensor up/down controls with numbered rows, immediate preview and explicit save per camera. Boundary controls remain disabled after requests. Existing sensor labels, positions and other cameras are preserved.

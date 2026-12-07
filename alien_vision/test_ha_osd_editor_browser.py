@@ -5,6 +5,8 @@ ROOT=Path(__file__).parent
 config={"connection":{"configured":True,"mode":"lan","host":"192.168.1.10","port":8123,"tls":False},"cameras":{"Sul":{"position":"bottom-right","items":[{"entity":"binary_sensor.motion","label":"Movimento"},{"entity":"sensor.patio","label":"Temperatura"},{"entity":"sensor.humidity","label":"Humidade"}]}}}
 video={"cameras":{"Sul":{"sources":["Sul_sub"],"source":"Sul_sub","stream":"av_osd_Sul"}}}
 saved=[]
+switch="switch.maquina_lavar_roupa_tomada_1"
+switch_row={"entity":switch,"label":"Máquina lavar roupa","state":"on","unit":"","device_class":"outlet"}
 def handle(route):
     req=route.request
     url=req.url
@@ -17,7 +19,7 @@ def handle(route):
             config["cameras"]["Sul"]={k:v for k,v in body["value"].items() if k!="camera"}
             route.fulfill(json=config)
         elif "view=video" in url:route.fulfill(json=video)
-        elif "view=entities" in url:route.fulfill(json={"entities":[{"entity":"sensor.patio","label":"Pátio","state":"23","unit":"°C","device_class":"temperature"},{"entity":"sensor.humidity","label":"Humidade","state":"69","unit":"%","device_class":"humidity"},{"entity":"binary_sensor.motion","label":"Movimento","state":"off","unit":"","device_class":"motion"}]})
+        elif "view=entities" in url:route.fulfill(json={"entities":[{"entity":"sensor.patio","label":"Pátio","state":"23","unit":"°C","device_class":"temperature"},{"entity":"sensor.humidity","label":"Humidade","state":"69","unit":"%","device_class":"humidity"},{"entity":"binary_sensor.motion","label":"Movimento","state":"off","unit":"","device_class":"motion"},switch_row]})
         elif "view=probe" in url:route.fulfill(json={"video":True,"width":640,"height":480,"frames":12})
         else:route.fulfill(json=config)
     elif "alien-vision-ha.html" in url:route.fulfill(content_type="text/html",body=(ROOT/"alien-vision-ha.html").read_text())
@@ -64,5 +66,19 @@ with sync_playwright() as p:
     page.locator("#probe-video").click()
     expect(page.locator("#probe-status")).to_contain_text("640")
     expect(page.locator("#probe-status")).to_contain_text("12 fotogramas")
+    page.locator("#search").fill(switch)
+    expect(page.locator("#entity")).to_have_value(switch)
+    page.locator("#add").click()
+    expect(page.locator("#preview")).to_contain_text("Máquina lavar roupa: Ligado")
+    page.locator("#save").click()
+    expect(page.locator("#status")).to_contain_text("OSD guardado")
+    assert saved[-1]["action"]=="camera"
+    assert saved[-1]["value"]["items"][-1]=={"entity":switch,"label":"Máquina lavar roupa"}
+    switch_row["state"]="off"
+    page.locator("#reload").click()
+    expect(page.locator("#preview")).to_contain_text("Máquina lavar roupa: Desligado")
+    switch_row["state"]="unavailable"
+    page.locator("#reload").click()
+    expect(page.locator("#preview")).to_contain_text("Máquina lavar roupa: —")
     assert not errors,errors
     browser.close()

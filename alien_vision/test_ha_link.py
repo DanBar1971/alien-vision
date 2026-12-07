@@ -54,6 +54,29 @@ class LinkTests(unittest.TestCase):
             self.assertEqual([x["label"] for x in out["Norte"]["items"]],["Porta","Temperatura"])
             self.assertEqual((out["Sul"]["offset_x"],out["Sul"]["offset_y"]),(-10,5))
 
+    def test_switch_osd_read_only(self):
+        switch="switch.maquina_lavar_roupa_tomada_1"
+        self.raw.append({"entity_id":switch,"state":"on","attributes":{"friendly_name":"Máquina lavar roupa","device_class":"outlet"}})
+        self.pair()
+        item={"entity":switch,"label":"Máquina lavar roupa"}
+        with patch.object(h,"_transport",return_value=self.raw) as transport:
+            self.assertIn(switch,[x["entity"] for x in h.entities()["entities"]])
+            h.save_camera({"camera":"Sul","position":"top-left","items":[item]},self.cams)
+            self.assertEqual(h.read()["cameras"]["Sul"]["items"],[item])
+            for state,expected in (("on","Ligado"),("off","Desligado"),("unknown","—"),("unavailable","—")):
+                self.raw[-1]["state"]=state
+                h.CACHE.update(until=0,data=None)
+                result=h.overlay(self.cams,["Sul","Norte"])["cameras"]
+                self.assertEqual(result["Sul"]["items"],[{"label":item["label"],"value":expected,"unit":""}])
+                self.assertNotIn("Norte",result)
+            for service in ("turn_on","turn_off","toggle"):
+                for domain in ("switch","homeassistant"):
+                    with self.assertRaises(ValueError):
+                        h.request("POST","/services/"+domain+"/"+service,{"entity_id":switch})
+            with self.assertRaises(ValueError):
+                h.request("POST","/states/"+switch,{"state":"on"})
+            self.assertTrue(all(c.args[:2]==("GET","/states") for c in transport.call_args_list))
+
     def test_offsets(self):
         self.pair()
         with patch.object(h,"request",return_value=self.raw):
