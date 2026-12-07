@@ -1,3 +1,9 @@
+## 0.1.76 — Unified Settings
+
+- Integrate ALIEN modules into the existing Settings categories, add Integrations and remove the separate onboarding menu.
+- Open camera editors in place, remove duplicate navigation and the empty legacy diagnostics view. Keep the existing backend and advanced controls.
+- Use ALIEN VISION documentation and improve contrast of active menu categories.
+
 ## 0.1.75 — Automatic Update Channel
 
 - Refresh release discovery automatically on opening the Update Center, subject to the existing host cooldown and verified update state.
