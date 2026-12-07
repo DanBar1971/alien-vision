@@ -59,6 +59,9 @@ def request(method,route,body=None,connection=None):
     if not ((method=="GET" and (route=="/states" or (route.startswith("/states/") and ENTITY.fullmatch(route[8:])))) or
             (method=="POST" and route=="/services/select/select_option" and isinstance(body,dict) and set(body)=={"entity_id","option"} and re.fullmatch(r"select\.[a-z0-9_]{1,120}_white_light",str(body["entity_id"])) and body["option"] in ("keep_open","intelligent"))):
         raise ValueError("Operação HA não permitida.")
+    return _transport(method,route,body,connection)
+
+def _transport(method,route,body=None,connection=None):
     if standalone():
         c=connection if connection is not None else read()["connection"]
         if not c.get("token"):raise ValueError("Associa primeiro o Home Assistant em Integrações.")

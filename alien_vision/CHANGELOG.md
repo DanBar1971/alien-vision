@@ -1,5 +1,7 @@
 ## 0.1.78 — Camera device settings and OSD
 
+- Associate a camera with its existing HA device and expose actual ICSee/Tuya/Tapo settings through the HA integration. Reversible allowlisted number/select/switch controls are writable after confirmation and HA state read-back; other device states are read-only. Native proprietary Tuya/Tapo control remains a separate task.
+
 - Add opt-in derived RTSP stream with sensor text burned into actual H.264 frames. Bounded two-stream initial limit, on-demand transcoding, original detection and recording untouched. Restart application to register the derived stream; use that stream in HA.
 
 - Fix browser OSD positioning relative to the actual video and add dashboard tiles.

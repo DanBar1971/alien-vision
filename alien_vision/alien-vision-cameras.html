@@ -204,7 +204,8 @@ async function cameraControls(kind,epoch){
 async function deviceSettings(epoch){
  const name=camera,root=$("overview"),state={busy:false,dirty:false};directState=state;
  const current=()=>epoch===editorEpoch&&name===camera&&tab==="device";
- const note=directNode("p","Parâmetros gravados na própria câmara, não no NVR. ICSee/Xiongmai DVR-IP: carrega um grupo de cada vez. Tuya e Tapo dependem de protocolos próprios; não são tratados como ICSee só porque transmitem vídeo.",root);
+ const note=directNode("p","Parâmetros da própria câmara, não do NVR. Usa a configuração física ICSee direta ou associa o dispositivo HA desta câmara para consultar os controlos que a integração disponibiliza.",root);
+ directNode("h3","ICSee / Xiongmai — ligação direta DVR-IP",root);
  const form=directNode("div","",root);form.className="av-direct";
  const label=directNode("label","Grupo",form),group=document.createElement("select");
  for(const [k,t] of [["colour","Cor e imagem"],["image","Imagem avançada"],["night","Visão noturna"],["fog","Anti-nevoeiro"],["light","Iluminação física"],["motion","Sensibilidade movimento"]])group.add(new Option(t,k));
@@ -231,6 +232,28 @@ async function deviceSettings(epoch){
  try{data=await directRequest("alien-vision/device-settings?camera="+encodeURIComponent(name)+"&section="+group.value,"GET",null,25000);if(current()){status.textContent=data.status==="readable"?"Valores lidos do dispositivo.":"Consulta: "+data.status;render();}}
  catch(e){if(current())status.textContent=e.message;}finally{state.busy=false;refreshState();}
  };
+ const bridge=directNode("div","",root);directNode("h3","Controlos da câmara através do Home Assistant — ICSee / Tuya / Tapo",bridge);directNode("p","Associa o dispositivo correto. São consultadas apenas as entidades desse dispositivo. Os comandos disponíveis dependem da integração instalada no HA; a confirmação refere-se ao estado HA, não à resposta física independente.",bridge);
+ const discover=directNode("button","Consultar dispositivos HA",bridge),device=document.createElement("select"),assoc=directNode("button","Associar dispositivo",bridge),reload=directNode("button","Atualizar parâmetros HA",bridge),msg=directNode("p","Ainda não consultado.",bridge),list=directNode("div","",bridge);
+ device.setAttribute("aria-label","Dispositivo HA");device.add(new Option("Selecionar dispositivo",""));bridge.insertBefore(device,assoc);assoc.disabled=true;
+ const base="alien-vision/ha-camera-controls",query=base+"?camera="+encodeURIComponent(name);
+ let linked="",options=[];
+ function showHA(d){if(!current())return;linked=d.device||"";list.replaceChildren();if(!linked){msg.textContent="Nenhum dispositivo associado.";return;}
+ const readonly=directNode("details","",list);directNode("summary","Outros parâmetros e estados — só leitura",readonly);
+ for(const row of d.fields||[]){const parent=row.editable?list:readonly,l=directNode("label",row.label+" · ",parent);l.className="av-direct";if(!row.editable){directNode("span",row.value+(row.unit?" "+row.unit:""),l);continue;}
+ let input,read;
+ if(row.kind==="switch"){input=document.createElement("select");input.add(new Option("Desligado","off"));input.add(new Option("Ligado","on"));input.value=row.value;read=()=>input.value;}
+ else if(row.kind==="select"){input=document.createElement("select");for(const v of row.options)input.add(new Option(v,v));input.value=row.value;read=()=>input.value;}
+ else {input=document.createElement("input");input.type="number";input.min=row.minimum;input.max=row.maximum;input.step=row.step;input.value=row.value;read=()=>Number(input.value);}
+ l.append(input);const button=directNode("button","Aplicar via HA",l);button.onclick=async()=>{if(!current()||state.busy||!input.checkValidity()||!input.value)return;const value=read();if(!confirm("Alterar "+row.label+" na câmara "+name+" através do HA?"))return;
+ await action(async()=>{const r=await directRequest(base,"PUT",{action:"change",value:{camera:name,entity:row.entity,expected:row.value,value,confirmed:true}},30000);msg.textContent=r.status==="ha_verified"?"Valor confirmado no HA.":r.status==="conflict"?"Valor mudou; atualiza a consulta.":"Alteração não confirmada. Não repetir automaticamente.";if(r.field){row.value=r.field.value;input.value=row.value;} });};
+ }
+ msg.textContent=(d.fields||[]).length+" parâmetros / estados associados.";
+ }
+ async function action(fn){if(!current()||state.busy)return;state.busy=true;for(const e of [...root.querySelectorAll("button,input,select")])e.disabled=true;
+ try{await fn();}catch(e){if(current())msg.textContent=e.message;}finally{state.busy=false;if(current()){for(const e of [...root.querySelectorAll("button,input,select")])e.disabled=false;assoc.disabled=!options.length;refreshState();}}}
+ discover.onclick=()=>action(async()=>{const d=await directRequest(query+"&discover=true","GET",null,25000);if(!current())return;linked=d.device||"";options=d.devices||[];device.replaceChildren(new Option("Sem associação",""),...options.map(x=>new Option([x.name,x.manufacturer,x.model].filter(Boolean).join(" · "),x.id)));device.value=linked;msg.textContent=options.length+" dispositivos HA. Escolhe o que corresponde a "+name+".";});
+ assoc.onclick=()=>action(async()=>{if(!confirm("Associar "+name+" a "+(device.selectedOptions[0]?.textContent||"nenhum dispositivo")+"?"))return;showHA(await directRequest(base,"PUT",{action:"associate",value:{camera:name,device:device.value,confirmed:true}},30000));});
+ reload.onclick=()=>action(async()=>showHA(await directRequest(query,"GET",null,30000)));
 }
 async function directRequest(path,method="GET",body=null,timeout=15000){
  const options={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(timeout)};

@@ -1,0 +1,138 @@
+"""Read and edit explicitly associated HA camera device settings.
+A fixed device-registry template and service allowlist, not a generic HA proxy.
+ICSee, Tuya, Tapo and other HA camera integrations can expose different fields.
+"""
+import json
+import math
+import re
+import time
+try:
+    from frigate.api import av_ha_link as ha
+except ImportError:
+    import av_ha_link as ha
+
+DEVICE=re.compile(r"[a-f0-9]{32}")
+ENTITY=re.compile(r"(?:number|select|switch|sensor|binary_sensor|camera)\.[a-z0-9_]{1,160}")
+# Stable configuration suffixes, only real entities belonging to the explicitly
+# associated camera device. Network/access/firmware and destructive actions
+# are deliberately read-only. No generic button or service execution.
+EDITABLE={
+ "image_brightness","image_contrast","image_hue","image_saturation","image_flip","image_mirror","picture_flip","picture_mirror","image_anti_flicker","anti_flicker","image_lens_distortion_correction","lens_distortion_correction","image_stabilization","image_noise_reduction_day","image_noise_reduction_night","noise_reduction_day","noise_reduction_night","image_style","anti_fog","anti_fog_level","gain","gain_automatic","auto_gain","exposure_metering","exposure_sensitivity","exposure_time_maximum","max_exposure_time",
+ "day_night_mode","day_night_switch","day_night_sensitivity","night_vision_enhancement","night_vision","starlight_mode","starlight","low_light_fill","ircut_switching","ircut_reverse","ir_filter_switching","ir_filter_reversed","white_light","white_light_mode","white_light_brightness","white_light_duration","spotlight_intensity",
+ "speaker_volume","microphone_volume","microphone_mute","audio_recording","main_stream_audio","sub_stream_audio","status_led","led_indicator","motion_sensitivity","motion_detection_sensitivity","human_detection_sensitivity","motion_alarm_hold_time","motion_alarm_hold","pir_sensitivity","tamper_sensitivity",
+}
+DISCOVERY="""{% set ns = namespace(rows=[], seen=[]) %}{% for s in states.camera %}{% set d = device_id(s.entity_id) %}{% if d and d not in ns.seen %}{% set ns.seen = ns.seen + [d] %}{% set ns.rows = ns.rows + [{'id': d, 'name': device_attr(d,'name_by_user') or device_attr(d,'name') or s.name, 'manufacturer': device_attr(d,'manufacturer'), 'model': device_attr(d,'model')}] %}{% endif %}{% endfor %}{{ ns.rows | to_json }}"""
+
+def template(source):
+    return ha._transport("POST","/template",{"template":source})
+
+def devices():
+    raw=template(DISCOVERY)
+    if not isinstance(raw,list):raise ValueError("Lista de dispositivos HA inválida.")
+    return [{"id":x["id"],"name":str(x.get("name") or "")[:100],"manufacturer":str(x.get("manufacturer") or "")[:80],"model":str(x.get("model") or "")[:80]} for x in raw[:500] if isinstance(x,dict) and isinstance(x.get("id"),str) and DEVICE.fullmatch(x["id"])]
+
+def connection_id():
+    return ha.connection_id() if ha.standalone() else "supervisor"
+
+def association(name):
+    row=ha.read().get("device_controls",{}).get(name,{})
+    return row.get("device","") if isinstance(row,dict) and row.get("connection_id")==connection_id() and connection_id() else ""
+
+def device_entities(device):
+    if not isinstance(device,str) or not DEVICE.fullmatch(device):raise ValueError("Dispositivo inválido.")
+    # Only a validated hex ID is interpolated, no browser-provided template.
+    result=template("{{ device_entities('"+device+"') | list | to_json }}")
+    if not isinstance(result,list):raise ValueError("Entidades HA indisponíveis.")
+    return {e for e in result[:1000] if isinstance(e,str) and ENTITY.fullmatch(e)}
+
+def field(row,allowed):
+    if not isinstance(row,dict):return None
+    e=row.get("entity_id","")
+    if e not in allowed or not ENTITY.fullmatch(e):return None
+    a=row.get("attributes") or {};v=row.get("state","unknown")
+    if not isinstance(a,dict) or not isinstance(v,str):return None
+    domain=e.split(".")[0]
+    # The longest matching suffix is not material: all entries are explicit.
+    editable=domain in ("switch","number","select") and any(e.split(".")[1].endswith("_"+k) or e.split(".")[1]==k for k in EDITABLE) and v not in ("unknown","unavailable")
+    out={"entity":e,"label":str(a.get("friendly_name") or e)[:100],"value":v[:120],"unit":str(a.get("unit_of_measurement") or "")[:20],"kind":domain,"editable":editable}
+    if domain=="switch":out["editable"]=editable and v in ("on","off")
+    elif domain=="select":
+        opts=a.get("options")
+        out["options"]=[x for x in opts[:100] if isinstance(x,str) and len(x)<=120] if isinstance(opts,list) else []
+        out["editable"]=editable and v in out["options"]
+    elif domain=="number":
+        bounds=[a.get(k) for k in ("min","max","step")]
+        if not all(type(x) in (float,int) and math.isfinite(x) for x in bounds) or bounds[2]<=0 or bounds[0]>bounds[1]:
+            out["editable"]=False
+        else:out.update(minimum=bounds[0],maximum=bounds[1],step=bounds[2])
+    return out
+
+def checked_camera(cameras,name):
+    if not isinstance(name,str) or name not in cameras:raise ValueError("Câmara inexistente.")
+
+def public(cameras,name,discover=False):
+    checked_camera(cameras,name)
+    with ha.LOCK:
+        device=association(name)
+        rows=[]
+        if device and not discover:
+            allowed=device_entities(device)
+            raw=ha.request("GET","/states")
+            if not isinstance(raw,list):raise ValueError("Estados HA inválidos.")
+            rows=[r for x in raw[:20000] if (r:=field(x,allowed))]
+        return {"device":device,"devices":devices() if discover else [],"fields":sorted(rows,key=lambda x:(not x["editable"],x["label"].casefold()))}
+
+def associate(cameras,value):
+    if not isinstance(value,dict) or set(value)!={"camera","device","confirmed"} or value["confirmed"] is not True:raise ValueError("Confirma a associação à câmara.")
+    name=value["camera"];device=value["device"];checked_camera(cameras,name)
+    if not isinstance(device,str):raise ValueError("Dispositivo inválido.")
+    with ha.LOCK:
+        cid=connection_id()
+        if not cid:raise ValueError("Configura primeiro a ligação HA.")
+        if device and (not DEVICE.fullmatch(device) or device not in {d["id"] for d in devices()}):
+            raise ValueError("Escolhe um dispositivo de câmara existente no HA.")
+        data=ha.read();mapping=data.get("device_controls",{})
+        if not isinstance(mapping,dict):mapping={}
+        if device:mapping[name]={"device":device,"connection_id":cid}
+        else:mapping.pop(name,None)
+        data["device_controls"]=mapping;ha.write(data)
+        return public(cameras,name)
+
+def change(cameras,value):
+    if not isinstance(value,dict) or set(value)!={"camera","entity","expected","value","confirmed"} or value["confirmed"] is not True:raise ValueError("Confirma a alteração física.")
+    name=value["camera"];entity=value["entity"];checked_camera(cameras,name)
+    if not isinstance(entity,str) or not ENTITY.fullmatch(entity):raise ValueError("Entidade inválida.")
+    with ha.LOCK:
+        device=association(name)
+        if not device:raise ValueError("Associa primeiro o dispositivo HA.")
+        allowed=device_entities(device)
+        if entity not in allowed:raise ValueError("A entidade não pertence à câmara associada.")
+        old=ha._transport("GET","/states/"+entity)
+        f=field(old,allowed)
+        if not f or not f["editable"]:raise ValueError("Este parâmetro não permite alteração neste painel.")
+        if f["value"]!=value["expected"]:return {"status":"conflict","field":f}
+        v=value["value"];domain=f["kind"]
+        body={"entity_id":entity}
+        if domain=="switch":
+            if v not in ("on","off"):raise ValueError("Valor inválido.")
+            route="/services/switch/turn_"+v
+        elif domain=="select":
+            if not isinstance(v,str) or v not in f["options"]:raise ValueError("Opção inválida.")
+            route="/services/select/select_option";body["option"]=v
+        elif domain=="number":
+            if type(v) not in (int,float) or not math.isfinite(v) or not f["minimum"]<=v<=f["maximum"]:raise ValueError("Valor inválido.")
+            q=(v-f["minimum"])/f["step"]
+            if abs(q-round(q))>1e-6:raise ValueError("Valor fora do passo suportado.")
+            route="/services/number/set_value";body["value"]=v
+        else:raise ValueError("Operação não suportada.")
+        # One explicit write, never retry the command. Read back the HA state.
+        try:
+            ha._transport("POST",route,body)
+            for _ in range(3):
+                new=field(ha._transport("GET","/states/"+entity),allowed)
+                if new:
+                    match=math.isclose(float(new["value"]),v,abs_tol=1e-6) if domain=="number" and new["value"] not in ("unknown","unavailable") else new["value"]==v
+                    if match:return {"status":"ha_verified","field":new}
+                time.sleep(.35)
+        except (ValueError,TypeError,OSError):pass
+        return {"status":"unverified"}
