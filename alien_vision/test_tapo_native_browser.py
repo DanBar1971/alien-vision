@@ -2,19 +2,19 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).parent
 js=(root/"av-tapo-panel.js").read_text()
-html='<html><body><main id="panel"></main><script src="/assets/av-tapo-panel-0185.js"></script><script>avTapoPanel(document.getElementById("panel"),"lab")</script></body></html>'
+html='<html><head><meta charset="utf-8"></head><body><main id="panel"></main><script src="/assets/av-tapo-panel-0185.js"></script><script>avTapoPanel(document.getElementById("panel"),"lab")</script></body></html>'
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page()
     calls=[]
-    page.route("**/assets/av-tapo-panel-0185.js",lambda r:r.fulfill(body=js,content_type="application/javascript"))
+    page.route("**/assets/av-tapo-panel-0185.js",lambda r:r.fulfill(body=js,content_type="application/javascript; charset=utf-8"))
     def api(r):
         calls.append(r.request.post_data_json)
         if calls[-1]["action"]=="probe":
             r.fulfill(json={"status":"authenticated","model":"TEST","motor":True,"presets":[],"light":False,"patrol":None,"audio":{"speaker":40,"microphone":None}})
         else:r.fulfill(json={"status":"accepted"})
     page.route("**/api/alien-vision/tapo-native",api)
-    page.route("http://test.local/",lambda r:r.fulfill(body=html,content_type="text/html"))
+    page.route("http://test.local/",lambda r:r.fulfill(body=html,content_type="text/html; charset=utf-8"))
     page.goto("http://test.local/")
     assert not calls
     page.locator('input[type="password"]').fill("secret")
