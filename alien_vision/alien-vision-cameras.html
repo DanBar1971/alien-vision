@@ -146,8 +146,8 @@ else{$("note").textContent="Reconhecimento facial, objetos, matrículas e zonas:
 }
 }
 
-const CONTROL_LABELS={move:"Movimentos PTZ",zoom:"Zoom + / −",focus:"Foco",click:"Mover ao tocar na imagem",presets:"Presets",light:"Iluminação",patrol:"Ronda",sound:"Sons rápidos"};
-const CONTROL_DEFAULTS={move:true,zoom:false,focus:true,click:true,presets:true,light:true,patrol:true,sound:true};
+const CONTROL_LABELS={move:"Movimentos PTZ",zoom:"Zoom + / −",focus:"Foco",click:"Mover ao tocar na imagem",presets:"Presets",light:"Iluminação",patrol:"Ronda",sound:"Sons rápidos",tracking:"Presença e seguimento PTZ"};
+const CONTROL_DEFAULTS={move:true,zoom:false,focus:true,click:true,presets:true,light:true,patrol:true,sound:true,tracking:true};
 const ASPECTS=[["auto","Automática"],["8:9","8:9 — duas lentes"],["16:9","16:9"],["4:3","4:3"],["9:16","9:16"],["1:1","1:1"]];
 function profileInfo(cfg,name){
  const c=cfg.cameras?.[name];if(!c)return null;

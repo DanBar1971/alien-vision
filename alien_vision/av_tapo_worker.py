@@ -8,8 +8,8 @@ import re
 import socket
 import sys
 
-READ={"getDeviceInfo","get_device_info","getPresetConfig","getLdc","getPatrolAction","getPatrolSchedule","getAudioConfig","getTargetTrackConfig","getLensMaskConfig","getNightVisionCapability","getBatteryStatus","getWhitelampStatus","getPersonDetectionConfig","getQuickRespList"}
-WRITE={"motorMove","motorMoveToPreset","setLdc","setPatrolStatus","setSpeakerVolume","setMicrophoneVolume","reverseWhitelampStatus","setTargetTrackConfig","setPersonDetectionConfig","playQuickResp"}
+READ={"getDeviceInfo","get_device_info","getPresetConfig","getLdc","getPatrolAction","getPatrolSchedule","getAudioConfig","getTargetTrackConfig","getLensMaskConfig","getNightVisionCapability","getBatteryStatus","getWhitelampStatus","getPersonDetectionConfig","getQuickRespList","getSmartTrackConfig"}
+WRITE={"motorMove","motorMoveToPreset","setLdc","setPatrolStatus","setSpeakerVolume","setMicrophoneVolume","reverseWhitelampStatus","setTargetTrackConfig","setPersonDetectionConfig","playQuickResp","setSmartTrackConfig"}
 
 def permitted(request,write):
     if request=={"method":"get","motor":{"name":["capability"]}}:return True
@@ -109,6 +109,16 @@ def motor_mode(c):
 def bool_state(value):
     return value=="on" if value in ("on","off") else None
 
+def tracking_state(c):
+    value=bool_state(track(c))
+    if value is not None:return value,None
+    row=dig(read(c.getSmartTrackConfig),"smart_track","smart_track_info")
+    if isinstance(row,dict):
+        for k in ("person_enabled","human_enabled","people_enabled","motion_enabled"):
+            value=bool_state(row.get(k))
+            if value is not None:return value,k
+    return None,None
+
 def person(c):return bool_state(dig(read(c.getPersonDetection),"enabled"))
 
 def quick_sounds(c):
@@ -129,13 +139,13 @@ def inspect(c):
     return {"status":"authenticated","model":clean(dig(row,"device_model") or dig(row,"model")),
         "firmware":clean(dig(row,"sw_version") or dig(row,"fw_ver")),
         "transport":clean(c.transport.method),"motor":motor(c),"motor_mode":motor_mode(c),"presets":presets(c),
-        "light":lamp(c),"patrol":patrol(c),"audio":audio(c),"tracking":bool_state(track(c)),"person":person(c),"sounds":quick_sounds(c)}
+        "light":lamp(c),"patrol":patrol(c),"audio":audio(c),"tracking":tracking_state(c)[0],"person":person(c),"sounds":quick_sounds(c)}
 
 def operation(c,action,value):
     if action=="probe":return inspect(c)
     # No automatic changes to privacy, tracking, or any running patrol.
     if action in ("move","preset","patrol"):
-        if privacy(c)=="on" or (action!="patrol" and (track(c)=="on" or patrol(c) not in (None,"idle"))):
+        if privacy(c)=="on" or (action!="patrol" and (tracking_state(c)[0] is True or patrol(c) not in (None,"idle"))):
             return {"status":"blocked"}
     if action=="move":
         mode=motor_mode(c)
@@ -153,12 +163,13 @@ def operation(c,action,value):
         command=c.reverseWhitelampStatus if method=="toggle" else lambda:c.setForceWhitelampState(value)
     elif action=="patrol":
         if patrol(c) is None:return {"status":"unsupported"}
-        if value and (track(c)=="on" or len(presets(c))<2 or not read(c.getPatrolSchedule)):return {"status":"blocked"}
+        if value and (tracking_state(c)[0] is True or len(presets(c))<2 or not read(c.getPatrolSchedule)):return {"status":"blocked"}
         command=lambda:c.setPatrolStatus(value)
     elif action=="tracking":
-        if bool_state(track(c)) is None:return {"status":"unsupported"}
+        previous,key=tracking_state(c)
+        if previous is None:return {"status":"unsupported"}
         if value and (privacy(c)=="on" or patrol(c)!="idle"):return {"status":"blocked"}
-        command=lambda:c.setAutoTrackTarget(value)
+        command=(lambda:c.setSmartTrackConfig(key,value)) if key else (lambda:c.setAutoTrackTarget(value))
     elif action=="person":
         if person(c) is None:return {"status":"unsupported"}
         command=lambda:c.setPersonDetection(value)
@@ -175,7 +186,7 @@ def operation(c,action,value):
     # Re-read only the relevant setting, never re-send a physical command.
     result={"status":"accepted"}
     if action=="light":result["state"]=lamp(c)
-    elif action=="tracking":result["state"]=bool_state(track(c))
+    elif action=="tracking":result["state"]=tracking_state(c)[0]
     elif action=="person":result["state"]=person(c)
     elif action=="patrol":result["state"]=patrol(c)
     elif action in ("speaker","microphone"):result["state"]=audio(c)[action]

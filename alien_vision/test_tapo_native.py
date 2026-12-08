@@ -58,9 +58,41 @@ class Native(unittest.TestCase):
         self.assertEqual(w.operation(c,"move","left"),{"status":"blocked"})
         c.moveMotor.assert_called_once()
         c.setPatrolStatus.assert_not_called()
-        self.assertEqual(w.operation(c,"light",False),{"status":"accepted"})
+        self.assertEqual(w.operation(c,"light",False),{"status":"accepted","state":True})
         c.setForceWhitelampState.assert_called_once_with(False)
         self.assertFalse(c.allow_write)
+    def test_c610_explicit_motor_trial(self):
+        c=self.camera()
+        c.basicInfo={"device_info":{"basic_info":{"device_model":"C610"}}}
+        c.getMotorCapability.return_value={}
+        self.assertEqual(w.motor_mode(c),"experimental")
+        self.assertEqual(w.operation(c,"move","left"),{"status":"accepted"})
+        c.moveMotor.assert_called_once_with(-5,0)
+    def test_spotlight_toggle_once(self):
+        c=self.camera()
+        c.getWhitelampStatus.return_value={"status":"0"}
+        self.assertEqual(w.operation(c,"light",False),{"status":"accepted","state":False})
+        c.reverseWhitelampStatus.assert_not_called()
+        c.getWhitelampStatus.side_effect=[{"status":"0"},{"status":"1"}]
+        self.assertEqual(w.operation(c,"light",True),{"status":"accepted","state":True})
+        c.reverseWhitelampStatus.assert_called_once()
+    def test_session_scoped_to_admin_cookie_and_camera(self):
+        n.SESSIONS.clear();n.LAST.clear()
+        scope="a"*64;other="b"*64
+        status={"camera":"lab","action":"status","confirmed":True}
+        with patch.object(n,"run_worker",return_value={"status":"authenticated","model":"C610"}) as worker:
+            self.assertEqual(n.session_operation(config(),status,scope)["status"],"login_required")
+            self.assertEqual(n.session_operation(config(),self.body(),scope)["status"],"authenticated")
+            self.assertEqual(n.session_operation(config(),status,scope)["model"],"C610")
+            self.assertEqual(n.session_operation(config(),status,other)["status"],"login_required")
+            n.LAST.clear()
+            worker.return_value={"status":"accepted","state":True}
+            result=n.session_operation(config(),{"camera":"lab","action":"light","value":True,"confirmed":True},scope)
+            self.assertTrue(result["info"]["light"])
+            self.assertEqual(worker.call_args.args[1]["password"],"secret")
+            self.assertEqual(n.session_operation(config(),dict(status,action="disconnect"),scope)["status"],"disconnected")
+            self.assertEqual(n.session_operation(config(),status,scope)["status"],"login_required")
+        n.SESSIONS.clear();n.LAST.clear()
     def test_unsupported(self):
         c=self.camera();c.getMotorCapability.return_value={}
         self.assertEqual(w.operation(c,"move","left"),{"status":"unsupported"})
