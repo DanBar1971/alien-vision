@@ -331,6 +331,21 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   async function openFallback(camera,kind){
     if(active||currentCamera()!==camera)return;
     if(kind==="settings"){showPanel("cameras",null,camera);return;}
+    // Only the configured proprietary Tapo video origin routes to native control.
+    // No camera login happens until the administrator submits the form.
+    if(avStandalone&&typeof window.avTapoPanel==="function"){
+      try{
+        const cfg=await fallbackRequest("config");
+        if(active||currentCamera()!==camera)return;
+        const c=cfg.cameras?.[camera],streams=cfg.go2rtc?.streams||{};
+        const tapo=c&&[camera,...Object.values(c.live?.streams||{})].some(n=>(Array.isArray(streams[n])?streams[n]:[streams[n]]).some(v=>typeof v==="string"&&v.startsWith("tapo://")));
+        if(tapo){
+          const card=modalCard("Controlo nativo — "+camera);
+          window.avTapoPanel(card,camera,kind,()=>card.isConnected&&!active&&currentCamera()===camera);
+          actionButton(card,"Fechar",dismissModal);return;
+        }
+      }catch{if(active||currentCamera()!==camera)return;}
+    }
     if(kind==="sound"){openSounds(camera);return;}
     const titles={move:"PTZ",light:"Iluminação",patrol:"Rondas"};
     const card=modalCard(titles[kind]+" — "+camera),note=document.createElement("p");
