@@ -6,7 +6,7 @@
  window.avTapoPanel=function(parent,camera,kind="all",valid=()=>parent.isConnected,onBusy=()=>{}){
   const panel=node(parent,"section");panel.className="av-direct";
   node(panel,"h3","ALIEN TAPO NATIVE — "+camera);
-  node(panel,"p","Ligação local HTTPS 443, sem Home Assistant. Introduz as credenciais de controlo da câmara (não o hash do vídeo). Para câmaras Tapo Direct, começa com admin e a palavra-passe usada na app Tapo. Nada é guardado.");
+  node(panel,"p","Ligação local HTTPS 443, sem Home Assistant. Introduz as credenciais de controlo da câmara (não o hash do vídeo). Para câmaras Tapo Direct pode ser necessário admin e a palavra-passe da conta Tapo; outros modelos aceitam a conta local da câmara. As credenciais ficam só neste formulário, até o fechares.");
   const ul=node(panel,"label","Utilizador "),user=node(ul,"input");user.value="admin";user.autocomplete="off";user.maxLength=128;
   const pl=node(panel,"label","Palavra-passe "),password=node(pl,"input");password.type="password";password.autocomplete="new-password";password.maxLength=256;
   const status=node(panel,"p","Nenhum pedido enviado.");status.setAttribute("role","status");

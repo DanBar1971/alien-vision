@@ -5,6 +5,7 @@ The explicit allowlist covers one request at a time; no arbitrary RPC or cloud A
 import contextlib
 import json
 import re
+import socket
 import sys
 
 READ={"getDeviceInfo","get_device_info","getPresetConfig","getLdc","getPatrolAction","getPatrolSchedule","getAudioConfig","getTargetTrackConfig","getLensMaskConfig","getNightVisionCapability","getBatteryStatus"}
@@ -125,6 +126,23 @@ def operation(c,action,value):
     finally:c.allow_write=False
     return {"status":"accepted"}
 
+def limit_socket(host):
+    # The worker is dedicated to a single configured IPv4 camera on 443.
+    # No redirect, DNS-derived peer, arbitrary LAN target or cloud connection.
+    def check(sock,address):
+        if sock.family != socket.AF_INET or not isinstance(address,tuple) or len(address)<2 or address[0]!=host or address[1]!=443:
+            raise OSError("Connection outside Tapo control target refused")
+    original_connect=socket.socket.connect
+    original_connect_ex=socket.socket.connect_ex
+    def connect(sock,address):
+        check(sock,address)
+        return original_connect(sock,address)
+    def connect_ex(sock,address):
+        check(sock,address)
+        return original_connect_ex(sock,address)
+    socket.socket.connect=connect
+    socket.socket.connect_ex=connect_ex
+
 def main():
     # Separate dependency directory; never replace the NVR's Python packages.
     sys.path.insert(0,"/opt/av-tapo-deps")
@@ -134,6 +152,7 @@ def main():
         c=None
         try:
             from pytapo import Tapo
+            limit_socket(data["host"])
             Safe=adapter(Tapo)
             c=Safe(data["host"],data["user"],data["password"],controlPort=443,retryStok=False,
                 printDebugInformation=False,printWarnInformation=False)

@@ -22,7 +22,7 @@ def target(config,name):
     if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name) or name not in config.cameras:
         raise ValueError("Câmara inexistente.")
     c=config.cameras[name]
-    if getattr(c,"enabled_in_config",None) is False:
+    if getattr(c,"enabled_in_config",None) is False or getattr(c,"enabled",True) is False:
         raise ValueError("Câmara desativada no NVR.")
     names={name,*getattr(c.live,"streams",{}).values()}
     streams=config.go2rtc.model_dump().get("streams",{}) or {}

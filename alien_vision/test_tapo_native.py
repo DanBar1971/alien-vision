@@ -24,6 +24,13 @@ class Native(unittest.TestCase):
         self.assertFalse(w.permitted(rpc("manualCalibrate"),True))
         self.assertTrue(w.permitted(rpc("motorMove"),True))
         self.assertFalse(w.permitted({"method":"get","system":{"name":["foo"]}},False))
+    def test_upstream_cruise_retry_disabled(self):
+        class Upstream:
+            def executeFunction(self,method,params,retry=False):
+                return retry
+        c=w.adapter(Upstream)()
+        self.assertIs(c.executeFunction("getDeviceInfo",{}),True)
+        self.assertIs(c.executeFunction("motorMove",{}),True)
     def camera(self):
         c=Mock()
         c.getPrivacyMode.return_value={"enabled":"off"}
