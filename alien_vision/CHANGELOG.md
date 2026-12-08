@@ -1,3 +1,9 @@
+## 0.1.86 — Common camera controls and Tapo C610
+
+- Common live toolbar on standalone cameras with consistent PTZ, light, patrol, audio, tracking and settings icons. Existing ONVIF advanced controls remain available. Native Tapo routes to its own adapter; other cameras retain their existing control paths. Unsupported tracking routes to camera settings rather than sending an unverified command.
+- Tapo authentication is reused across panels, scoped to the current authenticated browser cookie and camera IP; credentials are held in bounded server memory for up to eight hours, never stored on disk. Explicit disconnect. Cookie renewal, server restart or expiry can require reauthentication.
+- Authenticated C610 exposes a clearly labelled manual experimental PTZ step when the motor capability getter fails. Query actual spotlight status and toggle once only if needed; add person detection and tracking, existing camera quick responses, where reported. Retain controls after commands, re-read only the relevant state. Real C610 command behavior remains to be tested.
+
 ## 0.1.85 — ALIEN TAPO NATIVE (experimental)
 
 - Linux administrator-only, local Tapo Direct control on HTTPS 443 via isolated PyTapo 3.4.43. Credentials entered explicitly, never persisted; no HA required. Target resolved from configured stream, not client-supplied IP. Read-only capability probe, manual bounded motor step, existing presets, white-light state, existing native patrol and speaker/microphone volume where supported. No implicit cruise cancellation or retry of physical commands. No siren, firmware, privacy or tracking changes. Native two-way audio and Xiaomi protocol drivers remain pending. Device-specific live tests still required.

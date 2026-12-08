@@ -272,8 +272,8 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function actionButton(card,label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;card.append(b);return b;}
   function openModules(){const card=modalCard("Módulos ALIEN VISION");actionButton(card,"Voltar ao vídeo / navegação original",()=>{dismissModal();if(canLeavePanel())closePanel();});for(const [kind,label] of Object.entries(moduleLabels))actionButton(card,label,()=>{dismissModal();showPanel(kind);});actionButton(card,"Fechar",dismissModal);}
   function reconcileMobile(){if(!mobileLaunch||!mobileLaunch.isConnected){mobileLaunch=document.createElement("button");mobileLaunch.type="button";mobileLaunch.className="av-mobile-launch";mobileLaunch.textContent="☰ Câmaras / módulos";mobileLaunch.setAttribute("aria-label","Módulos ALIEN VISION");mobileLaunch.onclick=openModules;document.body.append(mobileLaunch);}mobileLaunch.hidden=!mobileMode();}
-  const CONTROL_LABELS={move:"Movimentos PTZ",zoom:"Zoom + / −",focus:"Foco",click:"Mover ao tocar na imagem",presets:"Presets",light:"Iluminação",patrol:"Ronda",sound:"Sons rápidos"};
-  const defaults={move:true,zoom:false,focus:true,click:true,presets:true,light:true,patrol:true,sound:true};
+  const CONTROL_LABELS={move:"Movimentos PTZ",zoom:"Zoom + / −",focus:"Foco",click:"Mover ao tocar na imagem",presets:"Presets",light:"Iluminação",patrol:"Ronda",sound:"Sons rápidos",tracking:"Presença e seguimento PTZ"};
+  const defaults={move:true,zoom:false,focus:true,click:true,presets:true,light:true,patrol:true,sound:true,tracking:true};
   const prefKey=camera=>"av-camera-controls-v1:"+camera;
   function preferences(camera){try{const raw=JSON.parse(localStorage.getItem(prefKey(camera))||"{}");return Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,typeof raw?.[k]==="boolean"?raw[k]:v]));}catch{return {...defaults};}}
   function controlKind(b){if(b.classList.contains("av-ptz-light"))return "light";if(b.classList.contains("av-ptz-patrol"))return "patrol";if(b.classList.contains("av-quick-sound"))return "sound";const label=(b.getAttribute("aria-label")||"").toLowerCase();if(/zoom/.test(label))return "zoom";if(/foco|focus/.test(label))return "focus";if(/presets?|predefini|preconfigura/.test(label))return "presets";if(/clique|click|toque/.test(label)&&/centr|move|mover/.test(label))return "click";if(/mover|move/.test(label)&&/ptz/.test(label))return "move";return null;}
@@ -347,6 +347,15 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       }catch{if(active||currentCamera()!==camera)return;}
     }
     if(kind==="sound"){openSounds(camera);return;}
+    if(kind==="tracking"){
+      const card=modalCard("Presença e seguimento PTZ — "+camera);
+      const note=document.createElement("p");note.textContent="A deteção e o seguimento ONVIF dependem da configuração e das capacidades da câmara.";
+      card.append(note);actionButton(card,"Configurar esta câmara",()=>{dismissModal();showPanel("cameras",null,camera);});actionButton(card,"Fechar",dismissModal);return;
+    }
+    if(kind==="move"){
+      const native=[...document.querySelectorAll('#pageRoot div[class*="bottom-[10%]"].select-none button')].find(b=>controlKind(b)==="move"&&!b.disabled);
+      if(native){native.click();return;}
+    }
     const titles={move:"PTZ",light:"Iluminação",patrol:"Rondas"};
     const card=modalCard(titles[kind]+" — "+camera),note=document.createElement("p");
     note.textContent="A consultar capacidades…";card.append(note);
@@ -392,11 +401,12 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       }
     }catch(e){if(valid())note.textContent=e.message+" Consulta a configuração da câmara.";}
   }
+  style.textContent+=`#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-quick-sound,#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-ptz-light,#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-ptz-patrol{display:none!important}`;
   function reconcileFallback(){
     const camera=!active?currentCamera():"",page=document.getElementById("pageRoot");
     const native=page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol)');
     if(camera!==fallbackCamera){fallbackCamera=camera;fallbackEpoch++;fallbackValid=false;fallbackChecked=0;fallbackBar?.remove();fallbackBar=null;}
-    if(!camera||!page||native){fallbackBar?.remove();fallbackBar=null;return;}
+    if(!camera||!page||(!avStandalone&&native)){fallbackBar?.remove();fallbackBar=null;return;}
     if(!fallbackValid){
       if(fallbackBusy||Date.now()-fallbackChecked<15000)return;
       fallbackBusy=true;fallbackChecked=Date.now();const epoch=fallbackEpoch;
@@ -407,11 +417,15 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     if(!fallbackBar?.isConnected||fallbackBar.parentElement!==page){
       fallbackBar?.remove();fallbackBar=document.createElement("div");fallbackBar.className="av-independent-toolbar";fallbackBar.setAttribute("role","toolbar");fallbackBar.setAttribute("aria-label","Controlos da câmara");
       fallbackBar.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18% + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:90vw;padding:5px;border-radius:8px;background:#111c;color:#fff";
-      for(const [k,label] of [["move","PTZ"],["light","Luz"],["patrol","Rondas"],["sound","Áudio"],["settings","Configurar"]]){
-        const b=document.createElement("button");b.type="button";b.dataset.avFallback=k;b.textContent=label;b.title=label+" — consultar capacidades";b.style.cssText="padding:8px 10px;border:1px solid #666;border-radius:5px;background:#252525;color:white";b.onclick=e=>{e.preventDefault();e.stopPropagation();openFallback(camera,k);};fallbackBar.append(b);
+      for(const [k,label] of [["move","PTZ"],["light","Luz"],["patrol","Rondas"],["sound","Áudio"],["tracking","Seguimento"],["settings","Configurar"]]){
+        const b=document.createElement("button");b.type="button";b.dataset.avFallback=k;b.setAttribute("aria-label",label);b.title=label;
+        const svg=document.createElementNS(NS,"svg"),path=document.createElementNS(NS,"path");
+        const icons={move:"M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3",light:"M12 2v2m-7 1 1 1M2 12h2m16 0h2m-3-7-1 1M9 18h6m-5 4h4m-5-7a6 6 0 1 1 6 0l-1 2h-4z",patrol:"M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 13-2l2 6M19 16a8 8 0 0 1-13 2l-2-6",sound:"M3 9v6h4l5 4V5L7 9zM16 9a4 4 0 0 1 0 6M19 5a9 9 0 0 1 0 14",tracking:"M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 19a6 6 0 0 1 12 0",settings:"M12 3v3m0 12v3M3 12h3m12 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10"};
+        for(const [a,v] of Object.entries({viewBox:"0 0 24 24",width:"20",height:"20",fill:"none",stroke:"currentColor","stroke-width":"1.8","stroke-linecap":"round","stroke-linejoin":"round"}))svg.setAttribute(a,v);
+        path.setAttribute("d",icons[k]);svg.append(path);b.append(svg);b.style.cssText="min-width:40px;height:40px;padding:8px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #666;border-radius:6px;background:#252525;color:white";b.onclick=e=>{e.preventDefault();e.stopPropagation();openFallback(camera,k);};fallbackBar.append(b);
       }page.append(fallbackBar);
     }
-    for(const b of fallbackBar.querySelectorAll("button")){const hidden=b.dataset.avFallback!=="settings"&&!p[b.dataset.avFallback];if(b.hidden!==hidden)b.hidden=hidden;}
+    for(const b of fallbackBar.querySelectorAll("button")){const hidden=b.dataset.avFallback!=="settings"&&!p[b.dataset.avFallback];if(b.hidden!==hidden)b.hidden=hidden;if(b.style.display!==(hidden?"none":"inline-flex"))b.style.display=hidden?"none":"inline-flex";}
   }
   // A slow ONVIF camera must not look as if it has no PTZ support.
   let ptzStatus=null,ptzCamera="",ptzChecked=0,ptzBusy=false,ptzGeneration=0;

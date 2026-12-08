@@ -8,7 +8,7 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={"width":390,"height":844})
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
-    page.route("**/assets/av-tapo-panel-0185.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
+    page.route("**/assets/av-tapo-panel-0186.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
     page.route("**/alien-vision-cameras.html*",lambda r:r.fulfill(body=html,content_type="text/html"))
     page.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"lab"},{"name":"Norte"},{"name":"MiLab"}]}))
     page.route("**/api/config",lambda r:r.fulfill(json={"cameras":{"lab":{"onvif":{},"live":{"streams":{"Tapo":"lab"}}},"Norte":{"onvif":{"host":"192.168.1.2"}},"MiLab":{"onvif":{},"live":{"streams":{"Xiaomi":"MiLab"}}}},"go2rtc":{"streams":{"lab":["tapo://*:*@192.168.1.96:8800?subtype=0"],"MiLab":["xiaomi://*:*@192.168.1.97?model=chuangmi.camera.046c04"]}}}))
@@ -35,6 +35,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("ALIEN TAPO NATIVE — lab")).to_be_visible()
     expect(page.get_by_text("ICSee / Xiongmai — ligação direta DVR-IP")).to_have_count(0)
     page.get_by_role("button",name="PTZ e rondas").click()
+    expect(page.get_by_role("button",name="Consultar movimentos disponíveis")).to_have_count(0)
     commands=[]
     def ptz(route):
         if route.request.method=="PUT":
@@ -46,9 +47,6 @@ with sync_playwright() as p:
             route.fulfill(json={"device":"a"*32,"directions":[{"direction":"left","integration":"tapo_control","entity":"button.lab_move_left"}]})
     page.route("**/api/alien-vision/ha-camera-controls*",ptz)
     page.on("dialog",lambda d:d.accept())
-    page.get_by_role("button",name="Consultar movimentos disponíveis").click()
-    expect(page.get_by_role("button",name="← Esquerda")).to_be_visible()
-    expect(page.get_by_role("button",name="Direita →")).to_have_count(0)
     page.get_by_role("button",name="Hardware e capacidades").click()
     expect(page.get_by_role("button",name="Testar portas de controlo Tapo")).to_be_visible()
     page.locator("#camera").select_option("MiLab")
