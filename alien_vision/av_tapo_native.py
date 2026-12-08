@@ -11,6 +11,10 @@ import time
 from urllib.parse import urlsplit
 from pathlib import Path
 import ipaddress
+try:
+    from frigate.ptz.av_ptz import invert_direction
+except ModuleNotFoundError:
+    from av_ptz import invert_direction  # standalone unit tests
 
 NETWORKS=tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"))
 LOCK=threading.Lock()
@@ -62,6 +66,7 @@ def validate(config,body):
     elif action=="quick_sound":valid=isinstance(value,str) and re.fullmatch(r"[0-9]{1,8}",value) is not None
     else:valid=type(value) is int and 0<=value<=100
     if not valid:raise ValueError("Valor inválido.")
+    if action=="move":value=invert_direction(name,"move_"+value).removeprefix("move_")
     return ip,{"host":ip,"user":user,"password":password,"action":action,"value":value}
 
 def operate(config,body):

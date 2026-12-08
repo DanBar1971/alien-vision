@@ -13,7 +13,7 @@
   node(login,"p","Autentica uma vez. A autorização é partilhada pelos controlos da câmara neste navegador, durante até 8 horas ou até reiniciar o NVR. Não é gravada no disco.");
   const ul=node(login,"label","Utilizador "),user=node(ul,"input");user.value="admin";user.autocomplete="off";user.maxLength=128;
   const pl=node(login,"label","Palavra-passe "),password=node(pl,"input");password.type="password";password.autocomplete="new-password";password.maxLength=256;
-  for(const i of [user,password])i.style.cssText="background:#202020;color:#fff;border:1px solid #777;border-radius:4px;padding:8px;max-width:100%";
+  for(const i of [user,password])i.style.cssText="background:#202020!important;color:#fff!important;-webkit-text-fill-color:#fff!important;caret-color:white;border:1px solid #777;border-radius:4px;padding:8px;max-width:100%;color-scheme:dark";
   const probe=node(login,"button","Autenticar e consultar capacidades");probe.type="button";
   const controls=node(panel,"div"),tools=node(panel,"div");tools.hidden=true;
   const refresh=node(tools,"button","Atualizar capacidades"),forget=node(tools,"button","Desligar autorização");
@@ -28,7 +28,6 @@
    if(credentials&&(!user.value||!password.value))return;
    if(!["probe","status","disconnect"].includes(action)&&!info)return;
    if(!["probe","status","disconnect","move"].includes(action)&&!confirm("Executar "+action+" em "+camera+"?"))return;
-   if(action==="move"&&info?.motor_mode==="experimental"&&!confirm("Teste de movimento C610: um único passo. Confirma que não há seguimento ou ronda ativos e observa o vídeo."))return;
    enable(true);if(action!=="status")status.textContent="A comunicar diretamente com a câmara…";
    try{
     const body={camera,action,confirmed:true};
@@ -46,14 +45,16 @@
   function btn(parent,label,action,value){const b=node(parent,"button",label);b.type="button";b.onclick=()=>send(action,value);return b;}
   function render(){
    controls.replaceChildren();if(!info)return;
-   if(["all","move","patrol"].includes(kind)){
+   if(["all","move","patrol","presets"].includes(kind)){
     node(controls,"h4","PTZ e presets");
     if(info.motor||info.motor_mode==="experimental"){
      if(info.motor_mode==="experimental")node(controls,"p","C610: movimento manual experimental. Confirma o efeito físico.");
-     const pad=node(controls,"div");pad.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(45px,1fr));gap:5px;max-width:280px;margin:auto";
-     node(pad,"span");btn(pad,"↑ Cima","move","up");node(pad,"span");
-     btn(pad,"← Esquerda","move","left");node(pad,"span","PTZ");btn(pad,"Direita →","move","right");
-     node(pad,"span");btn(pad,"↓ Baixo","move","down");node(pad,"span");
+     if(kind!=="presets"){
+       const pad=node(controls,"div");pad.style.cssText="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:8px 0";
+       for(const [v,label,icon] of [["left","← Esquerda","‹"],["up","↑ Cima","⌃"],["down","↓ Baixo","⌄"],["right","Direita →","›"]]){
+         const b=btn(pad,icon,"move",v);b.setAttribute("aria-label",label);b.title=label;b.style.cssText="width:52px;min-width:40px;height:40px;padding:0;text-align:center;font-size:23px;font-weight:bold";
+       }
+     }
      for(const p of info.presets||[])btn(controls,"Preset: "+p.name,"preset",p.id);
      if(info.preset_supported){const add=node(controls,"button","Guardar posição atual");add.type="button";add.onclick=()=>{const name=prompt("Nome da posição (até 32 caracteres, letras sem acentos, números, espaços, _ ou -)");if(name&&/^[A-Za-z0-9 _-]{1,32}$/.test(name))send("preset_add",name);};}
     }else node(controls,"p","Motor não confirmado pelo protocolo.");

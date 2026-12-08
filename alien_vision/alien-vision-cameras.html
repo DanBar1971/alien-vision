@@ -190,6 +190,26 @@ async function cameraControls(kind,epoch){
     if(!p.tapo||!avStandalone)vendorPTZ(root,name,state,current);return;
   }
   if(kind==="ptz"){
+    if(p.tapo&&avStandalone){
+      const axes=directNode("div","",root);axes.className="av-direct";
+      directNode("h3","Direção dos movimentos PTZ",axes);
+      const note=directNode("p","A consultar preferências…",axes);
+      const d=await directRequest("alien-vision/ptz");if(!current())return;
+      const row=d.cameras?.find(c=>c.name===name);
+      if(row){
+        const values={name,pan:!!row.pan,tilt:!!row.tilt};
+        for(const [axis,label] of [["pan","Inverter esquerda ↔ direita"],["tilt","Inverter cima ↔ baixo"]]){
+          const l=directNode("label","",axes),i=document.createElement("input");i.type="checkbox";i.checked=values[axis];
+          l.append(i,document.createTextNode(label));i.onchange=()=>{values[axis]=i.checked;state.dirty=values.pan!==row.pan||values.tilt!==row.tilt;save.disabled=!state.dirty||state.busy;};
+        }
+        const save=directNode("button","Guardar inversão PTZ",axes);save.type="button";save.disabled=true;
+        save.onclick=async()=>{if(!current()||state.busy)return;state.busy=true;save.disabled=true;const submitted={...values};try{
+          await directRequest("alien-vision/ptz","PUT",{cameras:[submitted]});if(!current())return;
+          row.pan=submitted.pan;row.tilt=submitted.tilt;state.dirty=values.pan!==row.pan||values.tilt!==row.tilt;note.textContent="Guardado. Aplica-se aos próximos movimentos manuais.";
+        }catch(e){if(current())note.textContent=e.message;}finally{state.busy=false;save.disabled=!state.dirty;}};
+        note.textContent="Só altera movimentos manuais; não altera a posição nem os presets.";
+      }else note.textContent="Preferências indisponíveis.";
+    }
     if(p.tapo||p.xiaomi){directNode("p",p.tapo?"O vídeo Tapo Direct funciona; a autenticação nativa de controlo é independente do canal de vídeo. O HA continua opcional.":"O vídeo Xiaomi funciona independentemente do controlo HA. Só são apresentados movimentos publicados pela integração.",root);if(p.tapo&&avStandalone&&typeof window.avTapoPanel==="function")window.avTapoPanel(root,name,"move",current,v=>state.busy=v);else vendorPTZ(root,name,state,current);if(!p.onvif)return;}else if(!p.onvif){directNode("p","Não existe ONVIF configurado. Configura um protocolo compatível antes de ativar comandos.",root);}
     nativeLink("Configuração ONVIF",url("./settings",{page:"cameraOnvif",camera:name,avNative:1,avScoped:1}));
     const b=directNode("button","Abrir vídeo em direto",root);b.onclick=()=>requestLeave(()=>{window.top.location.href=new URL("./#"+encodeURIComponent(name),location.href).href;});
