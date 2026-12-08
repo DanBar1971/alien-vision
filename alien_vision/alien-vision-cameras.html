@@ -194,7 +194,7 @@ async function cameraControls(kind,epoch){
       const axes=directNode("div","",root);axes.className="av-direct";
       directNode("h3","Direção dos movimentos PTZ",axes);
       const note=directNode("p","A consultar preferências…",axes);
-      const d=await directRequest("alien-vision/ptz");if(!current())return;
+      const d=await directRequest("alien-vision/ptz").catch(()=>({cameras:[]}));if(!current())return;
       const row=d.cameras?.find(c=>c.name===name);
       if(row){
         const values={name,pan:!!row.pan,tilt:!!row.tilt};

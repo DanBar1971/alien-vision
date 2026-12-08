@@ -11,6 +11,9 @@ import time
 from urllib.parse import urlsplit
 from pathlib import Path
 import ipaddress
+import hashlib
+import tempfile
+from cryptography.fernet import Fernet, InvalidToken
 try:
     from frigate.ptz.av_ptz import invert_direction
 except ModuleNotFoundError:
@@ -22,6 +25,7 @@ LAST={}
 SESSIONS={}
 SESSION_TTL=8*3600
 SESSION_LIMIT=64
+VAULT=Path("/config/.av-tapo-vault")
 WORKER=Path(__file__).with_name("av_tapo_worker.py")
 ACTIONS={"probe","move","preset","light","patrol","speaker","microphone","tracking","person","quick_sound","preset_add"}
 
@@ -79,7 +83,52 @@ def operate(config,body):
         return run_worker(ip,payload)
     finally:LOCK.release()
 
-def session_operation(config,body,scope):
+def vault_path(owner,name,ip):
+    ident=hashlib.sha256(json.dumps([owner,name,ip],separators=(",",":")).encode()).hexdigest()
+    return VAULT/(ident+".enc")
+
+def atomic_private(path,data):
+    fd,tmp=tempfile.mkstemp(prefix=".tmp-",dir=VAULT)
+    try:
+        with os.fdopen(fd,"wb") as out:
+            out.write(data);out.flush();os.fsync(out.fileno())
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+
+def vault_cipher(create=False):
+    if create:
+        VAULT.mkdir(mode=0o700,parents=False,exist_ok=True)
+        VAULT.chmod(0o700)
+    key=VAULT/"key"
+    if create and not key.exists():
+        if any(VAULT.glob("*.enc")):raise ValueError("Chave de credenciais indisponível.")
+        try:
+            fd=os.open(key,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,"wb") as out:
+                out.write(Fernet.generate_key());out.flush();os.fsync(out.fileno())
+        except FileExistsError:pass
+    return Fernet(key.read_bytes())
+
+def vault_read(owner,name,ip):
+    if not owner:return None
+    path=vault_path(owner,name,ip)
+    if not path.exists():return None
+    try:
+        raw=json.loads(vault_cipher().decrypt(path.read_bytes()))
+        if raw.get("binding")!=[owner,name,ip]:raise ValueError()
+        if not isinstance(raw.get("user"),str) or not isinstance(raw.get("password"),str) or raw.get("info",{}).get("status")!="authenticated":raise ValueError()
+        return raw
+    except (OSError,ValueError,TypeError,InvalidToken):
+        raise ValueError("Credenciais guardadas indisponíveis. Volta a autenticar ou remove a autorização.") from None
+
+def vault_save(owner,name,ip,payload,info):
+    if not owner:return
+    cipher=vault_cipher(True)
+    raw={"binding":[owner,name,ip],"user":payload["user"],"password":payload["password"],"info":info}
+    atomic_private(vault_path(owner,name,ip),cipher.encrypt(json.dumps(raw,separators=(",",":")).encode()))
+
+def session_operation(config,body,scope,owner=None):
     """Scope is an authenticated admin's browser session, not a client-supplied ID."""
     if not isinstance(scope,str) or not re.fullmatch(r"[a-f0-9]{64}",scope):
         raise ValueError("Sessão de administrador necessária.")
@@ -98,13 +147,32 @@ def session_operation(config,body,scope):
         if action in ("status","disconnect"):
             if set(body)!={"camera","action","confirmed"}:raise ValueError("Pedido inválido.")
             if action=="disconnect":
+                if owner:
+                    vault_path(owner,name,ip).unlink(missing_ok=True)
+                    for k,v in list(SESSIONS.items()):
+                        if k[1:]==(name,ip) and v.get("owner")==owner:SESSIONS.pop(k,None)
                 SESSIONS.pop(key,None)
                 return {"status":"disconnected"}
+        saved=None
+        if not current and owner:
+            try:saved=vault_read(owner,name,ip)
+            except ValueError:
+                if action!="probe" or "password" not in body:return {"status":"login_required"}
+            if saved:
+                current={"user":saved["user"],"password":saved["password"],"info":{**saved["info"],"saved":True},"owner":owner,"expires":now+SESSION_TTL}
+                if len(SESSIONS)>=SESSION_LIMIT:SESSIONS.pop(min(SESSIONS,key=lambda k:SESSIONS[k]["expires"]),None)
+                SESSIONS[key]=current
+        if action=="status":
+            if set(body)!={"camera","action","confirmed"}:raise ValueError("Pedido inválido.")
             return dict(current["info"]) if current else {"status":"login_required"}
-        if action=="probe" and set(body)=={"camera","user","password","action","value","confirmed"}:
-            _,payload=validate(config,body)
+        remember=False
+        if action=="probe" and set(body) in ({"camera","user","password","action","value","confirmed"},{"camera","user","password","action","value","confirmed","remember"}):
+            remember=body.get("remember",False)
+            if type(remember) is not bool or (remember and not owner):raise ValueError("Opção de guardar inválida.")
+            _,payload=validate(config,{k:v for k,v in body.items() if k!="remember"})
             # Do not silently retain old credentials after an explicit login.
             SESSIONS.pop(key,None)
+            current=None
         else:
             if set(body)!={"camera","action","value","confirmed"}:raise ValueError("Pedido inválido.")
             if not current:return {"status":"login_required"}
@@ -116,7 +184,16 @@ def session_operation(config,body,scope):
         if data.get("status")=="authenticated":
             if len(SESSIONS)>=SESSION_LIMIT:
                 SESSIONS.pop(min(SESSIONS,key=lambda k:SESSIONS[k]["expires"]),None)
-            SESSIONS[key]={"user":payload["user"],"password":payload["password"],"expires":now+SESSION_TTL,"info":data}
+            persist=remember or bool(current and current["info"].get("saved"))
+            data["saved"]=False
+            if persist:
+                try:
+                    vault_save(owner,name,ip,payload,{**data,"saved":True})
+                    data["saved"]=True
+                except (OSError,ValueError,TypeError):data["save_failed"]=True
+            elif owner:
+                vault_path(owner,name,ip).unlink(missing_ok=True)
+            SESSIONS[key]={"user":payload["user"],"password":payload["password"],"expires":now+SESSION_TTL,"info":data,"owner":owner}
         elif current and data.get("status")=="accepted":
             info=dict(current["info"])
             if "state" in data:
@@ -127,6 +204,9 @@ def session_operation(config,body,scope):
                     info[action]=data["state"]
             current["info"]=info
             data["info"]=info
+            if owner and info.get("saved"):
+                try:vault_save(owner,name,ip,payload,info)
+                except (OSError,ValueError,TypeError):pass
         return data
     finally:
         LOCK.release()

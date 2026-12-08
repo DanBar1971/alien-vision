@@ -824,7 +824,7 @@ def alien_vision_tapo_native(request: AVRequest, body: dict = Body(...)):
         if not token:
             return JSONResponse(status_code=403,content={"message":"Sessão de navegador necessária."})
         scope=hashlib.sha256((request.headers.get("remote-user","")+"\0"+token).encode()).hexdigest()
-        return JSONResponse(content=av_tapo_native.session_operation(request.app.frigate_config,body,scope),headers={"Cache-Control":"no-store"})
+        return JSONResponse(content=av_tapo_native.session_operation(request.app.frigate_config,body,scope,request.headers.get("remote-user")),headers={"Cache-Control":"no-store"})
     except ValueError as err:
         return JSONResponse(status_code=400,content={"message":str(err)},headers={"Cache-Control":"no-store"})
     except (OSError,TypeError,KeyError):

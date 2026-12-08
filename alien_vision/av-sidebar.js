@@ -324,7 +324,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   // Independent live toolbar; do not manufacture an ONVIF DOM element.
   let fallbackBar=null,fallbackCamera="",fallbackEpoch=0,fallbackValid=false,fallbackBusy=false,fallbackChecked=0,fallbackTapo=false,tapoMoveBusy=false;
   async function fallbackRequest(path,method="GET",body=null){
-    const opts={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(25000)};
+    const opts={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(path==="alien-vision/tapo-native"?60000:25000)};
     if(body){opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
     const r=await fetch(new URL("api/"+path,root),opts);if(!r.ok)throw Error("Consulta ou comando indisponível.");return r.json();
   }
@@ -429,6 +429,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     #pageRoot .av-independent-toolbar button:disabled{opacity:.55}
     #pageRoot .av-independent-toolbar .av-tapo-move-status{flex-basis:100%;text-align:center;font-size:11px;color:#ddd}
     #pageRoot:has(.av-tapo-horizontal) .av-camera-toolbar{display:none!important}
+    #pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-quick-sound,#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-ptz-light,#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-ptz-patrol{display:none!important}
   `;
   function reconcileFallback(){
     const camera=!active?currentCamera():"",page=document.getElementById("pageRoot");
@@ -442,10 +443,9 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       return;
     }
     const p=preferences(camera);
-    if(native&&!fallbackTapo&&avStandalone){fallbackBar?.remove();fallbackBar=null;return;}
     if(!fallbackBar?.isConnected||fallbackBar.parentElement!==page){
       fallbackBar?.remove();fallbackBar=document.createElement("div");fallbackBar.className="av-independent-toolbar"+(fallbackTapo?" av-tapo-horizontal":"");fallbackBar.setAttribute("role","toolbar");fallbackBar.setAttribute("aria-label","Controlos da câmara");
-      fallbackBar.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10% + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:90vw;padding:5px;border-radius:8px;background:#111c;color:#fff";
+      fallbackBar.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc("+(fallbackTapo?10:18)+"% + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:90vw;padding:5px;border-radius:8px;background:#111c;color:#fff";
       const items=fallbackTapo?[["sound","Áudio"],["left","Esquerda"],["up","Cima"],["down","Baixo"],["right","Direita"],["presets","Presets"],["patrol","Rondas"],["light","Luz"],["tracking","Seguimento"],["settings","Configurar"]]:[["move","PTZ"],["light","Luz"],["patrol","Rondas"],["sound","Áudio"],["tracking","Seguimento"],["settings","Configurar"]];
       for(const [k,label] of items){
         const b=document.createElement("button");b.type="button";b.dataset.avFallback=k;b.setAttribute("aria-label",label);b.title=label;

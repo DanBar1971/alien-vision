@@ -1,5 +1,5 @@
 /* Common native control panel. Credentials are sent once; server retains
- * authorization only in bounded memory, scoped to authenticated browser cookie. */
+ * authorization in memory or an explicitly enabled encrypted local vault. */
 (() => {
  "use strict";
  const root=new URL("../",document.currentScript.src);
@@ -10,10 +10,11 @@
   node(panel,"h3","ALIEN TAPO NATIVE — "+camera);
   const status=node(panel,"p","A consultar sessão local…");status.setAttribute("role","status");
   const login=node(panel,"div");login.hidden=true;
-  node(login,"p","Autentica uma vez. A autorização é partilhada pelos controlos da câmara neste navegador, durante até 8 horas ou até reiniciar o NVR. Não é gravada no disco.");
+  node(login,"p","Autentica uma vez. Podes guardar as credenciais cifradas no NVR para reutilizar depois de reiniciar. Só este administrador pode utilizar a autorização guardada.");
   const ul=node(login,"label","Utilizador "),user=node(ul,"input");user.value="admin";user.autocomplete="off";user.maxLength=128;
   const pl=node(login,"label","Palavra-passe "),password=node(pl,"input");password.type="password";password.autocomplete="new-password";password.maxLength=256;
   for(const i of [user,password])i.style.cssText="background:#202020!important;color:#fff!important;-webkit-text-fill-color:#fff!important;caret-color:white;border:1px solid #777;border-radius:4px;padding:8px;max-width:100%;color-scheme:dark";
+  const rememberLabel=node(login,"label",""),remember=node(rememberLabel,"input");remember.type="checkbox";remember.checked=true;rememberLabel.append(document.createTextNode(" Guardar credenciais neste NVR"));
   const probe=node(login,"button","Autenticar e consultar capacidades");probe.type="button";
   const controls=node(panel,"div"),tools=node(panel,"div");tools.hidden=true;
   const refresh=node(tools,"button","Atualizar capacidades"),forget=node(tools,"button","Desligar autorização");
@@ -21,7 +22,7 @@
   let busy=false,info=null;
   const messages={busy:"Outro pedido em execução.",cooldown:"Aguarda antes de repetir.",failed:"Não foi possível comunicar com a câmara. Não repetir automaticamente.",command_failed:"O comando não foi confirmado pela câmara. A autorização mantém-se; não repetir automaticamente.",unsupported:"Esta capacidade não foi confirmada pela câmara.",blocked:"Comando recusado: verifica ronda, seguimento, privacidade ou presets.",accepted:"Comando aceite pela câmara. Confirma o efeito físico no vídeo."};
   function enable(flag){busy=flag;onBusy(flag);for(const b of panel.querySelectorAll("button,input,select"))b.disabled=flag;}
-  function connected(d){info=d;login.hidden=true;tools.hidden=false;password.value="";status.textContent="Autenticado localmente · "+(d.model||"modelo não identificado")+(d.firmware&&kind==="all"?" · "+d.firmware:"");render();}
+  function connected(d){info=d;login.hidden=true;tools.hidden=false;password.value="";status.textContent="Autenticado localmente · "+(d.model||"modelo não identificado")+(d.firmware&&kind==="all"?" · "+d.firmware:"")+(d.saved?" · Credenciais guardadas":d.save_failed?" · Não foi possível guardar credenciais":"");render();}
   function disconnected(msg){info=null;login.hidden=false;tools.hidden=true;controls.replaceChildren();status.textContent=msg;}
   async function send(action,value,credentials=false){
    if(busy||!valid())return;
@@ -32,7 +33,7 @@
    try{
     const body={camera,action,confirmed:true};
     if(!["status","disconnect"].includes(action))body.value=value;
-    if(credentials){body.user=user.value;body.password=password.value;}
+    if(credentials){body.user=user.value;body.password=password.value;body.remember=remember.checked;}
     const r=await fetch(new URL("api/alien-vision/tapo-native",root),{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
     const d=await r.json();if(!valid())return;
     if(!r.ok){status.textContent=d.message||"Pedido recusado.";if(action==="status")login.hidden=false;return;}
@@ -66,7 +67,7 @@
   }
   probe.onclick=()=>send("probe",null,true);
   refresh.onclick=()=>send("probe",null);
-  forget.onclick=()=>send("disconnect");
+  forget.onclick=()=>{if(confirm("Remover as credenciais guardadas e desligar a autorização desta câmara?"))send("disconnect");};
   void send("status");
  };
 })();
