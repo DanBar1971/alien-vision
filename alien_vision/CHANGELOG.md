@@ -1,3 +1,8 @@
+## 0.1.85 — ALIEN TAPO NATIVE (experimental)
+
+- Linux administrator-only, local Tapo Direct control on HTTPS 443 via isolated PyTapo 3.4.43. Credentials entered explicitly, never persisted; no HA required. Target resolved from configured stream, not client-supplied IP. Read-only capability probe, manual bounded motor step, existing presets, white-light state, existing native patrol and speaker/microphone volume where supported. No implicit cruise cancellation or retry of physical commands. No siren, firmware, privacy or tracking changes. Native two-way audio and Xiaomi protocol drivers remain pending. Device-specific live tests still required.
+- Physical configuration and live toolbar route Tapo Direct to native panel, with HA bridge optional in hardware and PTZ settings.
+
 ## 0.1.84 — Independent live controls and camera organisation
 
 - General camera settings can disable or re-enable a camera using the existing Frigate enabled flag, without deleting its configuration. Restart the application to apply. Disabled cameras are labelled in the inventory and excluded from Monitor. This is not a hardware power switch.
