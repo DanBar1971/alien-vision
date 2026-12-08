@@ -41,4 +41,14 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Notificações",exact=True).click()
     expect(page.get_by_role("checkbox",name="Ativar notificações")).to_be_checked()
     assert len(writes)==1 and not errors,(writes,errors)
+    page.get_by_role("button",name="Geral",exact=True).click()
+    active=page.get_by_role("checkbox",name="Câmara ativa")
+    expect(active).to_be_checked()
+    page.on("dialog",lambda d:d.accept())
+    active.uncheck()
+    page.get_by_role("button",name="Guardar alterações").click()
+    expect(page.get_by_text("Alterações guardadas para Sul.",exact=False)).to_be_visible()
+    assert writes[-1]["config_data"]=={"cameras":{"Sul":{"enabled":False}}}
+    assert writes[-1]["requires_restart"]==1
+    assert not errors,errors
     browser.close()
