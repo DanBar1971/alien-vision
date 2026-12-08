@@ -49,6 +49,10 @@ with sync_playwright() as p:
     expect(page.get_by_text("Comando aceite pelo HA. Confirma o movimento no vídeo.")).to_be_visible()
     assert commands==[{"action":"ptz","value":{"camera":"lab","device":"a"*32,"direction":"left","entity":"button.lab_move_left","confirmed":True}}]
     page.get_by_role("button",name="Fechar",exact=True).click()
+    page.evaluate("document.getElementById('pageRoot').insertAdjacentHTML('afterbegin', '<div class=\"select-none bottom-[10%]\"><button aria-label=\"Move PTZ\">Move</button></div>')")
+    expect(bar).to_be_visible()
+    for label in ["PTZ","Luz","Rondas","Áudio","Seguimento","Configurar"]:expect(bar.get_by_role("button",name=label,exact=True)).to_be_visible()
+    page.evaluate("document.querySelector('#pageRoot .select-none').remove()")
     page.route("**/api/config",lambda r:r.fulfill(json={"cameras":{"lab":{"onvif":{},"live":{"streams":{"Tapo":"lab"}}}},"go2rtc":{"streams":{"lab":["tapo://*:*@192.168.1.25:8800?subtype=1"]}}}))
     page.route("**/api/alien-vision/tapo-native",lambda r:r.fulfill(json={"status":"login_required"}))
     bar.get_by_role("button",name="Luz",exact=True).click()

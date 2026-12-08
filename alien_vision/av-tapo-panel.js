@@ -55,6 +55,7 @@
      btn(pad,"← Esquerda","move","left");node(pad,"span","PTZ");btn(pad,"Direita →","move","right");
      node(pad,"span");btn(pad,"↓ Baixo","move","down");node(pad,"span");
      for(const p of info.presets||[])btn(controls,"Preset: "+p.name,"preset",p.id);
+     if(info.preset_supported){const add=node(controls,"button","Guardar posição atual");add.type="button";add.onclick=()=>{const name=prompt("Nome da posição (até 32 caracteres, letras sem acentos, números, espaços, _ ou -)");if(name&&/^[A-Za-z0-9 _-]{1,32}$/.test(name))send("preset_add",name);};}
     }else node(controls,"p","Motor não confirmado pelo protocolo.");
    }
    if(["all","light"].includes(kind)){node(controls,"h4","Iluminação");if(typeof info.light==="boolean")btn(controls,info.light?"Desligar luz branca":"Ligar luz branca","light",!info.light);else node(controls,"p","Luz branca não confirmada.");}

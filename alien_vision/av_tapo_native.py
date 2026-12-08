@@ -19,7 +19,7 @@ SESSIONS={}
 SESSION_TTL=8*3600
 SESSION_LIMIT=64
 WORKER=Path(__file__).with_name("av_tapo_worker.py")
-ACTIONS={"probe","move","preset","light","patrol","speaker","microphone","tracking","person","quick_sound"}
+ACTIONS={"probe","move","preset","light","patrol","speaker","microphone","tracking","person","quick_sound","preset_add"}
 
 def target(config,name):
     if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name) or name not in config.cameras:
@@ -58,6 +58,7 @@ def validate(config,body):
     elif action=="move":valid=isinstance(value,str) and value in ("up","down","left","right")
     elif action=="preset":valid=isinstance(value,str) and re.fullmatch(r"[0-9]{1,8}",value) is not None
     elif action in ("light","patrol","tracking","person"):valid=type(value) is bool
+    elif action=="preset_add":valid=isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9 _-]{1,32}",value) is not None
     elif action=="quick_sound":valid=isinstance(value,str) and re.fullmatch(r"[0-9]{1,8}",value) is not None
     else:valid=type(value) is int and 0<=value<=100
     if not valid:raise ValueError("Valor inválido.")
@@ -116,6 +117,7 @@ def session_operation(config,body,scope):
             if "state" in data:
                 if action in ("speaker","microphone"):
                     info["audio"]={**info.get("audio",{}),action:data["state"]}
+                elif action=="preset_add":info["presets"]=data["state"] if isinstance(data["state"],list) else info.get("presets",[])
                 elif action in ("light","patrol","tracking","person"):
                     info[action]=data["state"]
             current["info"]=info

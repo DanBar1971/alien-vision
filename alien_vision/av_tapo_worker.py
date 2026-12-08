@@ -9,7 +9,7 @@ import socket
 import sys
 
 READ={"getDeviceInfo","get_device_info","getPresetConfig","getLdc","getPatrolAction","getPatrolSchedule","getAudioConfig","getTargetTrackConfig","getLensMaskConfig","getNightVisionCapability","getBatteryStatus","getWhitelampStatus","getPersonDetectionConfig","getQuickRespList","getSmartTrackConfig"}
-WRITE={"motorMove","motorMoveToPreset","setLdc","setPatrolStatus","setSpeakerVolume","setMicrophoneVolume","reverseWhitelampStatus","setTargetTrackConfig","setPersonDetectionConfig","playQuickResp","setSmartTrackConfig"}
+WRITE={"motorMove","motorMoveToPreset","setLdc","setPatrolStatus","setSpeakerVolume","setMicrophoneVolume","reverseWhitelampStatus","setTargetTrackConfig","setPersonDetectionConfig","playQuickResp","setSmartTrackConfig","addMotorPostion"}
 
 def permitted(request,write):
     if request=={"method":"get","motor":{"name":["capability"]}}:return True
@@ -71,10 +71,11 @@ def motor(c):
     cap=dig(result,"motor","capability") or dig(result,"result","motor","capability")
     return isinstance(cap,(dict,list)) and bool(cap)
 
-def presets(c):
-    raw=read(c.getPresets)
+def preset_list(raw):
     if not isinstance(raw,dict):return []
-    return [{"id":k,"name":clean(v) or "Preset "+k} for k,v in raw.items() if isinstance(k,str) and re.fullmatch(r"[0-9]{1,8}",k)][:32]
+    return [{"id":str(k),"name":clean(v) or "Preset "+str(k)} for k,v in raw.items() if type(k) in (str,int) and re.fullmatch(r"[0-9]{1,8}",str(k))][:32]
+
+def presets(c):return preset_list(read(c.getPresets))
 
 def patrol(c):
     return clean(dig(read(c.getCruise),"patrol","patrol","action"))
@@ -136,15 +137,17 @@ def quick_sounds(c):
 def inspect(c):
     info=c.basicInfo
     row=dig(info,"device_info","basic_info") or info
+    mode=motor_mode(c)
+    raw_presets=read(c.getPresets)
     return {"status":"authenticated","model":clean(dig(row,"device_model") or dig(row,"model")),
         "firmware":clean(dig(row,"sw_version") or dig(row,"fw_ver")),
-        "transport":clean(c.transport.method),"motor":motor(c),"motor_mode":motor_mode(c),"presets":presets(c),
+        "transport":clean(c.transport.method),"motor":mode=="confirmed","motor_mode":mode,"presets":preset_list(raw_presets),"preset_supported":isinstance(raw_presets,dict),
         "light":lamp(c),"patrol":patrol(c),"audio":audio(c),"tracking":tracking_state(c)[0],"person":person(c),"sounds":quick_sounds(c)}
 
 def operation(c,action,value):
     if action=="probe":return inspect(c)
     # No automatic changes to privacy, tracking, or any running patrol.
-    if action in ("move","preset","patrol"):
+    if action in ("move","preset","preset_add","patrol"):
         if privacy(c)=="on" or (action!="patrol" and (tracking_state(c)[0] is True or patrol(c) not in (None,"idle"))):
             return {"status":"blocked"}
     if action=="move":
@@ -156,6 +159,10 @@ def operation(c,action,value):
     elif action=="preset":
         if not motor_mode(c) or value not in {p["id"] for p in presets(c)}:return {"status":"unsupported"}
         command=lambda:c.setPreset(value,retry=True)
+    elif action=="preset_add":
+        if not motor_mode(c) or not isinstance(read(c.getPresets),dict):return {"status":"unsupported"}
+        # Save current position, never move the camera or delete a preset.
+        command=lambda:c.executeFunction("addMotorPostion",{"preset":{"set_preset":{"name":value,"save_ptz":"1"}}})
     elif action=="light":
         previous,method=lamp_state(c)
         if previous is None:return {"status":"unsupported"}
@@ -185,7 +192,8 @@ def operation(c,action,value):
     finally:c.allow_write=False
     # Re-read only the relevant setting, never re-send a physical command.
     result={"status":"accepted"}
-    if action=="light":result["state"]=lamp(c)
+    if action=="preset_add":result["state"]=presets(c)
+    elif action=="light":result["state"]=lamp(c)
     elif action=="tracking":result["state"]=tracking_state(c)[0]
     elif action=="person":result["state"]=person(c)
     elif action=="patrol":result["state"]=patrol(c)

@@ -68,6 +68,12 @@ class Native(unittest.TestCase):
         self.assertEqual(w.motor_mode(c),"experimental")
         self.assertEqual(w.operation(c,"move","left"),{"status":"accepted"})
         c.moveMotor.assert_called_once_with(-5,0)
+    def test_preset_add_uses_current_position(self):
+        c=self.camera()
+        result=w.operation(c,"preset_add","Porta")
+        self.assertEqual(result["status"],"accepted")
+        c.executeFunction.assert_called_once_with("addMotorPostion",{"preset":{"set_preset":{"name":"Porta","save_ptz":"1"}}})
+        c.moveMotor.assert_not_called()
     def test_spotlight_toggle_once(self):
         c=self.camera()
         c.getWhitelampStatus.return_value={"status":"0"}
