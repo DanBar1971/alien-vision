@@ -8,13 +8,19 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={"width":390,"height":844})
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
-    page.route("**/assets/av-tapo-panel-0186.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
+    page.route("**/assets/av-tapo-panel-0187.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
     page.route("**/alien-vision-cameras.html*",lambda r:r.fulfill(body=html,content_type="text/html"))
     page.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"lab"},{"name":"Norte"},{"name":"MiLab"}]}))
     page.route("**/api/config",lambda r:r.fulfill(json={"cameras":{"lab":{"onvif":{},"live":{"streams":{"Tapo":"lab"}}},"Norte":{"onvif":{"host":"192.168.1.2"}},"MiLab":{"onvif":{},"live":{"streams":{"Xiaomi":"MiLab"}}}},"go2rtc":{"streams":{"lab":["tapo://*:*@192.168.1.96:8800?subtype=0"],"MiLab":["xiaomi://*:*@192.168.1.97?model=chuangmi.camera.046c04"]}}}))
     page.route("**/api/Norte/ptz/info",lambda r:r.fulfill(json={"features":["pt"]}))
     page.route("**/api/*/latest.jpg?*",lambda r:r.fulfill(status=404))
     page.route("**/alien-vision-scanner.html*",lambda r:r.fulfill(body="<html>Scanner</html>",content_type="text/html"))
+    axes={"name":"lab","pan":False,"tilt":False,"onvif":False,"mode":"auto"}
+    def axis_api(r):
+        if r.request.method=="PUT":axes.update(r.request.post_data_json["cameras"][0])
+        r.fulfill(json={"cameras":[axes]})
+    page.route("**/api/alien-vision/ptz",axis_api)
+    page.route("**/api/alien-vision/tapo-native",lambda r:r.fulfill(json={"status":"login_required"}))
     page.goto("http://127.0.0.1/alien-vision-cameras.html")
     page.locator("#camera").select_option("lab")
     page.get_by_role("button",name="Botões e proporção").click()
@@ -30,6 +36,10 @@ with sync_playwright() as p:
     page.get_by_role("button",name="PTZ e rondas").click()
     expect(page.get_by_text("O vídeo Tapo Direct funciona",exact=False)).to_be_visible()
     assert not page.locator("#native-frame").get_attribute("src")
+    page.get_by_role("checkbox",name="Inverter esquerda ↔ direita").check()
+    page.get_by_role("button",name="Guardar inversão PTZ").click()
+    expect(page.get_by_text("Guardado. Aplica-se aos próximos movimentos manuais.")).to_be_visible()
+    assert axes["pan"] is True and axes["tilt"] is False
     expect(page.get_by_text("ALIEN TAPO NATIVE — lab")).to_be_visible()
     page.get_by_role("button",name="Configuração física").click()
     expect(page.get_by_text("ALIEN TAPO NATIVE — lab")).to_be_visible()

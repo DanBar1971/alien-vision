@@ -3,14 +3,14 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).parent
 js=(root/"av-sidebar.js").read_text().replace("const avStandalone = false;","const avStandalone = true;")
-html='''<html><head><meta charset="utf-8"></head><body><aside class="scrollbar-container"><div><a href="/">Home</a><div><a href="/">Live</a></div></div></aside><div id="pageRoot"><div class="select-none bottom-[10%]"><button aria-label="Move PTZ">Move</button></div></div><script src="/assets/av-tapo-panel-0186.js"></script><script src="/assets/av-sidebar.js"></script></body></html>'''
+html='''<html><head><meta charset="utf-8"></head><body><aside class="scrollbar-container"><div><a href="/">Home</a><div><a href="/">Live</a></div></div></aside><div id="pageRoot"><div class="select-none bottom-[10%]"><button aria-label="Move PTZ">Move</button></div></div><script src="/assets/av-tapo-panel-0187.js"></script><script src="/assets/av-sidebar.js"></script></body></html>'''
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1200,"height":850})
     calls=[]; errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.on("request",lambda r:calls.append(r.url))
-    page.route("**/assets/av-tapo-panel-0186.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
+    page.route("**/assets/av-tapo-panel-0187.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
     page.route("**/assets/av-sidebar.js",lambda r:r.fulfill(body=js,content_type="application/javascript; charset=utf-8"))
     page.route("**/api/alien-vision/camera-manager",lambda r:r.fulfill(json={"cameras":[{"name":"lab","hardware_cache":{"capabilities":{"talk":True}}}]}))
     page.route("**/api/alien-vision/audio/library",lambda r:r.fulfill(json={"sounds":[{"name":"teste.mp3","enabled":True}]}))
@@ -56,6 +56,23 @@ with sync_playwright() as p:
     for label in ["PTZ","Luz","Rondas","Áudio","Seguimento","Configurar"]:expect(bar.get_by_role("button",name=label,exact=True)).to_be_visible()
     page.evaluate("document.querySelector('#pageRoot .select-none').remove()")
     page.route("**/api/config",lambda r:r.fulfill(json={"cameras":{"lab":{"onvif":{},"live":{"streams":{"Tapo":"lab"}}}},"go2rtc":{"streams":{"lab":["tapo://*:*@192.168.1.25:8800?subtype=1"]}}}))
+    native_calls=[]
+    def tapo(r):
+        body=r.request.post_data_json;native_calls.append(body)
+        r.fulfill(json={"status":"authenticated","model":"C610","motor_mode":"experimental"} if body["action"]=="status" else {"status":"accepted"})
+    page.route("**/api/alien-vision/tapo-native",tapo)
+    page.reload()
+    bar=page.get_by_role("toolbar",name="Controlos da câmara")
+    expect(bar.locator("[data-av-direction]")).to_have_count(4)
+    assert bar.locator("[data-av-direction]").evaluate_all("(els)=>els.map(e=>e.dataset.avDirection)")==["left","up","down","right"]
+    dialogs=[]
+    page.on("dialog",lambda d:dialogs.append(d.message))
+    bar.get_by_role("button",name="Esquerda",exact=True).click()
+    expect(bar.get_by_text("Movimento aceite.")).to_be_visible()
+    assert [x["action"] for x in native_calls]==["status","move"]
+    assert native_calls[-1]["value"]=="left" and not dialogs
+    assert page.get_by_text("ALIEN TAPO NATIVE — lab").count()==0
+    page.unroute("**/api/alien-vision/tapo-native")
     page.route("**/api/alien-vision/tapo-native",lambda r:r.fulfill(json={"status":"login_required"}))
     bar.get_by_role("button",name="Luz",exact=True).click()
     expect(page.get_by_text("ALIEN TAPO NATIVE — lab")).to_be_visible()
