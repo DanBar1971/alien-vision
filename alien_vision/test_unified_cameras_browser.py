@@ -8,6 +8,7 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={"width":390,"height":844})
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
+    page.route("**/assets/av-tapo-panel-0185.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
     page.route("**/alien-vision-cameras.html*",lambda r:r.fulfill(body=html,content_type="text/html"))
     page.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"lab"},{"name":"Norte"},{"name":"MiLab"}]}))
     page.route("**/api/config",lambda r:r.fulfill(json={"cameras":{"lab":{"onvif":{},"live":{"streams":{"Tapo":"lab"}}},"Norte":{"onvif":{"host":"192.168.1.2"}},"MiLab":{"onvif":{},"live":{"streams":{"Xiaomi":"MiLab"}}}},"go2rtc":{"streams":{"lab":["tapo://*:*@192.168.1.96:8800?subtype=0"],"MiLab":["xiaomi://*:*@192.168.1.97?model=chuangmi.camera.046c04"]}}}))
@@ -18,7 +19,7 @@ with sync_playwright() as p:
     page.locator("#camera").select_option("lab")
     page.get_by_role("button",name="Botões e proporção").click()
     expect(page.get_by_text("TP-Link / Tapo · vídeo Tapo Direct")).to_be_visible()
-    expect(page.get_by_text("Controlos manuais através de PTZ e rondas / integração HA").first).to_be_visible()
+    expect(page.get_by_text("Controlo Tapo Native — autenticação e capacidades necessárias").first).to_be_visible()
     page.get_by_role("checkbox",name="Movimentos PTZ").uncheck()
     page.get_by_role("button",name="Guardar botões e proporção").click()
     assert page.evaluate("JSON.parse(localStorage.getItem('av-camera-controls-v1:lab')).move") is False
@@ -29,6 +30,11 @@ with sync_playwright() as p:
     page.get_by_role("button",name="PTZ e rondas").click()
     expect(page.get_by_text("O vídeo Tapo Direct funciona",exact=False)).to_be_visible()
     assert not page.locator("#native-frame").get_attribute("src")
+    expect(page.get_by_text("ALIEN TAPO NATIVE — lab")).to_be_visible()
+    page.get_by_role("button",name="Configuração física").click()
+    expect(page.get_by_text("ALIEN TAPO NATIVE — lab")).to_be_visible()
+    expect(page.get_by_text("ICSee / Xiongmai — ligação direta DVR-IP")).to_have_count(0)
+    page.get_by_role("button",name="PTZ e rondas").click()
     commands=[]
     def ptz(route):
         if route.request.method=="PUT":

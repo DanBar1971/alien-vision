@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0184.js"
+asset = "/assets/av-sidebar-0185.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -56,6 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
         else:
             raise RuntimeError("nginx smoke test did not start")
         assert 'src="' + prefix + asset + '"' in html, "Ingress script URL not rewritten"
+        assert 'src="' + prefix + '/assets/av-tapo-panel-0185.js"' in html, "Tapo panel ingress URL not rewritten"
         assert 'src="' + prefix + '/assets/av-sensor-osd-0179.js"' in html, "OSD ingress URL not rewritten"
         assert 'src="/BASE_PATH/' not in html or 'src="/BASE_PATH/assets/av-sidebar' not in html
         assert 'window.baseUrl="' + prefix + '/"' in html
