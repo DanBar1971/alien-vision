@@ -26,4 +26,29 @@ with sync_playwright() as p:
     expect(page.locator(".av-ptz-patrol")).to_be_enabled()
     assert not any("/alien-vision/audio/status" in u for u in calls),calls
     assert not errors,errors
+    page.get_by_role("button",name="Fechar",exact=True).click()
+    page.route("**/api/config",lambda r:r.fulfill(json={"cameras":{"lab":{"onvif":{}}}}))
+    commands=[]
+    def bridge(r):
+        if r.request.method=="PUT":
+            commands.append(r.request.post_data_json);r.fulfill(json={"status":"ha_accepted"})
+        else:
+            r.fulfill(json={"device":"a"*32,"directions":[{"direction":"left","integration":"tapo_control","entity":"button.lab_move_left"}]})
+    page.route("**/api/alien-vision/ha-camera-controls*",bridge)
+    page.evaluate("document.querySelector('#pageRoot .select-none').remove()")
+    bar=page.get_by_role("toolbar",name="Controlos da câmara")
+    expect(bar).to_be_visible()
+    for label in ["PTZ","Luz","Rondas","Áudio","Configurar"]:expect(bar.get_by_role("button",name=label,exact=True)).to_be_visible()
+    assert not commands
+    bar.get_by_role("button",name="PTZ",exact=True).click()
+    expect(page.get_by_role("button",name="← Esquerda")).to_be_visible()
+    expect(page.get_by_role("button",name="Direita →")).to_have_count(0)
+    page.on("dialog",lambda d:d.accept())
+    page.get_by_role("button",name="← Esquerda").click()
+    expect(page.get_by_text("Comando aceite pelo HA. Confirma o movimento no vídeo.")).to_be_visible()
+    assert commands==[{"action":"ptz","value":{"camera":"lab","device":"a"*32,"direction":"left","entity":"button.lab_move_left","confirmed":True}}]
+    page.get_by_role("button",name="Fechar",exact=True).click()
+    page.evaluate("location.hash='unknown'")
+    expect(bar).to_have_count(0)
+    assert not errors,errors
     browser.close()
