@@ -1,0 +1,65 @@
+import unittest
+from types import SimpleNamespace as NS
+from unittest.mock import Mock,patch
+import av_tapo_native as n
+import av_tapo_worker as w
+
+def config(source="tapo://admin:HASH@192.168.1.25:8800?subtype=1"):
+    return NS(cameras={"lab":NS(live=NS(streams={"Tapo":"lab"}),enabled_in_config=True)},
+        go2rtc=NS(model_dump=lambda:{"streams":{"lab":[source]}}))
+
+class Native(unittest.TestCase):
+    def body(self,action="probe",value=None):
+        return {"camera":"lab","user":"admin","password":"secret","action":action,"value":value,"confirmed":True}
+    def test_scope(self):
+        self.assertEqual(n.validate(config(),self.body())[0],"192.168.1.25")
+        for source in ("rtsp://192.168.1.25","tapo://127.0.0.1:8800","tapo://8.8.8.8:8800","tapo://192.168.1.25:443"):
+            with self.assertRaises(ValueError):n.validate(config(source),self.body())
+        with self.assertRaises(ValueError):n.validate(config(),dict(self.body(),ip="192.168.1.1"))
+        with self.assertRaises(ValueError):n.validate(config(),self.body("move","continuous"))
+    def test_readonly(self):
+        rpc=lambda method:{"method":"multipleRequest","params":{"requests":[{"method":method}]}}
+        self.assertTrue(w.permitted(rpc("getDeviceInfo"),False))
+        self.assertFalse(w.permitted(rpc("setPatrolStatus"),False))
+        self.assertFalse(w.permitted(rpc("manualCalibrate"),True))
+        self.assertTrue(w.permitted(rpc("motorMove"),True))
+        self.assertFalse(w.permitted({"method":"get","system":{"name":["foo"]}},False))
+    def camera(self):
+        c=Mock()
+        c.getPrivacyMode.return_value={"enabled":"off"}
+        c.getAutoTrackTarget.return_value={"enabled":"off"}
+        c.getCruise.return_value={"patrol":{"patrol":{"action":"idle"}}}
+        c.getMotorCapability.return_value={"motor":{"capability":{"x":"1"}},"error_code":0}
+        c.getForceWhitelampState.return_value=True
+        c.getPresets.return_value={"1":"A","2":"B"}
+        c.getAudioConfig.return_value={"audio_config":{"speaker":{"volume":"40"},"microphone":{"volume":"20"}}}
+        c.basicInfo={"device_info":{"basic_info":{"device_model":"C200","sw_version":"1.0"}}}
+        c.transport.method="tpap"
+        return c
+    def test_probe_never_writes(self):
+        c=self.camera()
+        result=w.operation(c,"probe",None)
+        self.assertEqual(result["status"],"authenticated")
+        self.assertTrue(result["motor"])
+        self.assertTrue(result["light"])
+        c.moveMotor.assert_not_called();c.setPatrolStatus.assert_not_called();c.setForceWhitelampState.assert_not_called()
+    def test_commands(self):
+        c=self.camera()
+        self.assertEqual(w.operation(c,"move","left"),{"status":"accepted"})
+        c.moveMotor.assert_called_once_with(-5,0)
+        c.getCruise.return_value={"patrol":{"patrol":{"action":"moving"}}}
+        self.assertEqual(w.operation(c,"move","left"),{"status":"blocked"})
+        c.moveMotor.assert_called_once()
+        c.setPatrolStatus.assert_not_called()
+        self.assertEqual(w.operation(c,"light",False),{"status":"accepted"})
+        c.setForceWhitelampState.assert_called_once_with(False)
+        self.assertFalse(c.allow_write)
+    def test_unsupported(self):
+        c=self.camera();c.getMotorCapability.return_value={}
+        self.assertEqual(w.operation(c,"move","left"),{"status":"unsupported"})
+        c.moveMotor.assert_not_called()
+        c.getForceWhitelampState.return_value=None
+        self.assertEqual(w.operation(c,"light",True),{"status":"unsupported"})
+        c.setForceWhitelampState.assert_not_called()
+
+if __name__=="__main__":unittest.main()

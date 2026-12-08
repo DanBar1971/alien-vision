@@ -1,0 +1,146 @@
+"""Subprocess-only Tapo adapter, PyTapo 3.4.43 (MIT).
+Do not use the library's automatic cruise cancellation or retry a physical write.
+The explicit allowlist covers one request at a time; no arbitrary RPC or cloud API.
+"""
+import contextlib
+import json
+import re
+import sys
+
+READ={"getDeviceInfo","get_device_info","getPresetConfig","getLdc","getPatrolAction","getPatrolSchedule","getAudioConfig","getTargetTrackConfig","getLensMaskConfig","getNightVisionCapability","getBatteryStatus"}
+WRITE={"motorMove","motorMoveToPreset","setLdc","setPatrolStatus","setSpeakerVolume","setMicrophoneVolume"}
+
+def permitted(request,write):
+    if request=={"method":"get","motor":{"name":["capability"]}}:return True
+    if not isinstance(request,dict) or request.get("method")!="multipleRequest":return False
+    rows=request.get("params",{}).get("requests",[])
+    return isinstance(rows,list) and len(rows)==1 and isinstance(rows[0],dict) and (rows[0].get("method") in READ or (write and rows[0].get("method") in WRITE))
+
+def adapter(Tapo):
+    class SafeTapo(Tapo):
+        allow_write=False
+        def executeFunction(self,method,params,retry=False):
+            # Upstream error -64303 triggers setCruise(False) unless retry=True.
+            return super().executeFunction(method,params,True)
+        def performRequest(self,requestData,loginRetryCount=0):
+            if not permitted(requestData,self.allow_write):raise RuntimeError("RPC refused")
+            rows=requestData.get("params",{}).get("requests",[])
+            write=bool(rows and rows[0].get("method") in WRITE)
+            t=self.transport
+            self.asyncHandler.executeAsyncExecutorJob(t.authenticate)
+            if write and t.method=="tpap":
+                # TPAP's normal send retries even after an uncertain network
+                # result. Use one authenticated round-trip, not that retry path.
+                async def once():
+                    async with t._getLock():
+                        if not t._loggedIn():raise RuntimeError("Session expired")
+                        return await t._runBlocking(t._roundTrip,json.dumps(requestData,separators=(",",":")).encode())
+                reply=self.asyncHandler.executeAsyncExecutorJob(once)
+            else:
+                if write and t.method not in ("pytapo","klap"):raise RuntimeError("Unsupported write transport")
+                async def once():
+                    return await t.send(requestData,retry=10)
+                reply=self.asyncHandler.executeAsyncExecutorJob(once)
+            if not isinstance(reply,dict) or reply.get("error_code",0)!=0:raise RuntimeError("Camera refused")
+            return reply
+    return SafeTapo
+
+def read(call):
+    try:return call()
+    except Exception:return None
+
+def dig(value,*keys):
+    for k in keys:
+        if not isinstance(value,dict):return None
+        value=value.get(k)
+    return value
+
+def clean(value):
+    return value if isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9_. -]{1,80}",value) else None
+
+def volume(value):
+    if type(value) is int:return value if 0<=value<=100 else None
+    if isinstance(value,str) and re.fullmatch(r"[0-9]{1,3}",value):
+        n=int(value)
+        return n if 0<=n<=100 else None
+    return None
+
+def motor(c):
+    result=read(c.getMotorCapability)
+    cap=dig(result,"motor","capability") or dig(result,"result","motor","capability")
+    return isinstance(cap,dict) and bool(cap)
+
+def presets(c):
+    raw=read(c.getPresets)
+    if not isinstance(raw,dict):return []
+    return [{"id":k,"name":clean(v) or "Preset "+k} for k,v in raw.items() if isinstance(k,str) and re.fullmatch(r"[0-9]{1,8}",k)][:32]
+
+def patrol(c):
+    return clean(dig(read(c.getCruise),"patrol","patrol","action"))
+
+def audio(c):
+    raw=dig(read(c.getAudioConfig),"audio_config")
+    return {"speaker":volume(dig(raw,"speaker","volume")),"microphone":volume(dig(raw,"microphone","volume"))}
+
+def privacy(c):return dig(read(c.getPrivacyMode),"enabled")
+def track(c):return dig(read(c.getAutoTrackTarget),"enabled")
+def lamp(c):
+    value=read(c.getForceWhitelampState)
+    return value if type(value) is bool else None
+
+def inspect(c):
+    info=c.basicInfo
+    row=dig(info,"device_info","basic_info") or info
+    return {"status":"authenticated","model":clean(dig(row,"device_model") or dig(row,"model")),
+        "firmware":clean(dig(row,"sw_version") or dig(row,"fw_ver")),
+        "transport":clean(c.transport.method),"motor":motor(c),"presets":presets(c),
+        "light":lamp(c),"patrol":patrol(c),"audio":audio(c)}
+
+def operation(c,action,value):
+    if action=="probe":return inspect(c)
+    # No automatic changes to privacy, tracking, or any running patrol.
+    if action in ("move","preset","patrol"):
+        if privacy(c)=="on" or (action!="patrol" and (track(c)=="on" or patrol(c) not in (None,"idle"))):
+            return {"status":"blocked"}
+    if action=="move":
+        if not motor(c):return {"status":"unsupported"}
+        args={"up":(0,5),"down":(0,-5),"left":(-5,0),"right":(5,0)}[value]
+        command=lambda:c.moveMotor(*args)
+    elif action=="preset":
+        if not motor(c) or value not in {p["id"] for p in presets(c)}:return {"status":"unsupported"}
+        command=lambda:c.setPreset(value,retry=True)
+    elif action=="light":
+        if lamp(c) is None:return {"status":"unsupported"}
+        command=lambda:c.setForceWhitelampState(value)
+    elif action=="patrol":
+        if patrol(c) is None:return {"status":"unsupported"}
+        if value and (track(c)=="on" or len(presets(c))<2 or not read(c.getPatrolSchedule)):return {"status":"blocked"}
+        command=lambda:c.setPatrolStatus(value)
+    elif action in ("speaker","microphone"):
+        if audio(c)[action] is None:return {"status":"unsupported"}
+        command=lambda:c.setSpeakerVolume(value) if action=="speaker" else c.setMicrophone(volume=value)
+    else:return {"status":"unsupported"}
+    c.allow_write=True
+    try:command()
+    finally:c.allow_write=False
+    return {"status":"accepted"}
+
+def main():
+    # Separate dependency directory; never replace the NVR's Python packages.
+    sys.path.insert(0,"/opt/av-tapo-deps")
+    data=json.loads(sys.stdin.read(8192))
+    result={"status":"failed"}
+    with contextlib.redirect_stdout(sys.stderr):
+        c=None
+        try:
+            from pytapo import Tapo
+            Safe=adapter(Tapo)
+            c=Safe(data["host"],data["user"],data["password"],controlPort=443,retryStok=False,
+                printDebugInformation=False,printWarnInformation=False)
+            result=operation(c,data["action"],data["value"])
+        except Exception:pass
+        finally:
+            if c is not None:read(c.close)
+    print(json.dumps(result,separators=(",",":")))
+
+if __name__=="__main__":main()
