@@ -1,42 +1,70 @@
-/* Native Tapo panel. Password is kept only in the open form, never localStorage. */
+/* Common native control panel. Credentials are sent once; server retains
+ * authorization only in bounded memory, scoped to authenticated browser cookie. */
 (() => {
  "use strict";
  const root=new URL("../",document.currentScript.src);
  const node=(parent,tag,text="")=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;};
  window.avTapoPanel=function(parent,camera,kind="all",valid=()=>parent.isConnected,onBusy=()=>{}){
   const panel=node(parent,"section");panel.className="av-direct";
+  panel.style.cssText="max-width:100%;margin:0;padding:10px;border:0";
   node(panel,"h3","ALIEN TAPO NATIVE — "+camera);
-  node(panel,"p","Ligação local HTTPS 443, sem Home Assistant. Introduz as credenciais de controlo da câmara (não o hash do vídeo). Para câmaras Tapo Direct pode ser necessário admin e a palavra-passe da conta Tapo; outros modelos aceitam a conta local da câmara. As credenciais ficam só neste formulário, até o fechares.");
-  const ul=node(panel,"label","Utilizador "),user=node(ul,"input");user.value="admin";user.autocomplete="off";user.maxLength=128;
-  const pl=node(panel,"label","Palavra-passe "),password=node(pl,"input");password.type="password";password.autocomplete="new-password";password.maxLength=256;
-  const status=node(panel,"p","Nenhum pedido enviado.");status.setAttribute("role","status");
-  const probe=node(panel,"button","Autenticar e consultar capacidades"),controls=node(panel,"div");
+  const status=node(panel,"p","A consultar sessão local…");status.setAttribute("role","status");
+  const login=node(panel,"div");login.hidden=true;
+  node(login,"p","Autentica uma vez. A autorização é partilhada pelos controlos da câmara neste navegador, durante até 8 horas ou até reiniciar o NVR. Não é gravada no disco.");
+  const ul=node(login,"label","Utilizador "),user=node(ul,"input");user.value="admin";user.autocomplete="off";user.maxLength=128;
+  const pl=node(login,"label","Palavra-passe "),password=node(pl,"input");password.type="password";password.autocomplete="new-password";password.maxLength=256;
+  for(const i of [user,password])i.style.cssText="background:#202020;color:#fff;border:1px solid #777;border-radius:4px;padding:8px;max-width:100%";
+  const probe=node(login,"button","Autenticar e consultar capacidades");probe.type="button";
+  const controls=node(panel,"div"),tools=node(panel,"div");tools.hidden=true;
+  const refresh=node(tools,"button","Atualizar capacidades"),forget=node(tools,"button","Desligar autorização");
+  refresh.type=forget.type="button";
   let busy=false,info=null;
-  const messages={busy:"Outro pedido em execução.",cooldown:"Aguarda antes de repetir a autenticação.",failed:"Não foi possível autenticar ou completar o pedido. Não repetir automaticamente; verifica as credenciais e se a câmara está acordada.",unsupported:"Esta capacidade não foi confirmada pela câmara.",blocked:"Comando recusado: verifica ronda, seguimento, privacidade ou presets.",accepted:"Comando aceite pela câmara. Confirma o efeito físico no vídeo."};
+  const messages={busy:"Outro pedido em execução.",cooldown:"Aguarda antes de repetir.",failed:"Não foi possível concluir o pedido. Não repetir automaticamente.",unsupported:"Esta capacidade não foi confirmada pela câmara.",blocked:"Comando recusado: verifica ronda, seguimento, privacidade ou presets.",accepted:"Comando aceite pela câmara. Confirma o efeito físico no vídeo."};
   function enable(flag){busy=flag;onBusy(flag);for(const b of panel.querySelectorAll("button,input,select"))b.disabled=flag;}
-  async function send(action,value){
-   if(busy||!valid()||!user.value||!password.value)return;
-   if(action!=="probe"&&!confirm("Executar "+action+" em "+camera+"? Confirma que não existe outro controlo ou ronda em conflito."))return;
-   enable(true);status.textContent="A comunicar diretamente com a câmara…";
+  function connected(d){info=d;login.hidden=true;tools.hidden=false;password.value="";status.textContent="Autenticado localmente · "+(d.model||"modelo não identificado")+(d.firmware&&kind==="all"?" · "+d.firmware:"");render();}
+  function disconnected(msg){info=null;login.hidden=false;tools.hidden=true;controls.replaceChildren();status.textContent=msg;}
+  async function send(action,value,credentials=false){
+   if(busy||!valid())return;
+   if(credentials&&(!user.value||!password.value))return;
+   if(!["probe","status","disconnect"].includes(action)&&!info)return;
+   if(!["probe","status","disconnect","move"].includes(action)&&!confirm("Executar "+action+" em "+camera+"?"))return;
+   if(action==="move"&&info?.motor_mode==="experimental"&&!confirm("Teste de movimento C610: um único passo. Confirma que não há seguimento ou ronda ativos e observa o vídeo."))return;
+   enable(true);if(action!=="status")status.textContent="A comunicar diretamente com a câmara…";
    try{
-    const r=await fetch(new URL("api/alien-vision/tapo-native",root),{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},body:JSON.stringify({camera,user:user.value,password:password.value,action,value,confirmed:true}),signal:AbortSignal.timeout(60000)});
+    const body={camera,action,confirmed:true};
+    if(!["status","disconnect"].includes(action))body.value=value;
+    if(credentials){body.user=user.value;body.password=password.value;}
+    const r=await fetch(new URL("api/alien-vision/tapo-native",root),{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
     const d=await r.json();if(!valid())return;
-    if(!r.ok){status.textContent=d.message||"Pedido recusado.";return;}
-    if(d.status==="authenticated"){info=d;status.textContent="Autenticado localmente · "+(d.model||"modelo não identificado")+(d.firmware?" · firmware "+d.firmware:"")+(d.transport?" · "+d.transport:"");render();}
-    else{status.textContent=messages[d.status]||"Resposta não confirmada.";if(d.status==="accepted"){info=null;controls.replaceChildren();node(controls,"p","Consulta novamente para atualizar o estado antes de outro comando.");}}
-   }catch{if(valid())status.textContent="Ligação não confirmada. Não repetir automaticamente.";}finally{enable(false);}
+    if(!r.ok){status.textContent=d.message||"Pedido recusado.";if(action==="status")login.hidden=false;return;}
+    if(d.status==="authenticated")connected(d);
+    else if(d.status==="login_required"||d.status==="disconnected")disconnected(d.status==="disconnected"?"Autorização desligada.":"Autentica a câmara uma vez para utilizar todos os controlos.");
+    else if(d.status==="accepted"){if(d.info)info=d.info;render();status.textContent=messages.accepted;if("state" in d&&d.state===null)status.textContent+=" Estado não confirmado; atualiza capacidades.";}
+    else{status.textContent=messages[d.status]||"Resposta não confirmada.";if(d.status==="failed"){password.value="";disconnected(messages.failed+" Autentica novamente se necessário.");}else if(action==="status")login.hidden=false;}
+   }catch{if(valid()){status.textContent="Ligação não confirmada. Não repetir automaticamente.";if(action==="status")login.hidden=false;}}finally{enable(false);}
   }
   function btn(parent,label,action,value){const b=node(parent,"button",label);b.type="button";b.onclick=()=>send(action,value);return b;}
   function render(){
    controls.replaceChildren();if(!info)return;
    if(["all","move","patrol"].includes(kind)){
-    node(controls,"h4","PTZ e presets");if(info.motor){for(const [v,t] of [["left","← Esquerda"],["up","↑ Cima"],["down","↓ Baixo"],["right","Direita →"]])btn(controls,t,"move",v);for(const p of info.presets||[])btn(controls,"Preset: "+p.name,"preset",p.id);}else node(controls,"p","Motor não confirmado pelo protocolo.");
+    node(controls,"h4","PTZ e presets");
+    if(info.motor||info.motor_mode==="experimental"){
+     if(info.motor_mode==="experimental")node(controls,"p","C610: movimento manual experimental. Confirma o efeito físico.");
+     const pad=node(controls,"div");pad.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(45px,1fr));gap:5px;max-width:280px;margin:auto";
+     node(pad,"span");btn(pad,"↑ Cima","move","up");node(pad,"span");
+     btn(pad,"← Esquerda","move","left");node(pad,"span","PTZ");btn(pad,"Direita →","move","right");
+     node(pad,"span");btn(pad,"↓ Baixo","move","down");node(pad,"span");
+     for(const p of info.presets||[])btn(controls,"Preset: "+p.name,"preset",p.id);
+    }else node(controls,"p","Motor não confirmado pelo protocolo.");
    }
-   if(["all","light"].includes(kind)){node(controls,"h4","Iluminação");if(typeof info.light==="boolean")btn(controls,info.light?"Desligar luz branca forçada":"Ligar luz branca forçada","light",!info.light);else node(controls,"p","Luz branca não confirmada.");}
+   if(["all","light"].includes(kind)){node(controls,"h4","Iluminação");if(typeof info.light==="boolean")btn(controls,info.light?"Desligar luz branca":"Ligar luz branca","light",!info.light);else node(controls,"p","Luz branca não confirmada.");}
    if(["all","patrol"].includes(kind)){node(controls,"h4","Rondas");if(info.patrol){node(controls,"p","Estado: "+info.patrol);if(info.patrol!=="idle")btn(controls,"Parar ronda nativa","patrol",false);else if((info.presets||[]).length>=2)btn(controls,"Iniciar ronda nativa existente","patrol",true);else node(controls,"p","São necessários presets configurados na câmara.");}else node(controls,"p","Ronda nativa não confirmada.");}
-   if(["all","sound"].includes(kind)){node(controls,"h4","Áudio físico");for(const [k,t] of [["speaker","Altifalante"],["microphone","Microfone"]]){const v=info.audio?.[k];if(Number.isInteger(v)){const l=node(controls,"label",t+" (0–100) "),n=node(l,"input");n.type="number";n.min=0;n.max=100;n.step=1;n.value=String(v);const b=node(l,"button","Aplicar");b.onclick=()=>{if(n.checkValidity()&&n.value!=="")send(k,Number(n.value));};}else node(controls,"p",t+" não confirmado.");}node(controls,"p","Reprodução de sons e comunicação bidirecional Tapo não implementadas nesta revisão.");}
+   if(["all","tracking"].includes(kind)){node(controls,"h4","Presença e seguimento PTZ");for(const [k,t] of [["person","Deteção de pessoas"],["tracking","Seguimento automático"]]){if(typeof info[k]==="boolean")btn(controls,(info[k]?"Desligar ":"Ligar ")+t,k,!info[k]);else node(controls,"p",t+" não confirmado.");}}
+   if(["all","sound"].includes(kind)){node(controls,"h4","Áudio físico");for(const [k,t] of [["speaker","Altifalante"],["microphone","Microfone"]]){const v=info.audio?.[k];if(Number.isInteger(v)){const l=node(controls,"label",t+" (0–100) "),n=node(l,"input");n.type="number";n.min=0;n.max=100;n.step=1;n.value=String(v);const b=node(l,"button","Aplicar");b.onclick=()=>{if(n.checkValidity()&&n.value!=="")send(k,Number(n.value));};}else node(controls,"p",t+" não confirmado.");}for(const s of info.sounds||[])btn(controls,s.name,"quick_sound",s.id);node(controls,"p","Sons existentes na câmara, se anunciados. Voz bidirecional e biblioteca de sons externa ainda não implementadas.");}
   }
-  probe.type="button";probe.onclick=()=>send("probe",null);
-  const forget=node(panel,"button","Limpar credenciais");forget.type="button";forget.onclick=()=>{password.value="";info=null;controls.replaceChildren();status.textContent="Credenciais limpas.";};
+  probe.onclick=()=>send("probe",null,true);
+  refresh.onclick=()=>send("probe",null);
+  forget.onclick=()=>send("disconnect");
+  void send("status");
  };
 })();

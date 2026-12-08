@@ -112,12 +112,17 @@ def session_operation(config,body,scope):
                 SESSIONS.pop(min(SESSIONS,key=lambda k:SESSIONS[k]["expires"]),None)
             SESSIONS[key]={"user":payload["user"],"password":payload["password"],"expires":now+SESSION_TTL,"info":data}
         elif current and data.get("status")=="accepted":
-            if isinstance(data.get("info"),dict) and data["info"].get("status")=="authenticated":
-                current["info"]=data["info"]
-            else:
-                # The worker accepted the command, not necessarily its physical effect.
-                # Retain capabilities, but require a new read before state-dependent changes.
-                current["info"]={**current["info"],"stale":True}
+            info=dict(current["info"])
+            if "state" in data:
+                if action in ("speaker","microphone"):
+                    info["audio"]={**info.get("audio",{}),action:data["state"]}
+                elif action in ("light","patrol","tracking","person"):
+                    info[action]=data["state"]
+            current["info"]=info
+            data["info"]=info
+        elif current and data.get("status")=="failed":
+            # Never keep replaying credentials that may have become invalid.
+            SESSIONS.pop(key,None)
         return data
     finally:
         LOCK.release()
