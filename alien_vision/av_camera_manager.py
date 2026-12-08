@@ -199,7 +199,7 @@ def remember_hardware(cameras,name,host,result):
 
 def inventory(cameras):
     cache=read_hardware_cache()
-    return {"cameras":[{"name":name,"configured":bool(getattr(c.onvif,"host",None)),
+    return {"cameras":[{"name":name,"enabled_in_config":getattr(c,"enabled_in_config",None) is not False,"configured":bool(getattr(c.onvif,"host",None)),
                         "hardware_cache":cached_hardware(cameras,name,cache)}
                        for name,c in sorted(cameras.items())]}
 

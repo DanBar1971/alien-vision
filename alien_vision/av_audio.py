@@ -426,7 +426,7 @@ def save_voice(cameras,body):
 def inventory(cameras):
     with LOCK:
         cfg=read()
-        return {"cameras":[{"name":name,"mapping":cfg.get(name,{}),"suggestions":suggestions(name),"audio_configured":bool(getattr(getattr(c,"audio",None),"enabled",False))} for name,c in sorted(cameras.items())]}
+        return {"cameras":[{"name":name,"enabled_in_config":getattr(c,"enabled_in_config",None) is not False,"mapping":cfg.get(name,{}),"suggestions":suggestions(name),"audio_configured":bool(getattr(getattr(c,"audio",None),"enabled",False))} for name,c in sorted(cameras.items())]}
 
 def camera_name(cameras,value):
     if not isinstance(value,str) or value not in cameras:raise ValueError("Câmara inexistente.")

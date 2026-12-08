@@ -19,4 +19,20 @@ with sync_playwright() as p:
     page.locator("#layout").select_option("9")
     assert page.locator("article").count()==7
     assert page.locator("article .state").first.inner_text()=="Sem stream go2rtc configurado"
+    page.locator("#arrange").click()
+    a=page.locator('article[data-av-camera="cam0"]')
+    b=page.locator('article[data-av-camera="cam2"]')
+    a.drag_to(b)
+    assert a.evaluate("(e)=>e.style.order")=="2"
+    assert b.evaluate("(e)=>e.style.order")=="0"
+    assert page.evaluate("JSON.parse(localStorage.getItem('av-monitor-camera-order'))")[:3]==["cam2","cam1","cam0"]
+    page.locator("#arrange").click()
+    page.reload()
+    page.wait_for_selector("article")
+    assert page.locator("article").first.get_attribute("data-av-camera")=="cam2"
+    config["cameras"]["cam2"]["enabled_in_config"]=False
+    page.reload()
+    page.wait_for_selector("article")
+    assert page.locator('article[data-av-camera="cam2"]').count()==0
+    assert page.locator("article").count()==6
     browser.close()

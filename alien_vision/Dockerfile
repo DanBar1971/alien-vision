@@ -78,8 +78,8 @@ COPY av_seed_sounds.py /opt/frigate/av_seed_sounds.py
 COPY SOUNDS.md /opt/frigate/av-sound-credits.md
 RUN python3 /opt/frigate/av_seed_sounds.py build
 COPY restrict_import.py /tmp/restrict_import.py
-COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0179.js
-RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-0179.js; fi
+COPY av-sidebar.js /opt/frigate/web/assets/av-sidebar-0184.js
+RUN if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-0184.js; fi
 COPY av-theme.js /opt/frigate/web/assets/av-theme-0167.js
 COPY av-theme.css /opt/frigate/web/assets/av-theme-0167.css
 COPY av-native-tokens.css /opt/frigate/web/assets/av-native-tokens-0167.css

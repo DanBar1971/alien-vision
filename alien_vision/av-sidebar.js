@@ -321,6 +321,83 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
 
     const p=preferences(camera);for(const b of control.querySelectorAll("button")){const kind=controlKind(b);if(kind)b.classList.toggle("av-control-hidden",!p[kind]);}
   }
+  // Independent live toolbar; do not manufacture an ONVIF DOM element.
+  let fallbackBar=null,fallbackCamera="",fallbackEpoch=0,fallbackValid=false,fallbackBusy=false,fallbackChecked=0;
+  async function fallbackRequest(path,method="GET",body=null){
+    const opts={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(25000)};
+    if(body){opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
+    const r=await fetch(new URL("api/"+path,root),opts);if(!r.ok)throw Error("Consulta ou comando indisponível.");return r.json();
+  }
+  async function openFallback(camera,kind){
+    if(active||currentCamera()!==camera)return;
+    if(kind==="settings"){showPanel("cameras",null,camera);return;}
+    if(kind==="sound"){openSounds(camera);return;}
+    const titles={move:"PTZ",light:"Iluminação",patrol:"Rondas"};
+    const card=modalCard(titles[kind]+" — "+camera),note=document.createElement("p");
+    note.textContent="A consultar capacidades…";card.append(note);
+    const valid=()=>card.isConnected&&!active&&currentCamera()===camera;
+    const buttons=document.createElement("div");card.append(buttons);
+    actionButton(card,"Configurar esta câmara",()=>{dismissModal();showPanel("cameras",null,camera);});
+    actionButton(card,"Fechar",dismissModal);
+    try{
+      if(kind==="move"){
+        const endpoint="alien-vision/ha-camera-controls";
+        const data=await fallbackRequest(endpoint+"?camera="+encodeURIComponent(camera)+"&ptz=true");
+        if(!valid())return;
+        const names={left:"← Esquerda",right:"Direita →",up:"↑ Cima",down:"↓ Baixo"};
+        note.textContent=!data.device?"Sem dispositivo HA associado. O controlador nativo pode não estar disponível.":data.directions?.length?"Movimentos anunciados pela integração HA. Confirma cada passo no vídeo.":"Nenhum movimento compatível anunciado pela integração HA.";
+        let busy=false;
+        for(const d of data.directions||[]){
+          if(!Object.hasOwn(names,d.direction))continue;
+          actionButton(buttons,names[d.direction],async()=>{
+            if(!valid()||busy||!confirm("Mover "+camera+" um passo? Confirma que não há outra ronda ou seguimento ativo."))return;
+            busy=true;for(const b of buttons.querySelectorAll("button"))b.disabled=true;
+            try{const r=await fallbackRequest(endpoint,"PUT",{action:"ptz",value:{camera,device:data.device,direction:d.direction,entity:d.entity,confirmed:true}});if(valid())note.textContent=r.status==="ha_accepted"?"Comando aceite pelo HA. Confirma o movimento no vídeo.":"Movimento não confirmado. Não repetir automaticamente.";}
+            catch(e){if(valid())note.textContent=e.message;}finally{busy=false;for(const b of buttons.querySelectorAll("button"))b.disabled=false;}
+          });
+        }
+      }else if(kind==="light"){
+        const s=await lightFetch(camera);if(!valid())return;
+        note.textContent=s.available?"Controlo de iluminação associado.":"Iluminação não associada ou não suportada pelo controlador atual.";
+        if(s.available&&["intelligent","keep_open"].includes(s.mode)){
+          const b=actionButton(buttons,s.mode==="keep_open"?"Restaurar luz por movimento":"Ligar luz branca",async()=>{
+            if(!valid()||b.disabled||!confirm("Alterar a iluminação de "+camera+"?"))return;b.disabled=true;
+            try{await lightFetch(camera,"POST",{camera,expected:s.mode,mode:s.mode==="keep_open"?"intelligent":"keep_open"});if(valid())note.textContent="Pedido concluído. Volta a abrir o painel para consultar o estado.";}catch(e){if(valid())note.textContent=e.message;}
+          });
+        }
+      }else if(kind==="patrol"){
+        const s=await patrolFetch(camera);if(!valid())return;
+        note.textContent=!s.available?"Motor de rondas não suportado nesta câmara.":!s.configured?"Configura primeiro os perfis e sensores de segurança.":s.enabled?"Ronda ligada.":"Ronda configurada e desligada.";
+        if(s.available&&s.configured){
+          const b=actionButton(buttons,s.enabled?"Desligar ronda":"Ligar ronda",async()=>{
+            if(!valid()||b.disabled||!confirm(s.enabled?"Desligar a ronda?":"Ligar ronda? Confirma que não há outro seguimento ativo."))return;b.disabled=true;
+            try{await patrolFetch(camera,{camera,enabled:!s.enabled});if(valid())note.textContent="Pedido concluído. Volta a abrir o painel para consultar o estado.";}catch(e){if(valid())note.textContent=e.message;}
+          });
+        }
+      }
+    }catch(e){if(valid())note.textContent=e.message+" Consulta a configuração da câmara.";}
+  }
+  function reconcileFallback(){
+    const camera=!active?currentCamera():"",page=document.getElementById("pageRoot");
+    const native=page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol)');
+    if(camera!==fallbackCamera){fallbackCamera=camera;fallbackEpoch++;fallbackValid=false;fallbackChecked=0;fallbackBar?.remove();fallbackBar=null;}
+    if(!camera||!page||native){fallbackBar?.remove();fallbackBar=null;return;}
+    if(!fallbackValid){
+      if(fallbackBusy||Date.now()-fallbackChecked<15000)return;
+      fallbackBusy=true;fallbackChecked=Date.now();const epoch=fallbackEpoch;
+      Promise.all([fallbackRequest("profile"),fallbackRequest("config")]).then(([profile,cfg])=>{if(epoch===fallbackEpoch&&profile.role==="admin"&&Object.hasOwn(cfg.cameras||{},camera))fallbackValid=true;}).catch(()=>{}).finally(()=>{fallbackBusy=false;schedule();});
+      return;
+    }
+    const p=preferences(camera);
+    if(!fallbackBar?.isConnected||fallbackBar.parentElement!==page){
+      fallbackBar?.remove();fallbackBar=document.createElement("div");fallbackBar.className="av-independent-toolbar";fallbackBar.setAttribute("role","toolbar");fallbackBar.setAttribute("aria-label","Controlos da câmara");
+      fallbackBar.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18% + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:90vw;padding:5px;border-radius:8px;background:#111c;color:#fff";
+      for(const [k,label] of [["move","PTZ"],["light","Luz"],["patrol","Rondas"],["sound","Áudio"],["settings","Configurar"]]){
+        const b=document.createElement("button");b.type="button";b.dataset.avFallback=k;b.textContent=label;b.title=label+" — consultar capacidades";b.style.cssText="padding:8px 10px;border:1px solid #666;border-radius:5px;background:#252525;color:white";b.onclick=e=>{e.preventDefault();e.stopPropagation();openFallback(camera,k);};fallbackBar.append(b);
+      }page.append(fallbackBar);
+    }
+    for(const b of fallbackBar.querySelectorAll("button")){const hidden=b.dataset.avFallback!=="settings"&&!p[b.dataset.avFallback];if(b.hidden!==hidden)b.hidden=hidden;}
+  }
   // A slow ONVIF camera must not look as if it has no PTZ support.
   let ptzStatus=null,ptzCamera="",ptzChecked=0,ptzBusy=false,ptzGeneration=0;
   function reconcilePtzStatus(){
@@ -452,7 +529,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
         for(const span of item.querySelectorAll("span"))if(["Reiniciar Frigate","Reiniciar ALIEN VISION"].includes(span.textContent.trim())&&span.children.length===0)span.textContent="Reiniciar";
       }
     }
-    reconcileLight();reconcilePatrol();reconcileMobile();reconcileControls();reconcilePtzStatus();
+    reconcileLight();reconcilePatrol();reconcileMobile();reconcileControls();reconcilePtzStatus();reconcileFallback();
     document.querySelector(".av-hub-launch")?.remove();
     const aside = document.querySelector("aside.scrollbar-container");
     if (aside) {

@@ -1,3 +1,11 @@
+## 0.1.84 — Independent live controls and camera organisation
+
+- General camera settings can disable or re-enable a camera using the existing Frigate enabled flag, without deleting its configuration. Restart the application to apply. Disabled cameras are labelled in the inventory and excluded from Monitor. This is not a hardware power switch.
+- Monitor arrangement mode supports drag-to-swap or keyboard-accessible move buttons within the visible page, persisting order locally across refreshes and groups. Rotation pauses during arrangement. Existing video players are retained during swaps.
+
+- When the upstream ONVIF toolbar does not exist, an authenticated administrator viewing a configured camera gets independent PTZ, light, patrol, audio and settings entry points. Existing per-camera button preferences are respected. PTZ uses the scoped 0.1.83 HA bridge; other panels query existing capabilities and never invent hardware support. Existing ONVIF toolbar is unchanged.
+- Browser regression covers no native toolbar, camera changes and explicit scoped PTZ dispatch. New sidebar asset avoids stale browser cache. Native Tapo and Xiaomi protocol drivers remain pending.
+
 ## 0.1.83 — Tapo / Xiaomi manual PTZ via Home Assistant (first stage)
 
 - Discover explicit movement buttons published by Tapo Cameras Control or Xiaomi Camera Native on the associated HA device. Show only available directions; revalidate device, integration and entity before a single confirmed button press. HA acceptance does not prove physical movement. No generic button services, no automatic tracking or patrol, no new video connection.
