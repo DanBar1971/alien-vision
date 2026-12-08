@@ -22,7 +22,7 @@
   let busy=false,info=null;
   const messages={busy:"Outro pedido em execução.",cooldown:"Aguarda antes de repetir.",failed:"Não foi possível comunicar com a câmara. Não repetir automaticamente.",command_failed:"O comando não foi confirmado pela câmara. A autorização mantém-se; não repetir automaticamente.",unsupported:"Esta capacidade não foi confirmada pela câmara.",blocked:"Comando recusado: verifica ronda, seguimento, privacidade ou presets.",accepted:"Comando aceite pela câmara. Confirma o efeito físico no vídeo."};
   function enable(flag){busy=flag;onBusy(flag);for(const b of panel.querySelectorAll("button,input,select"))b.disabled=flag;}
-  function connected(d){info=d;login.hidden=true;tools.hidden=false;password.value="";status.textContent="Autenticado localmente · "+(d.model||"modelo não identificado")+(d.firmware&&kind==="all"?" · "+d.firmware:"")+(d.saved?" · Credenciais guardadas":d.save_failed?" · Não foi possível guardar credenciais":"");render();}
+  function connected(d){info=d;login.hidden=true;tools.hidden=false;password.value="";status.textContent=(d.cached?"Autorização guardada · ":"Autenticado localmente · ")+(d.model||"modelo não identificado")+(d.firmware&&kind==="all"?" · "+d.firmware:"")+(d.saved?" · Credenciais guardadas":d.save_failed?" · Não foi possível guardar credenciais":"");render();}
   function disconnected(msg){info=null;login.hidden=false;tools.hidden=true;controls.replaceChildren();status.textContent=msg;}
   async function send(action,value,credentials=false){
    if(busy||!valid())return;

@@ -159,14 +159,16 @@ def session_operation(config,body,scope,owner=None):
             except ValueError:
                 if action!="probe" or "password" not in body:return {"status":"login_required"}
             if saved:
-                current={"user":saved["user"],"password":saved["password"],"info":{**saved["info"],"saved":True},"owner":owner,"expires":now+SESSION_TTL}
+                current={"user":saved["user"],"password":saved["password"],"info":{**saved["info"],"saved":True,"cached":True},"owner":owner,"expires":now+SESSION_TTL}
                 if len(SESSIONS)>=SESSION_LIMIT:SESSIONS.pop(min(SESSIONS,key=lambda k:SESSIONS[k]["expires"]),None)
                 SESSIONS[key]=current
         if action=="status":
             if set(body)!={"camera","action","confirmed"}:raise ValueError("Pedido inválido.")
             return dict(current["info"]) if current else {"status":"login_required"}
         remember=False
+        explicit_login=False
         if action=="probe" and set(body) in ({"camera","user","password","action","value","confirmed"},{"camera","user","password","action","value","confirmed","remember"}):
+            explicit_login=True
             remember=body.get("remember",False)
             if type(remember) is not bool or (remember and not owner):raise ValueError("Opção de guardar inválida.")
             _,payload=validate(config,{k:v for k,v in body.items() if k!="remember"})
@@ -184,6 +186,9 @@ def session_operation(config,body,scope,owner=None):
         if data.get("status")=="authenticated":
             if len(SESSIONS)>=SESSION_LIMIT:
                 SESSIONS.pop(min(SESSIONS,key=lambda k:SESSIONS[k]["expires"]),None)
+            if explicit_login and owner:
+                for k,v in list(SESSIONS.items()):
+                    if k[1:]==(name,ip) and v.get("owner")==owner:SESSIONS.pop(k,None)
             persist=remember or bool(current and current["info"].get("saved"))
             data["saved"]=False
             if persist:
@@ -195,7 +200,7 @@ def session_operation(config,body,scope,owner=None):
                 vault_path(owner,name,ip).unlink(missing_ok=True)
             SESSIONS[key]={"user":payload["user"],"password":payload["password"],"expires":now+SESSION_TTL,"info":data,"owner":owner}
         elif current and data.get("status")=="accepted":
-            info=dict(current["info"])
+            info=dict(current["info"]);info.pop("cached",None)
             if "state" in data:
                 if action in ("speaker","microphone"):
                     info["audio"]={**info.get("audio",{}),action:data["state"]}

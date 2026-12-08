@@ -1,3 +1,10 @@
+## 0.1.87 — Original PTZ overlay and saved Tapo credentials
+
+- Horizontal left/up/down/right arrows on live Tapo video, bounded manual click without a confirmation dialog, original ONVIF controls retained.
+- Persistent per-camera horizontal and vertical manual PTZ inversion, using the existing PTZ settings store; presets and automatic tracking unchanged.
+- Optional remembered credentials (selected by default) encrypted in /config/.av-tapo-vault with a local Fernet key; scoped to administrator, camera and IP. Directory 0700, files 0600. Disconnect deletes saved credentials. Root and full backups remain sensitive. Cached capabilities are labelled and not a live authentication result.
+- Versioned interface assets and no-store for ALIEN scripts/styles.
+
 ## 0.1.86 — Common camera controls and Tapo C610
 
 - Common live toolbar on standalone cameras with consistent PTZ, light, patrol, audio, tracking and settings icons. Existing ONVIF advanced controls remain available. Native Tapo routes to its own adapter; other cameras retain their existing control paths. Unsupported tracking routes to camera settings rather than sending an unverified command.
