@@ -8,8 +8,8 @@ import re
 import socket
 import sys
 
-READ={"getDeviceInfo","get_device_info","getPresetConfig","getLdc","getPatrolAction","getPatrolSchedule","getAudioConfig","getTargetTrackConfig","getLensMaskConfig","getNightVisionCapability","getBatteryStatus"}
-WRITE={"motorMove","motorMoveToPreset","setLdc","setPatrolStatus","setSpeakerVolume","setMicrophoneVolume"}
+READ={"getDeviceInfo","get_device_info","getPresetConfig","getLdc","getPatrolAction","getPatrolSchedule","getAudioConfig","getTargetTrackConfig","getLensMaskConfig","getNightVisionCapability","getBatteryStatus","getWhitelampStatus","getPersonDetectionConfig","getQuickRespList"}
+WRITE={"motorMove","motorMoveToPreset","setLdc","setPatrolStatus","setSpeakerVolume","setMicrophoneVolume","reverseWhitelampStatus","setTargetTrackConfig","setPersonDetectionConfig","playQuickResp"}
 
 def permitted(request,write):
     if request=={"method":"get","motor":{"name":["capability"]}}:return True
@@ -69,7 +69,7 @@ def volume(value):
 def motor(c):
     result=read(c.getMotorCapability)
     cap=dig(result,"motor","capability") or dig(result,"result","motor","capability")
-    return isinstance(cap,dict) and bool(cap)
+    return isinstance(cap,(dict,list)) and bool(cap)
 
 def presets(c):
     raw=read(c.getPresets)
@@ -85,17 +85,51 @@ def audio(c):
 
 def privacy(c):return dig(read(c.getPrivacyMode),"enabled")
 def track(c):return dig(read(c.getAutoTrackTarget),"enabled")
-def lamp(c):
+def lamp_state(c):
+    # Battery cameras may expose actual spotlight state rather than force_wtl_state.
+    actual=dig(read(c.getWhitelampStatus),"status")
+    if type(actual) in (str,int) and str(actual) in ("0","1"):
+        return (str(actual)=="1","toggle")
     value=read(c.getForceWhitelampState)
-    return value if type(value) is bool else None
+    return (value,"force") if type(value) is bool else (None,None)
+
+def lamp(c):return lamp_state(c)[0]
+
+def model(c):
+    row=dig(c.basicInfo,"device_info","basic_info") or c.basicInfo
+    return clean(dig(row,"device_model") or dig(row,"model"))
+
+def motor_mode(c):
+    if motor(c):return "confirmed"
+    # Exact authenticated model with manufacturer-documented pan/tilt hardware.
+    # This is an explicit manual trial, not a claim that the RPC works.
+    if model(c)=="C610":return "experimental"
+    return None
+
+def bool_state(value):
+    return value=="on" if value in ("on","off") else None
+
+def person(c):return bool_state(dig(read(c.getPersonDetection),"enabled"))
+
+def quick_sounds(c):
+    raw=read(c.getQuickResponseList)
+    rows=dig(raw,"quick_response","quick_resp_audio") or dig(raw,"quick_resp_audio")
+    if not isinstance(rows,list):return []
+    result=[]
+    for row in rows[:32]:
+        if not isinstance(row,dict):continue
+        ident=row.get("id")
+        if type(ident) not in (int,str) or not re.fullmatch(r"[0-9]{1,8}",str(ident)):continue
+        result.append({"id":str(ident),"name":clean(row.get("name")) or "Som "+str(ident)})
+    return result
 
 def inspect(c):
     info=c.basicInfo
     row=dig(info,"device_info","basic_info") or info
     return {"status":"authenticated","model":clean(dig(row,"device_model") or dig(row,"model")),
         "firmware":clean(dig(row,"sw_version") or dig(row,"fw_ver")),
-        "transport":clean(c.transport.method),"motor":motor(c),"presets":presets(c),
-        "light":lamp(c),"patrol":patrol(c),"audio":audio(c)}
+        "transport":clean(c.transport.method),"motor":motor(c),"motor_mode":motor_mode(c),"presets":presets(c),
+        "light":lamp(c),"patrol":patrol(c),"audio":audio(c),"tracking":bool_state(track(c)),"person":person(c),"sounds":quick_sounds(c)}
 
 def operation(c,action,value):
     if action=="probe":return inspect(c)
@@ -104,19 +138,33 @@ def operation(c,action,value):
         if privacy(c)=="on" or (action!="patrol" and (track(c)=="on" or patrol(c) not in (None,"idle"))):
             return {"status":"blocked"}
     if action=="move":
-        if not motor(c):return {"status":"unsupported"}
+        mode=motor_mode(c)
+        if not mode:return {"status":"unsupported"}
+        if mode=="experimental" and patrol(c)!="idle":return {"status":"blocked"}
         args={"up":(0,5),"down":(0,-5),"left":(-5,0),"right":(5,0)}[value]
         command=lambda:c.moveMotor(*args)
     elif action=="preset":
-        if not motor(c) or value not in {p["id"] for p in presets(c)}:return {"status":"unsupported"}
+        if not motor_mode(c) or value not in {p["id"] for p in presets(c)}:return {"status":"unsupported"}
         command=lambda:c.setPreset(value,retry=True)
     elif action=="light":
-        if lamp(c) is None:return {"status":"unsupported"}
-        command=lambda:c.setForceWhitelampState(value)
+        previous,method=lamp_state(c)
+        if previous is None:return {"status":"unsupported"}
+        if previous==value:return {"status":"accepted","state":previous}
+        command=c.reverseWhitelampStatus if method=="toggle" else lambda:c.setForceWhitelampState(value)
     elif action=="patrol":
         if patrol(c) is None:return {"status":"unsupported"}
         if value and (track(c)=="on" or len(presets(c))<2 or not read(c.getPatrolSchedule)):return {"status":"blocked"}
         command=lambda:c.setPatrolStatus(value)
+    elif action=="tracking":
+        if bool_state(track(c)) is None:return {"status":"unsupported"}
+        if value and (privacy(c)=="on" or patrol(c)!="idle"):return {"status":"blocked"}
+        command=lambda:c.setAutoTrackTarget(value)
+    elif action=="person":
+        if person(c) is None:return {"status":"unsupported"}
+        command=lambda:c.setPersonDetection(value)
+    elif action=="quick_sound":
+        if value not in {p["id"] for p in quick_sounds(c)}:return {"status":"unsupported"}
+        command=lambda:c.playQuickResponse(value)
     elif action in ("speaker","microphone"):
         if audio(c)[action] is None:return {"status":"unsupported"}
         command=lambda:c.setSpeakerVolume(value) if action=="speaker" else c.setMicrophone(volume=value)
@@ -124,7 +172,14 @@ def operation(c,action,value):
     c.allow_write=True
     try:command()
     finally:c.allow_write=False
-    return {"status":"accepted"}
+    # Re-read only the relevant setting, never re-send a physical command.
+    result={"status":"accepted"}
+    if action=="light":result["state"]=lamp(c)
+    elif action=="tracking":result["state"]=bool_state(track(c))
+    elif action=="person":result["state"]=person(c)
+    elif action=="patrol":result["state"]=patrol(c)
+    elif action in ("speaker","microphone"):result["state"]=audio(c)[action]
+    return result
 
 def limit_socket(host):
     # The worker is dedicated to a single configured IPv4 camera on 443.
