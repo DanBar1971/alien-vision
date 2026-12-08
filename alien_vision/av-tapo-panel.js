@@ -1,5 +1,5 @@
 /* Common native control panel. Credentials are sent once; server retains
- * authorization only in bounded memory, scoped to authenticated browser cookie. */
+ * authorization in memory or an explicitly enabled encrypted local vault. */
 (() => {
  "use strict";
  const root=new URL("../",document.currentScript.src);
@@ -10,10 +10,11 @@
   node(panel,"h3","ALIEN TAPO NATIVE — "+camera);
   const status=node(panel,"p","A consultar sessão local…");status.setAttribute("role","status");
   const login=node(panel,"div");login.hidden=true;
-  node(login,"p","Autentica uma vez. A autorização é partilhada pelos controlos da câmara neste navegador, durante até 8 horas ou até reiniciar o NVR. Não é gravada no disco.");
+  node(login,"p","Autentica uma vez. Podes guardar as credenciais cifradas no NVR para reutilizar depois de reiniciar. Só este administrador pode utilizar a autorização guardada.");
   const ul=node(login,"label","Utilizador "),user=node(ul,"input");user.value="admin";user.autocomplete="off";user.maxLength=128;
   const pl=node(login,"label","Palavra-passe "),password=node(pl,"input");password.type="password";password.autocomplete="new-password";password.maxLength=256;
-  for(const i of [user,password])i.style.cssText="background:#202020;color:#fff;border:1px solid #777;border-radius:4px;padding:8px;max-width:100%";
+  for(const i of [user,password])i.style.cssText="background:#202020!important;color:#fff!important;-webkit-text-fill-color:#fff!important;caret-color:white;border:1px solid #777;border-radius:4px;padding:8px;max-width:100%;color-scheme:dark";
+  const rememberLabel=node(login,"label",""),remember=node(rememberLabel,"input");remember.type="checkbox";remember.checked=true;rememberLabel.append(document.createTextNode(" Guardar credenciais neste NVR"));
   const probe=node(login,"button","Autenticar e consultar capacidades");probe.type="button";
   const controls=node(panel,"div"),tools=node(panel,"div");tools.hidden=true;
   const refresh=node(tools,"button","Atualizar capacidades"),forget=node(tools,"button","Desligar autorização");
@@ -21,19 +22,18 @@
   let busy=false,info=null;
   const messages={busy:"Outro pedido em execução.",cooldown:"Aguarda antes de repetir.",failed:"Não foi possível comunicar com a câmara. Não repetir automaticamente.",command_failed:"O comando não foi confirmado pela câmara. A autorização mantém-se; não repetir automaticamente.",unsupported:"Esta capacidade não foi confirmada pela câmara.",blocked:"Comando recusado: verifica ronda, seguimento, privacidade ou presets.",accepted:"Comando aceite pela câmara. Confirma o efeito físico no vídeo."};
   function enable(flag){busy=flag;onBusy(flag);for(const b of panel.querySelectorAll("button,input,select"))b.disabled=flag;}
-  function connected(d){info=d;login.hidden=true;tools.hidden=false;password.value="";status.textContent="Autenticado localmente · "+(d.model||"modelo não identificado")+(d.firmware&&kind==="all"?" · "+d.firmware:"");render();}
+  function connected(d){info=d;login.hidden=true;tools.hidden=false;password.value="";status.textContent=(d.cached?"Autorização guardada · ":"Autenticado localmente · ")+(d.model||"modelo não identificado")+(d.firmware&&kind==="all"?" · "+d.firmware:"")+(d.saved?" · Credenciais guardadas":d.save_failed?" · Não foi possível guardar credenciais":"");render();}
   function disconnected(msg){info=null;login.hidden=false;tools.hidden=true;controls.replaceChildren();status.textContent=msg;}
   async function send(action,value,credentials=false){
    if(busy||!valid())return;
    if(credentials&&(!user.value||!password.value))return;
    if(!["probe","status","disconnect"].includes(action)&&!info)return;
    if(!["probe","status","disconnect","move"].includes(action)&&!confirm("Executar "+action+" em "+camera+"?"))return;
-   if(action==="move"&&info?.motor_mode==="experimental"&&!confirm("Teste de movimento C610: um único passo. Confirma que não há seguimento ou ronda ativos e observa o vídeo."))return;
    enable(true);if(action!=="status")status.textContent="A comunicar diretamente com a câmara…";
    try{
     const body={camera,action,confirmed:true};
     if(!["status","disconnect"].includes(action))body.value=value;
-    if(credentials){body.user=user.value;body.password=password.value;}
+    if(credentials){body.user=user.value;body.password=password.value;body.remember=remember.checked;}
     const r=await fetch(new URL("api/alien-vision/tapo-native",root),{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":"1"},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
     const d=await r.json();if(!valid())return;
     if(!r.ok){status.textContent=d.message||"Pedido recusado.";if(action==="status")login.hidden=false;return;}
@@ -46,14 +46,16 @@
   function btn(parent,label,action,value){const b=node(parent,"button",label);b.type="button";b.onclick=()=>send(action,value);return b;}
   function render(){
    controls.replaceChildren();if(!info)return;
-   if(["all","move","patrol"].includes(kind)){
+   if(["all","move","patrol","presets"].includes(kind)){
     node(controls,"h4","PTZ e presets");
     if(info.motor||info.motor_mode==="experimental"){
      if(info.motor_mode==="experimental")node(controls,"p","C610: movimento manual experimental. Confirma o efeito físico.");
-     const pad=node(controls,"div");pad.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(45px,1fr));gap:5px;max-width:280px;margin:auto";
-     node(pad,"span");btn(pad,"↑ Cima","move","up");node(pad,"span");
-     btn(pad,"← Esquerda","move","left");node(pad,"span","PTZ");btn(pad,"Direita →","move","right");
-     node(pad,"span");btn(pad,"↓ Baixo","move","down");node(pad,"span");
+     if(kind!=="presets"){
+       const pad=node(controls,"div");pad.style.cssText="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:8px 0";
+       for(const [v,label,icon] of [["left","← Esquerda","‹"],["up","↑ Cima","⌃"],["down","↓ Baixo","⌄"],["right","Direita →","›"]]){
+         const b=btn(pad,icon,"move",v);b.setAttribute("aria-label",label);b.title=label;b.style.cssText="width:52px;min-width:40px;height:40px;padding:0;text-align:center;font-size:23px;font-weight:bold";
+       }
+     }
      for(const p of info.presets||[])btn(controls,"Preset: "+p.name,"preset",p.id);
      if(info.preset_supported){const add=node(controls,"button","Guardar posição atual");add.type="button";add.onclick=()=>{const name=prompt("Nome da posição (até 32 caracteres, letras sem acentos, números, espaços, _ ou -)");if(name&&/^[A-Za-z0-9 _-]{1,32}$/.test(name))send("preset_add",name);};}
     }else node(controls,"p","Motor não confirmado pelo protocolo.");
@@ -65,7 +67,7 @@
   }
   probe.onclick=()=>send("probe",null,true);
   refresh.onclick=()=>send("probe",null);
-  forget.onclick=()=>send("disconnect");
+  forget.onclick=()=>{if(confirm("Remover as credenciais guardadas e desligar a autorização desta câmara?"))send("disconnect");};
   void send("status");
  };
 })();

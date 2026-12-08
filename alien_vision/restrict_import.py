@@ -57,3 +57,10 @@ s, count = re.subn(pattern, patch_locales, s)
 if count != 1:
     raise SystemExit("Unexpected upstream locale location; refusing patch")
 p.write_text(s)
+
+# ALIEN assets change independently of upstream hashed assets.
+s=p.read_text()
+anchor="            location /assets/ {"
+if s.count(anchor)!=1:raise SystemExit("Unexpected asset location")
+s=s.replace(anchor, '            location ~ ^/assets/av-[A-Za-z0-9_.-]+[.](js|css)$ {\n                expires off;\n                add_header Cache-Control "no-store" always;\n                access_log off;\n            }\n\n'+anchor,1)
+p.write_text(s)

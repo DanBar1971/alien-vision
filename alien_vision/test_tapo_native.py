@@ -1,4 +1,7 @@
 import unittest
+import tempfile
+from pathlib import Path
+import av_ptz
 from types import SimpleNamespace as NS
 from unittest.mock import Mock,patch
 import av_tapo_native as n
@@ -98,6 +101,34 @@ class Native(unittest.TestCase):
             self.assertEqual(worker.call_args.args[1]["password"],"secret")
             self.assertEqual(n.session_operation(config(),dict(status,action="disconnect"),scope)["status"],"disconnected")
             self.assertEqual(n.session_operation(config(),status,scope)["status"],"login_required")
+        n.SESSIONS.clear();n.LAST.clear()
+    def test_tapo_axes(self):
+        with tempfile.TemporaryDirectory() as d,patch.object(av_ptz,"PATH",Path(d)/"ptz.json"):
+            av_ptz.save({"cameras":[{"name":"lab","pan":True,"tilt":False}]},{"lab":NS(onvif=NS(host=None))})
+            self.assertEqual(n.validate(config(),self.body("move","left"))[1]["value"],"right")
+            self.assertEqual(n.validate(config(),self.body("move","right"))[1]["value"],"left")
+            self.assertEqual(n.validate(config(),self.body("move","up"))[1]["value"],"up")
+            self.assertEqual(n.validate(config(),self.body("preset","1"))[1]["value"],"1")
+    def test_persistent_vault(self):
+        n.SESSIONS.clear();n.LAST.clear()
+        status={"camera":"lab","action":"status","confirmed":True}
+        with tempfile.TemporaryDirectory() as d,patch.object(n,"VAULT",Path(d)/"vault"),patch.object(n,"run_worker",return_value={"status":"authenticated","model":"C610"}) as worker:
+            result=n.session_operation(config(),dict(self.body(),remember=True),"a"*64,"daniel")
+            self.assertTrue(result["saved"])
+            path=n.vault_path("daniel","lab","192.168.1.25")
+            self.assertNotIn(b"secret",path.read_bytes())
+            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            self.assertEqual((n.VAULT/"key").stat().st_mode & 0o777,0o600)
+            n.SESSIONS.clear();n.LAST.clear()
+            self.assertTrue(n.session_operation(config(),status,"b"*64,"daniel")["cached"])
+            self.assertEqual(n.session_operation(config(),status,"c"*64,"other")["status"],"login_required")
+            self.assertEqual(n.session_operation(config("tapo://admin:HASH@192.168.1.26:8800"),status,"b"*64,"daniel")["status"],"login_required")
+            worker.return_value={"status":"accepted"}
+            n.session_operation(config(),{"camera":"lab","action":"move","value":"left","confirmed":True},"b"*64,"daniel")
+            self.assertEqual(worker.call_args.args[1]["password"],"secret")
+            n.session_operation(config(),dict(status,action="disconnect"),"b"*64,"daniel")
+            self.assertFalse(path.exists())
+            self.assertEqual(n.session_operation(config(),status,"d"*64,"daniel")["status"],"login_required")
         n.SESSIONS.clear();n.LAST.clear()
     def test_unsupported(self):
         c=self.camera();c.getMotorCapability.return_value={}
