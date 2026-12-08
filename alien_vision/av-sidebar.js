@@ -401,6 +401,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       }
     }catch(e){if(valid())note.textContent=e.message+" Consulta a configuração da câmara.";}
   }
+  style.textContent+=`#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-quick-sound,#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-ptz-light,#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-ptz-patrol{display:none!important}`;
   function reconcileFallback(){
     const camera=!active?currentCamera():"",page=document.getElementById("pageRoot");
     const native=page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol)');

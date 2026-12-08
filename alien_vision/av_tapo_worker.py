@@ -231,7 +231,8 @@ def main():
             c=Safe(data["host"],data["user"],data["password"],controlPort=443,retryStok=False,
                 printDebugInformation=False,printWarnInformation=False)
             result=operation(c,data["action"],data["value"])
-        except Exception:pass
+        except Exception:
+            if c is not None:result={"status":"command_failed"}
         finally:
             if c is not None:read(c.close)
     print(json.dumps(result,separators=(",",":")))

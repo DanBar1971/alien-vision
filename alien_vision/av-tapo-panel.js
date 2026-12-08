@@ -19,7 +19,7 @@
   const refresh=node(tools,"button","Atualizar capacidades"),forget=node(tools,"button","Desligar autorização");
   refresh.type=forget.type="button";
   let busy=false,info=null;
-  const messages={busy:"Outro pedido em execução.",cooldown:"Aguarda antes de repetir.",failed:"Não foi possível concluir o pedido. Não repetir automaticamente.",unsupported:"Esta capacidade não foi confirmada pela câmara.",blocked:"Comando recusado: verifica ronda, seguimento, privacidade ou presets.",accepted:"Comando aceite pela câmara. Confirma o efeito físico no vídeo."};
+  const messages={busy:"Outro pedido em execução.",cooldown:"Aguarda antes de repetir.",failed:"Não foi possível comunicar com a câmara. Não repetir automaticamente.",command_failed:"O comando não foi confirmado pela câmara. A autorização mantém-se; não repetir automaticamente.",unsupported:"Esta capacidade não foi confirmada pela câmara.",blocked:"Comando recusado: verifica ronda, seguimento, privacidade ou presets.",accepted:"Comando aceite pela câmara. Confirma o efeito físico no vídeo."};
   function enable(flag){busy=flag;onBusy(flag);for(const b of panel.querySelectorAll("button,input,select"))b.disabled=flag;}
   function connected(d){info=d;login.hidden=true;tools.hidden=false;password.value="";status.textContent="Autenticado localmente · "+(d.model||"modelo não identificado")+(d.firmware&&kind==="all"?" · "+d.firmware:"");render();}
   function disconnected(msg){info=null;login.hidden=false;tools.hidden=true;controls.replaceChildren();status.textContent=msg;}
@@ -40,7 +40,7 @@
     if(d.status==="authenticated")connected(d);
     else if(d.status==="login_required"||d.status==="disconnected")disconnected(d.status==="disconnected"?"Autorização desligada.":"Autentica a câmara uma vez para utilizar todos os controlos.");
     else if(d.status==="accepted"){if(d.info)info=d.info;render();status.textContent=messages.accepted;if("state" in d&&d.state===null)status.textContent+=" Estado não confirmado; atualiza capacidades.";}
-    else{status.textContent=messages[d.status]||"Resposta não confirmada.";if(d.status==="failed"){password.value="";disconnected(messages.failed+" Autentica novamente se necessário.");}else if(action==="status")login.hidden=false;}
+    else{status.textContent=messages[d.status]||"Resposta não confirmada.";if(d.status==="failed"){password.value="";if(!info)login.hidden=false;}else if(action==="status")login.hidden=false;}
    }catch{if(valid()){status.textContent="Ligação não confirmada. Não repetir automaticamente.";if(action==="status")login.hidden=false;}}finally{enable(false);}
   }
   function btn(parent,label,action,value){const b=node(parent,"button",label);b.type="button";b.onclick=()=>send(action,value);return b;}

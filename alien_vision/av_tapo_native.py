@@ -122,9 +122,6 @@ def session_operation(config,body,scope):
                     info[action]=data["state"]
             current["info"]=info
             data["info"]=info
-        elif current and data.get("status")=="failed":
-            # Never keep replaying credentials that may have become invalid.
-            SESSIONS.pop(key,None)
         return data
     finally:
         LOCK.release()
@@ -137,7 +134,7 @@ def run_worker(ip,payload):
             env={"PATH":"/usr/local/bin:/usr/bin:/bin","LANG":"C.UTF-8","NO_PROXY":"*","HOME":"/tmp"})
         if r.returncode or len(r.stdout)>16384:raise ValueError()
         data=json.loads(r.stdout)
-        if not isinstance(data,dict) or data.get("status") not in ("authenticated","accepted","unsupported","blocked","failed"):raise ValueError()
+        if not isinstance(data,dict) or data.get("status") not in ("authenticated","accepted","unsupported","blocked","failed","command_failed"):raise ValueError()
         if data["status"]=="failed":LAST[ip]=time.monotonic()+30
         return data
     except (OSError,ValueError,TypeError,subprocess.SubprocessError):
