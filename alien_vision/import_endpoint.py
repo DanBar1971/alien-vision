@@ -817,7 +817,14 @@ def alien_vision_tapo_native(request: AVRequest, body: dict = Body(...)):
     if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
-        return JSONResponse(content=av_tapo_native.operate(request.app.frigate_config,body),headers={"Cache-Control":"no-store"})
+        import hashlib
+        # Nginx verifies the Frigate cookie before forwarding the admin identity.
+        # Binding to the actual cookie prevents reuse by a different browser.
+        token=request.cookies.get(request.app.frigate_config.auth.cookie_name,"")
+        if not token:
+            return JSONResponse(status_code=403,content={"message":"Sessão de navegador necessária."})
+        scope=hashlib.sha256((request.headers.get("remote-user","")+"\0"+token).encode()).hexdigest()
+        return JSONResponse(content=av_tapo_native.session_operation(request.app.frigate_config,body,scope),headers={"Cache-Control":"no-store"})
     except ValueError as err:
         return JSONResponse(status_code=400,content={"message":str(err)},headers={"Cache-Control":"no-store"})
     except (OSError,TypeError,KeyError):
