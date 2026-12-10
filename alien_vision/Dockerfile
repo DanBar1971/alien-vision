@@ -149,8 +149,4 @@ COPY test_face_hd_image.py /tmp/test_face_hd_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_face_hd_image.py && rm /tmp/test_face_hd_image.py
 COPY test_tapo_enroll_image.py /tmp/test_tapo_enroll_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_tapo_enroll_image.py && rm /tmp/test_tapo_enroll_image.py
-COPY av_hive_telemetry.py /opt/frigate/frigate/api/av_hive_telemetry.py
-COPY patch_hive_telemetry.py test_hive_telemetry.py /tmp/
-RUN python3 /tmp/patch_hive_telemetry.py && python3 -m py_compile /opt/frigate/frigate/stats/emitter.py /opt/frigate/frigate/comms/mqtt.py /opt/frigate/frigate/api/av_hive_telemetry.py \
-    && PYTHONPATH=/opt/frigate/frigate/api:/tmp python3 /tmp/test_hive_telemetry.py && rm /tmp/patch_hive_telemetry.py /tmp/test_hive_telemetry.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]

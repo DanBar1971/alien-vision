@@ -1,7 +1,3 @@
-## 0.1.90 — HIVE DIRECT telemetry (Linux)
-
-- Publish bounded technical telemetry every ~15 seconds using the existing enabled MQTT connection, on `NEXO/HIVE/vision/telemetry` and `NEXO/HIVE/vision/availability`. Compatible with HIVE DIRECT 0.2.0. No new daemon, credentials, command subscription, or camera configuration changes. Disk gauge measures the configuration filesystem; separate data metric measures the recording filesystem. CPU/temperature and RAM are the container-visible system readings; unavailable fields are null. Graceful shutdown reports offline; timestamp expiry covers abrupt disconnects. Requires existing MQTT configuration and broker write ACL for these two topics. Linux standalone only.
-
 ## 0.1.89 — Native Tuya and Xiaomi camera controls (Linux)
 
 - Tuya: TinyTuya 1.21.2 local authenticated IPC query, encrypted credentials scoped to administrator and configured camera IP, standard typed DP settings with explicit mapping confirmation and expected-value/readback checks. No generic DP writes, no privacy, recording, formatting, motor or reset writes. Speaker volume is read-only until per-model range is validated; sound playback and two-way talk are not newly implemented.
