@@ -331,6 +331,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   }
   async function openFallback(camera,kind){
     if(active||currentCamera()!==camera)return;
+    if(kind!=="settings"&&!profileAllows(camera,kind))return;
     if(kind==="settings"){showPanel("cameras",null,camera);return;}
     // Only the configured proprietary Tapo video origin routes to native control.
     // No camera login happens until the administrator submits the form.
@@ -407,7 +408,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     return !!(c&&[camera,...Object.values(c.live?.streams||{})].some(n=>(Array.isArray(streams[n])?streams[n]:[streams[n]]).some(v=>typeof v==="string"&&v.startsWith("tapo://"))));
   }
   async function directTapoMove(camera,direction){
-    if(active||camera!==currentCamera()||tapoMoveBusy)return;
+    if(active||camera!==currentCamera()||tapoMoveBusy||!profileAllows(camera,"move"))return;
     const bar=fallbackBar,epoch=fallbackEpoch,note=bar?.querySelector(".av-tapo-move-status");
     const valid=()=>bar?.isConnected&&epoch===fallbackEpoch&&!active&&currentCamera()===camera;
     tapoMoveBusy=true;

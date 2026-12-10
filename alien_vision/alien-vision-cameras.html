@@ -170,12 +170,20 @@ async function physicalProfile(epoch){
   const detected=directNode("p","",panel);
   const labels={move:"Movimentos PTZ",zoom:"Zoom motorizado",focus:"Foco motorizado",click:"Mover ao tocar na imagem",presets:"Presets",patrol:"Rondas",light:"Iluminação",sound:"Altifalante / sons",microphone:"Microfone",person:"Deteção de pessoas na câmara",tracking:"Seguimento motorizado"};
   directNode("h4","Capacidades individuais",panel);
-  directNode("p","Automático mantém as capacidades conhecidas ou o comportamento anterior. Ativar indica uma capacidade declarada, não comprova o protocolo. Uma câmara fixa não apresenta movimentos, presets ou rondas; luz e áudio são independentes.",panel).className="muted";
+  directNode("p","Automático usa informação detetada ou conserva os controlos de câmaras ainda não classificadas com protocolo de controlo. Disponível indica uma capacidade declarada; não comprova o funcionamento físico. Uma câmara fixa não apresenta movimentos, presets ou rondas; luz e áudio são independentes.",panel).className="muted";
   const inputs={};for(const [k,label] of Object.entries(labels))inputs[k]=select(label,{auto:"Automático",yes:"Disponível",no:"Não disponível"},data.capabilities[k]===true?"yes":data.capabilities[k]===false?"no":"auto");
   const save=directNode("button","Guardar perfil da câmara",panel);save.type="button";
   const value=()=>({camera:name,brand:brand.value,model:model.value.trim(),type:type.value,capabilities:Object.fromEntries(Object.entries(inputs).filter(([,i])=>i.value!=="auto").map(([k,i])=>[k,i.value==="yes"]))});
   let baseline=JSON.stringify(value());
-  function report(){detected.textContent="Identificação sugerida: "+(brands[data.detected_brand]||"Desconhecido")+(data.detected_model?" · "+data.detected_model:"")+" · Protocolo: "+data.protocol+" · Tipo efetivo: "+(types[data.effective_type]||"Por confirmar");}
+  function report(){
+    detected.textContent="Identificação sugerida: "+(brands[data.detected_brand]||"Desconhecido")+(data.detected_model?" · "+data.detected_model:"")+" · Protocolo: "+data.protocol+" · Tipo efetivo: "+(types[data.effective_type]||"Por confirmar");
+    const route={tapo:"Tapo Native: autenticação e capacidades em Configuração física; HA opcional.",xiaomi:"Xiaomi: configura o dispositivo correspondente no HA para consultar os controlos físicos disponíveis.",onvif:"ONVIF: configura as credenciais e consulta Hardware e capacidades. DVR-IP apenas para dispositivos compatíveis.",video:"Origem de vídeo sem controlador físico identificado. Associa um dispositivo em Integrações, quando disponível."};
+    detected.textContent+=". "+(route[data.protocol]||"");
+    for(const [k,i] of Object.entries(inputs)){
+      const observed=data.detected_capabilities?.[k];
+      i.options[0].textContent="Automático"+(typeof observed==="boolean"?(observed?" — anunciado/configurado":" — não anunciado"):" — por confirmar");
+    }
+  }
   function refresh(){state.dirty=JSON.stringify(value())!==baseline;save.disabled=state.busy||!state.dirty;for(const i of [brand,type,model,...Object.values(inputs)])i.disabled=state.busy;}
   for(const i of [brand,type,model,...Object.values(inputs)])i.addEventListener("input",refresh);
   report();refresh();status.textContent="Perfil partilhado entre Geral, Integrações, Configuração física e vídeo em direto.";

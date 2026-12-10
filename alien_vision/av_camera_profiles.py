@@ -36,7 +36,9 @@ def identity(config,name):
             if s.startswith("tapo://"):brand="tapo";protocol="tapo"
             elif s.startswith("xiaomi://") and protocol!="tapo":
                 brand="xiaomi";protocol="xiaomi"
-                try:model=text_field(parse_qs(urlsplit(s).query).get("model",[""])[0],100)
+                try:
+                    candidate=parse_qs(urlsplit(s).query).get("model",[""])[0]
+                    if re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}",candidate):model=candidate
                 except ValueError:pass
     # Name is only a hint, never a proof of model or motor hardware.
     if brand=="auto":
@@ -75,6 +77,16 @@ def observed(config,name,protocol,owner):
                 for k,v in (("white_light","light"),("talk","sound"),("human_detection","person"),("ptz_preset","presets")):
                     if type(facts.get(k)) is bool:caps[v]=facts[k]
     except (ImportError,OSError,ValueError,TypeError,AttributeError):pass
+    # Existing configured integrations remain usable; configuration is not live proof.
+    if protocol!="tapo":
+        try:
+            from frigate.api import av_lights
+            if av_lights.read().get(name):caps["light"]=True
+        except (ImportError,OSError,ValueError,TypeError,AttributeError):pass
+        try:
+            from frigate.api import av_local_patrol
+            if av_local_patrol.read().get(name):caps["patrol"]=True
+        except (ImportError,OSError,ValueError,TypeError,AttributeError):pass
     return model,kind,caps,source
 
 def public(config,name,stored=None,owner=None):
@@ -95,7 +107,7 @@ def public(config,name,stored=None,owner=None):
     caps=row.get("capabilities",{})
     if not isinstance(caps,dict):caps={}
     overrides={k:caps[k] for k in CAPS if type(caps.get(k)) is bool}
-    legacy=kind=="auto" and protocol!="video" and not source
+    legacy=kind=="auto" and protocol!="video" and source!="tapo_cache"
     defaults={k:legacy for k in CAPS}
     if effective=="ptz":defaults["move"]=True
     defaults.update(detected_caps)
