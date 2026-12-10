@@ -29,6 +29,7 @@ COPY av_lights.py av_ha_link.py av_osd_stream.py av_ha_camera_controls.py av_tap
 COPY vendor/xiaomi_camera_native /opt/av-vendor/xiaomi_camera_native
 RUN if [ "$AV_STANDALONE" = 1 ]; then python3 -m pip install --no-cache-dir --target /opt/av-tuya-deps tinytuya==1.21.2 && python3 -I -c 'import sys; sys.path[:0]=["/opt/av-tuya-deps","/opt/av-vendor"]; import tinytuya; from xiaomi_camera_native.protocol.miss import MissClient; from xiaomi_camera_native.protocol.cloud import XiaomiCloud'; fi
 COPY av-tapo-panel.js /opt/frigate/web/assets/av-tapo-panel-0188.js
+COPY av-vendor-panel.js /opt/frigate/web/assets/av-vendor-panel-0189.js
 # Linux only, isolated package target: never alter Frigate dependencies.
 RUN if [ "$AV_STANDALONE" = 1 ]; then python3 -m pip install --no-cache-dir --target /opt/av-tapo-deps pytapo==3.4.43 python-kasa==0.13.0 && python3 -I -c 'import sys; sys.path.insert(0,"/opt/av-tapo-deps"); from pytapo import Tapo'; fi
 RUN python3 -m py_compile /opt/frigate/frigate/api/av_tapo_native.py /opt/frigate/frigate/api/av_tapo_worker.py /opt/frigate/frigate/api/av_tuya_ipc.py /opt/frigate/frigate/api/av_vendor_control.py /opt/frigate/frigate/api/av_vendor_worker.py
