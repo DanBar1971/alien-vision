@@ -16,12 +16,15 @@ class Profiles(unittest.TestCase):
     def save(self,name,kind,brand="auto",caps=None):
         return p.save(self.cfg,{"camera":name,"type":kind,"brand":brand,"model":"","capabilities":caps or {}})
     def test_fixed_and_rotating(self):
+        self.assertEqual(p.public(self.cfg,"Camera-Tuya")["effective_type"],"auto")
         self.assertFalse(p.public(self.cfg,"Camera-Tuya")["visible"]["move"])
         self.assertFalse(p.public(self.cfg,"Camera-Tuya")["visible"]["light"])
         self.assertTrue(p.public(self.cfg,"lab")["visible"]["move"])
         self.assertFalse(self.save("MiFixed","fixed","xiaomi",{"move":True})["visible"]["move"])
         self.assertTrue(self.save("MiPTZ","ptz","xiaomi",{"light":False})["visible"]["move"])
         self.assertFalse(p.public(self.cfg,"MiPTZ")["visible"]["light"])
+        self.assertFalse(p.public(self.cfg,"MiPTZ")["visible"]["patrol"])
+        self.assertEqual(p.public(self.cfg,"MiPTZ")["type"],"ptz")
         self.assertEqual(p.public(self.cfg,"MiFixed")["detected_model"],"abc")
         self.assertNotIn("SECRET",str(p.public(self.cfg,"lab")))
     def test_fixed_independent_light_audio(self):

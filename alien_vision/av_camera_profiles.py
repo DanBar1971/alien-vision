@@ -45,31 +45,68 @@ def identity(config,name):
             if candidate in low:brand=candidate;break
     return brand,model,protocol
 
-def public(config,name,stored=None):
+def observed(config,name,protocol,owner):
+    # Read existing local cache only. No physical commands or new network probes.
+    model="";kind="auto";caps={};source=""
+    try:
+        if protocol=="tapo" and owner:
+            from frigate.api import av_tapo_native as tapo
+            saved=tapo.vault_read(owner,name,tapo.target(config,name))
+            info=saved.get("info",{}) if saved else {}
+            if info.get("status")=="authenticated":
+                source="tapo_cache";model=text_field(info.get("model"),100)
+                if info.get("motor") is True or info.get("motor_mode")=="experimental":
+                    kind="ptz";caps["move"]=True
+                if info.get("preset_supported") is True:caps["presets"]=True
+                for field in ("light","tracking","person"):
+                    if type(info.get(field)) is bool:caps[field]=True
+                if isinstance(info.get("patrol"),str):caps["patrol"]=True
+                audio=info.get("audio",{})
+                if isinstance(audio,dict):
+                    if type(audio.get("speaker")) is int:caps["sound"]=True
+                    if type(audio.get("microphone")) is int:caps["microphone"]=True
+        elif protocol=="onvif":
+            from frigate.api.av_camera_manager import cached_hardware
+            row=cached_hardware(config.cameras,name) or {}
+            if row:
+                source="hardware_cache"
+                model=text_field(row.get("hardware",{}).get("model"),100)
+                facts=row.get("capabilities",{})
+                for k,v in (("white_light","light"),("talk","sound"),("human_detection","person"),("ptz_preset","presets")):
+                    if type(facts.get(k)) is bool:caps[v]=facts[k]
+    except (ImportError,OSError,ValueError,TypeError,AttributeError):pass
+    return model,kind,caps,source
+
+def public(config,name,stored=None,owner=None):
     if name not in config.cameras:raise ValueError("Câmara inexistente.")
     brand,model,protocol=identity(config,name)
-    row=(read() if stored is None else stored).get(name,{})
+    data=read() if stored is None else stored
+    row=data.get(name,{})
+    found_model,found_kind,detected_caps,source=observed(config,name,protocol,owner)
+    model=found_model or model
     if not isinstance(row,dict):row={}
     declared=row.get("brand","auto")
     kind=row.get("type","auto")
     if declared not in BRANDS:declared="auto"
     if kind not in TYPES:kind="auto"
-    # Preserve unclassified cameras' existing behavior until explicitly classified.
-    # A name containing Tuya is a suggested fixed profile for this installation only.
-    effective=kind if kind!="auto" else ("fixed" if brand=="tuya" else "auto")
+    # Never infer motor hardware from the manufacturer. Video-only sources
+    # without a control protocol default to hidden controls, not a fixed type.
+    effective=kind if kind!="auto" else found_kind
     caps=row.get("capabilities",{})
     if not isinstance(caps,dict):caps={}
     overrides={k:caps[k] for k in CAPS if type(caps.get(k)) is bool}
-    visible={k:overrides.get(k,True) for k in CAPS}
+    legacy=kind=="auto" and protocol!="video" and not source
+    defaults={k:legacy for k in CAPS}
+    if effective=="ptz":defaults["move"]=True
+    defaults.update(detected_caps)
+    visible={k:overrides.get(k,defaults[k]) for k in CAPS}
     if effective=="fixed":
         for k in MOTOR:visible[k]=False
-        for k in ("light","sound","microphone","person"):
-            visible[k]=overrides.get(k,False)
     return {"name":name,"brand":declared,"model":text_field(row.get("model"),100),"type":kind,
             "detected_brand":brand,"detected_model":model,"effective_type":effective,"protocol":protocol,
-            "capabilities":overrides,"visible":visible,"configured":name in (stored if stored is not None else read())}
+            "capabilities":overrides,"detected_capabilities":detected_caps,"detection_source":source,"visible":visible,"configured":name in data}
 
-def save(config,body):
+def save(config,body,owner=None):
     if not isinstance(body,dict) or set(body)!={"camera","brand","model","type","capabilities"}:raise ValueError("Perfil inválido.")
     name=body["camera"]
     if not isinstance(name,str) or name not in config.cameras or not isinstance(body["brand"],str) or body["brand"] not in BRANDS or not isinstance(body["type"],str) or body["type"] not in TYPES:raise ValueError("Câmara, marca ou tipo inválido.")
@@ -86,4 +123,4 @@ def save(config,body):
             os.replace(tmp,PATH)
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
-        return public(config,name,data)
+        return public(config,name,data,owner)

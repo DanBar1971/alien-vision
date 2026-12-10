@@ -274,7 +274,7 @@ def alien_vision_camera_profile(request: AVRequest, camera: str):
     from frigate.api import av_camera_profiles
     if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
-    try:return JSONResponse(content=av_camera_profiles.public(request.app.frigate_config,camera),headers={"Cache-Control":"no-store"})
+    try:return JSONResponse(content=av_camera_profiles.public(request.app.frigate_config,camera,owner=request.headers.get("remote-user")),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 @router.put("/alien-vision/camera-profile", dependencies=[Depends(require_role(["admin"]))])
@@ -282,7 +282,7 @@ def alien_vision_camera_profile_save(request: AVRequest, body: dict = Body(...))
     from frigate.api import av_camera_profiles
     if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
-    try:return JSONResponse(content=av_camera_profiles.save(request.app.frigate_config,body),headers={"Cache-Control":"no-store"})
+    try:return JSONResponse(content=av_camera_profiles.save(request.app.frigate_config,body,owner=request.headers.get("remote-user")),headers={"Cache-Control":"no-store"})
     except ValueError as e:return JSONResponse(status_code=400,content={"message":str(e)})
     except OSError:return JSONResponse(status_code=500,content={"message":"Não foi possível guardar o perfil."})
 
