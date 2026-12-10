@@ -26,7 +26,7 @@ def tuya(data):
     try:
         d=tinytuya.Device(data["device"],address=host,local_key=data["key"],version=float(data["version"]),connection_timeout=4,connection_retry_limit=1,send_retry_limit=0)
         d.set_sendRetryLimit(0);d.set_retry(False)
-        return operate(d,data["action"],data.get("dp"),data.get("value"))
+        return operate(d,data["action"],data.get("dp"),data.get("value"),data.get("expected"))
     finally:
         if d is not None:d.close()
 

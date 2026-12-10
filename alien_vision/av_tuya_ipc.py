@@ -27,13 +27,14 @@ def fields(dps):
 def report(dps):
     return {"fields":fields(dps),"datapoints":sorted((str(k) for k in dps if str(k).isdigit() and len(str(k))<=4),key=int)[:200]}
 
-def operate(device,action,dp=None,value=None):
+def operate(device,action,dp=None,value=None,expected=None):
     raw=device.status()
     if not isinstance(raw,dict) or not isinstance(raw.get("dps"),dict) or "Err" in raw:return {"status":"failed"}
     before={str(k):v for k,v in raw["dps"].items()}
     if not before:return {"status":"failed"}
     if action=="probe":return {"status":"authenticated",**report(before)}
     if action!="write" or dp not in before or not valid(dp,before[dp]) or not valid(dp,value,True):return {"status":"unsupported",**report(before)}
+    if before[dp]!=expected:return {"status":"conflict",**report(before)}
     if before[dp]==value:return {"status":"confirmed",**report(before)}
     # Exactly one write. Never resend when the result is uncertain.
     try:

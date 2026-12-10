@@ -47,7 +47,7 @@ def identity(config,name):
             if candidate in low:brand=candidate;break
     return brand,model,protocol
 
-def observed(config,name,protocol,owner):
+def observed(config,name,protocol,owner,brand="auto"):
     # Read existing local cache only. No physical commands or new network probes.
     model="";kind="auto";caps={};source=""
     try:
@@ -77,6 +77,22 @@ def observed(config,name,protocol,owner):
                 for k,v in (("white_light","light"),("talk","sound"),("human_detection","person"),("ptz_preset","presets")):
                     if type(facts.get(k)) is bool:caps[v]=facts[k]
     except (ImportError,OSError,ValueError,TypeError,AttributeError):pass
+    if owner and (protocol=="xiaomi" or brand=="tuya"):
+        try:
+            from frigate.api import av_vendor_control as vc
+            if protocol=="xiaomi":
+                target=vc.xiaomi_target(config,name)
+                data=vc.saved(owner,"xiaomi",name,target["host"]) or {}
+                info=data.get("info",{})
+                if target["model"] in vc.MODELS and info.get("fingerprint")==vc.fingerprint(target):
+                    model=target["model"];kind="ptz";caps["move"]=True;source="xiaomi_cache"
+            elif brand=="tuya":
+                data=vc.saved(owner,"tuya",name,vc.tuya_host(config,name,False)) or {}
+                info=data.get("info",{})
+                if info.get("status")=="authenticated":
+                    source="tuya_cache"
+                    if any(f.get("code")=="speaker_volume" for f in info.get("fields",[])):caps["sound"]=True
+        except (ImportError,OSError,ValueError,TypeError,AttributeError):pass
     # Existing configured integrations remain usable; configuration is not live proof.
     if protocol!="tapo":
         try:
@@ -94,10 +110,10 @@ def public(config,name,stored=None,owner=None):
     brand,model,protocol=identity(config,name)
     data=read() if stored is None else stored
     row=data.get(name,{})
-    found_model,found_kind,detected_caps,source=observed(config,name,protocol,owner)
-    model=found_model or model
     if not isinstance(row,dict):row={}
     declared=row.get("brand","auto")
+    found_model,found_kind,detected_caps,source=observed(config,name,protocol,owner,declared if declared!="auto" else brand)
+    model=found_model or model
     kind=row.get("type","auto")
     if declared not in BRANDS:declared="auto"
     if kind not in TYPES:kind="auto"
@@ -107,7 +123,7 @@ def public(config,name,stored=None,owner=None):
     caps=row.get("capabilities",{})
     if not isinstance(caps,dict):caps={}
     overrides={k:caps[k] for k in CAPS if type(caps.get(k)) is bool}
-    legacy=kind=="auto" and protocol!="video" and source!="tapo_cache"
+    legacy=kind=="auto" and protocol!="video" and source not in ("tapo_cache","xiaomi_cache","tuya_cache")
     defaults={k:legacy for k in CAPS}
     if effective=="ptz":defaults["move"]=True
     defaults.update(detected_caps)
