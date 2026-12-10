@@ -295,7 +295,7 @@ async function deviceSettings(epoch){
      const identity=await directRequest("alien-vision/camera-profile?camera="+encodeURIComponent(name)).catch(()=>null);if(!current())return;
      const brand=identity?.brand&&identity.brand!=="auto"?identity.brand:identity?.detected_brand;
      if(profileInfo(cfg,name)?.tapo){
-       if(typeof window.avTapoPanel==="function")window.avTapoPanel(root,name,"all",current,v=>state.busy=v);
+       if(typeof window.avTapoPanel==="function")window.avTapoPanel(root,name,"all",current,v=>state.busy=v,identity);
        else directNode("p","Módulo Tapo indisponível. Recarrega a página.",root);
        return;
      }

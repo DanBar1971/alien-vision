@@ -343,7 +343,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         const tapo=c&&[camera,...Object.values(c.live?.streams||{})].some(n=>(Array.isArray(streams[n])?streams[n]:[streams[n]]).some(v=>typeof v==="string"&&v.startsWith("tapo://")));
         if(tapo){
           const card=modalCard("Controlo nativo — "+camera);
-          window.avTapoPanel(card,camera,kind,()=>card.isConnected&&!active&&currentCamera()===camera);
+          window.avTapoPanel(card,camera,kind,()=>card.isConnected&&!active&&currentCamera()===camera,()=>{},fallbackProfile);
           actionButton(card,"Fechar",dismissModal);return;
         }
       }catch{if(active||currentCamera()!==camera)return;}
