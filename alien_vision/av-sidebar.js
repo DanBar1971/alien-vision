@@ -275,6 +275,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   const CONTROL_LABELS={move:"Movimentos PTZ",zoom:"Zoom + / −",focus:"Foco",click:"Mover ao tocar na imagem",presets:"Presets",light:"Iluminação",patrol:"Ronda",sound:"Sons rápidos",tracking:"Presença e seguimento PTZ"};
   const defaults={move:true,zoom:false,focus:true,click:true,presets:true,light:true,patrol:true,sound:true,tracking:true};
   const prefKey=camera=>"av-camera-controls-v1:"+camera;
+  function profileAllows(camera,kind){return camera!==fallbackCamera||!fallbackProfile||fallbackProfile.visible?.[kind]!==false;}
   function preferences(camera){try{const raw=JSON.parse(localStorage.getItem(prefKey(camera))||"{}");return Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,typeof raw?.[k]==="boolean"?raw[k]:v]));}catch{return {...defaults};}}
   function controlKind(b){if(b.classList.contains("av-ptz-light"))return "light";if(b.classList.contains("av-ptz-patrol"))return "patrol";if(b.classList.contains("av-quick-sound"))return "sound";const label=(b.getAttribute("aria-label")||"").toLowerCase();if(/zoom/.test(label))return "zoom";if(/foco|focus/.test(label))return "focus";if(/presets?|predefini|preconfigura/.test(label))return "presets";if(/clique|click|toque/.test(label)&&/centr|move|mover/.test(label))return "click";if(/mover|move/.test(label)&&/ptz/.test(label))return "move";return null;}
   const ASPECT_CHOICES=[["auto","Automática"],["8:9","8:9 — duas lentes verticais"],["16:9","16:9 — panorâmica"],["4:3","4:3 — clássica"],["9:16","9:16 — vertical"],["1:1","1:1 — quadrada"]];
@@ -319,10 +320,10 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     settingsButton?.remove();settingsButton=null;
     if(!soundButton?.isConnected||soundButton.parentElement!==control){soundButton?.remove();soundButton=make("Sons rápidos","av-quick-sound","♫",openSounds);}
 
-    const p=preferences(camera);for(const b of control.querySelectorAll("button")){const kind=controlKind(b);if(kind)b.classList.toggle("av-control-hidden",!p[kind]);}
+    const p=preferences(camera);for(const b of control.querySelectorAll("button")){const kind=controlKind(b);if(kind)b.classList.toggle("av-control-hidden",!p[kind]||!profileAllows(camera,kind));}
   }
   // Independent live toolbar; do not manufacture an ONVIF DOM element.
-  let fallbackBar=null,fallbackCamera="",fallbackEpoch=0,fallbackValid=false,fallbackBusy=false,fallbackChecked=0,fallbackTapo=false,tapoMoveBusy=false;
+  let fallbackBar=null,fallbackCamera="",fallbackEpoch=0,fallbackValid=false,fallbackBusy=false,fallbackChecked=0,fallbackTapo=false,tapoMoveBusy=false,fallbackProfile=null;
   async function fallbackRequest(path,method="GET",body=null){
     const opts={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(path==="alien-vision/tapo-native"?60000:25000)};
     if(body){opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
@@ -330,6 +331,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   }
   async function openFallback(camera,kind){
     if(active||currentCamera()!==camera)return;
+    if(kind!=="settings"&&!profileAllows(camera,kind))return;
     if(kind==="settings"){showPanel("cameras",null,camera);return;}
     // Only the configured proprietary Tapo video origin routes to native control.
     // No camera login happens until the administrator submits the form.
@@ -341,7 +343,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         const tapo=c&&[camera,...Object.values(c.live?.streams||{})].some(n=>(Array.isArray(streams[n])?streams[n]:[streams[n]]).some(v=>typeof v==="string"&&v.startsWith("tapo://")));
         if(tapo){
           const card=modalCard("Controlo nativo — "+camera);
-          window.avTapoPanel(card,camera,kind,()=>card.isConnected&&!active&&currentCamera()===camera);
+          window.avTapoPanel(card,camera,kind,()=>card.isConnected&&!active&&currentCamera()===camera,()=>{},fallbackProfile);
           actionButton(card,"Fechar",dismissModal);return;
         }
       }catch{if(active||currentCamera()!==camera)return;}
@@ -406,7 +408,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     return !!(c&&[camera,...Object.values(c.live?.streams||{})].some(n=>(Array.isArray(streams[n])?streams[n]:[streams[n]]).some(v=>typeof v==="string"&&v.startsWith("tapo://"))));
   }
   async function directTapoMove(camera,direction){
-    if(active||camera!==currentCamera()||tapoMoveBusy)return;
+    if(active||camera!==currentCamera()||tapoMoveBusy||!profileAllows(camera,"move"))return;
     const bar=fallbackBar,epoch=fallbackEpoch,note=bar?.querySelector(".av-tapo-move-status");
     const valid=()=>bar?.isConnected&&epoch===fallbackEpoch&&!active&&currentCamera()===camera;
     tapoMoveBusy=true;
@@ -428,21 +430,23 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     #pageRoot .av-independent-toolbar button[data-av-direction]{min-width:52px}
     #pageRoot .av-independent-toolbar button:disabled{opacity:.55}
     #pageRoot .av-independent-toolbar .av-tapo-move-status{flex-basis:100%;text-align:center;font-size:11px;color:#ddd}
-    #pageRoot:has(.av-tapo-horizontal) .av-camera-toolbar{display:none!important}
+    #pageRoot:has(.av-tapo-horizontal) .av-camera-toolbar,#pageRoot.av-fixed-profile .av-camera-toolbar{display:none!important}
     #pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-quick-sound,#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-ptz-light,#pageRoot:has(.av-independent-toolbar) .av-camera-toolbar .av-ptz-patrol{display:none!important}
   `;
   function reconcileFallback(){
     const camera=!active?currentCamera():"",page=document.getElementById("pageRoot");
     const native=page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol)');
-    if(camera!==fallbackCamera){fallbackCamera=camera;fallbackEpoch++;fallbackValid=false;fallbackTapo=false;fallbackChecked=0;fallbackBar?.remove();fallbackBar=null;}
-    if(!camera||!page||(!avStandalone&&native)){fallbackBar?.remove();fallbackBar=null;return;}
+    if(camera!==fallbackCamera){page?.classList.remove("av-fixed-profile");fallbackCamera=camera;fallbackEpoch++;fallbackValid=false;fallbackTapo=false;fallbackProfile=null;fallbackChecked=0;fallbackBar?.remove();fallbackBar=null;}
+    if(!camera||!page||(!avStandalone&&native)){page?.classList.remove("av-fixed-profile");fallbackBar?.remove();fallbackBar=null;return;}
     if(!fallbackValid){
       if(fallbackBusy||Date.now()-fallbackChecked<15000)return;
       fallbackBusy=true;fallbackChecked=Date.now();const epoch=fallbackEpoch;
-      Promise.all([fallbackRequest("profile"),fallbackRequest("config")]).then(([profile,cfg])=>{if(epoch===fallbackEpoch&&profile.role==="admin"&&Object.hasOwn(cfg.cameras||{},camera)){fallbackValid=true;fallbackTapo=avStandalone&&configuredTapo(cfg,camera);}}).catch(()=>{}).finally(()=>{fallbackBusy=false;schedule();});
+      Promise.all([fallbackRequest("profile"),fallbackRequest("config"),avStandalone?fallbackRequest("alien-vision/camera-profile?camera="+encodeURIComponent(camera)).catch(()=>null):null]).then(([profile,cfg,cp])=>{if(epoch===fallbackEpoch&&profile.role==="admin"&&Object.hasOwn(cfg.cameras||{},camera)){fallbackValid=true;fallbackTapo=avStandalone&&configuredTapo(cfg,camera);fallbackProfile=cp?.name===camera&&cp.visible?cp:null;}}).catch(()=>{}).finally(()=>{fallbackBusy=false;schedule();});
       return;
     }
     const p=preferences(camera);
+    const fixed=fallbackProfile?.effective_type==="fixed";
+    page.classList.toggle("av-fixed-profile",!!fixed);
     if(!fallbackBar?.isConnected||fallbackBar.parentElement!==page){
       fallbackBar?.remove();fallbackBar=document.createElement("div");fallbackBar.className="av-independent-toolbar"+(fallbackTapo?" av-tapo-horizontal":"");fallbackBar.setAttribute("role","toolbar");fallbackBar.setAttribute("aria-label","Controlos da câmara");
       fallbackBar.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc("+(fallbackTapo?10:18)+"% + env(safe-area-inset-bottom,0px));z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:90vw;padding:5px;border-radius:8px;background:#111c;color:#fff";
@@ -455,7 +459,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         path.setAttribute("d",icons[k]);svg.append(path);b.append(svg);b.style.cssText="min-width:40px;height:40px;padding:8px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #666;border-radius:6px;background:#252525;color:white";if(["left","up","down","right"].includes(k)){b.dataset.avDirection=k;b.dataset.avFallback="move";}b.onclick=e=>{e.preventDefault();e.stopPropagation();if(b.dataset.avDirection)void directTapoMove(camera,k);else void openFallback(camera,k);};fallbackBar.append(b);
       }if(fallbackTapo){const note=document.createElement("span");note.className="av-tapo-move-status";note.setAttribute("role","status");fallbackBar.append(note);}page.append(fallbackBar);
     }
-    for(const b of fallbackBar.querySelectorAll("button")){const hidden=b.dataset.avFallback!=="settings"&&!p[b.dataset.avFallback];if(b.hidden!==hidden)b.hidden=hidden;if(b.style.display!==(hidden?"none":"inline-flex"))b.style.display=hidden?"none":"inline-flex";}
+    for(const b of fallbackBar.querySelectorAll("button")){const hidden=b.dataset.avFallback!=="settings"&&(!p[b.dataset.avFallback]||!profileAllows(camera,b.dataset.avFallback));if(b.hidden!==hidden)b.hidden=hidden;if(b.style.display!==(hidden?"none":"inline-flex"))b.style.display=hidden?"none":"inline-flex";}
   }
   // A slow ONVIF camera must not look as if it has no PTZ support.
   let ptzStatus=null,ptzCamera="",ptzChecked=0,ptzBusy=false,ptzGeneration=0;

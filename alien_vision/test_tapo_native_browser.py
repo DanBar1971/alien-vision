@@ -2,14 +2,14 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).parent
 js=(root/"av-tapo-panel.js").read_text()
-html='<html><head><meta charset="utf-8"></head><body><main id="panel"></main><script src="/assets/av-tapo-panel-0187.js"></script><script>avTapoPanel(document.getElementById("panel"),"lab")</script></body></html>'
+html='<html><head><meta charset="utf-8"></head><body><main id="panel"></main><script src="/assets/av-tapo-panel-0188.js"></script><script>avTapoPanel(document.getElementById("panel"),"lab")</script></body></html>'
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page()
     calls=[]
     session={}
     info={"status":"authenticated","model":"C610","motor":False,"motor_mode":"experimental","presets":[],"light":False,"patrol":"idle","audio":{"speaker":40,"microphone":None},"tracking":False,"person":True,"sounds":[]}
-    page.route("**/assets/av-tapo-panel-0187.js",lambda r:r.fulfill(body=js,content_type="application/javascript; charset=utf-8"))
+    page.route("**/assets/av-tapo-panel-0188.js",lambda r:r.fulfill(body=js,content_type="application/javascript; charset=utf-8"))
     def api(r):
         body=r.request.post_data_json;calls.append(body)
         if body["action"]=="status":r.fulfill(json=session or {"status":"login_required"})

@@ -8,7 +8,7 @@ with sync_playwright() as p:
     page=browser.new_page(viewport={"width":390,"height":844})
     errors=[]
     page.on("pageerror",lambda e:errors.append(str(e)))
-    page.route("**/assets/av-tapo-panel-0187.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
+    page.route("**/assets/av-tapo-panel-0188.js",lambda r:r.fulfill(body=(root/"av-tapo-panel.js").read_text(),content_type="application/javascript"))
     page.route("**/alien-vision-cameras.html*",lambda r:r.fulfill(body=html,content_type="text/html"))
     page.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"lab"},{"name":"Norte"},{"name":"MiLab"}]}))
     page.route("**/api/config",lambda r:r.fulfill(json={"cameras":{"lab":{"onvif":{},"live":{"streams":{"Tapo":"lab"}}},"Norte":{"onvif":{"host":"192.168.1.2"}},"MiLab":{"onvif":{},"live":{"streams":{"Xiaomi":"MiLab"}}}},"go2rtc":{"streams":{"lab":["tapo://*:*@192.168.1.96:8800?subtype=0"],"MiLab":["xiaomi://*:*@192.168.1.97?model=chuangmi.camera.046c04"]}}}))
@@ -21,6 +21,15 @@ with sync_playwright() as p:
         r.fulfill(json={"cameras":[axes]})
     page.route("**/api/alien-vision/ptz",axis_api)
     page.route("**/api/alien-vision/tapo-native",lambda r:r.fulfill(json={"status":"login_required"}))
+    profiles={}
+    def camera_profile(r):
+        from urllib.parse import urlsplit,parse_qs
+        if r.request.method=="PUT":
+            body=r.request.post_data_json;name=body["camera"];profiles[name]=body
+        else:name=parse_qs(urlsplit(r.request.url).query)["camera"][0]
+        row=profiles.get(name,{"brand":"auto","model":"","type":"auto","capabilities":{}})
+        r.fulfill(json={**row,"name":name,"detected_brand":"xiaomi" if name=="MiLab" else "tapo","detected_model":"","protocol":"xiaomi" if name=="MiLab" else "tapo","effective_type":row["type"],"detected_capabilities":{},"visible":{"move":row["type"]!="fixed"}})
+    page.route("**/api/alien-vision/camera-profile*",camera_profile)
     page.goto("http://127.0.0.1/alien-vision-cameras.html")
     page.locator("#camera").select_option("lab")
     page.get_by_role("button",name="Botões e proporção").click()
@@ -67,6 +76,20 @@ with sync_playwright() as p:
     page.get_by_role("button",name="↑ Cima").click()
     expect(page.get_by_text("Comando aceite pelo HA. Confirma o movimento no vídeo.")).to_be_visible()
     assert commands==[{"action":"ptz","value":{"camera":"MiLab","device":"b"*32,"direction":"up","entity":"button.milab_tilt_up","confirmed":True}}]
+    page.get_by_role("button",name="Geral",exact=True).click()
+    page.get_by_label("Fabricante",exact=True).select_option("xiaomi")
+    page.get_by_label("Tipo físico",exact=True).select_option("fixed")
+    page.get_by_label("Modelo",exact=True).fill("Mi Fixed")
+    page.get_by_role("button",name="Guardar perfil da câmara").click()
+    expect(page.get_by_text("Perfil guardado.",exact=False)).to_be_visible()
+    assert profiles["MiLab"]["type"]=="fixed"
+    page.get_by_role("button",name="Integrações",exact=True).click()
+    expect(page.get_by_label("Tipo físico",exact=True)).to_have_value("fixed")
+    page.get_by_role("button",name="Configuração física",exact=True).click()
+    expect(page.get_by_label("Modelo",exact=True)).to_have_value("Mi Fixed")
+    expect(page.get_by_text("Configuração física: xiaomi.",exact=False)).to_be_visible()
+    page.get_by_role("button",name="PTZ e rondas",exact=True).click()
+    expect(page.get_by_text("Câmara fixa: os controlos de movimento",exact=False)).to_be_visible()
     page.get_by_role("button",name="+ Adicionar câmara").click()
     expect(page).to_have_url("http://127.0.0.1/alien-vision-scanner.html?from=cameras")
     assert not errors,errors
