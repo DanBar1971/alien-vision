@@ -1,3 +1,9 @@
+## 0.1.88 — SMART CAMERA PROFILE
+
+- Linux per-camera manufacturer, model, physical type (auto/fixed/PTZ/other), and independent tri-state capabilities, stored atomically in /config/av_camera_profiles.json. Shared editor in General, Integrations, Physical configuration and Hardware. Observations from existing Tapo credential-bound cache and compatible DVR-IP hardware cache, not network probes; model hints never determine motor support alone. No change to existing recordings, streams, or Tapo authorization.
+- Fixed cameras suppress movement, presets, patrol and tracking; audio and light remain independent. Video-only unknown cameras do not advertise unsupported physical commands by default; existing unclassified ONVIF/proprietary control paths retained. Explicit capabilities are declarations, not guaranteed protocol support.
+- Live overlay and Tapo physical panels respect profile visibility while retaining native Frigate layout and device-specific control. Tuya/Xiaomi no longer default to ICSee physical settings when identified. Existing HA integration association remains available; native Xiaomi/Tuya control not added in this release.
+
 ## 0.1.87 — Original PTZ overlay and saved Tapo credentials
 
 - Horizontal left/up/down/right arrows on live Tapo video, bounded manual click without a confirmation dialog, original ONVIF controls retained.
