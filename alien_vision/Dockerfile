@@ -56,7 +56,7 @@ COPY av_talk.py /opt/frigate/frigate/api/av_talk.py
 COPY av_voice_stt.py /opt/frigate/frigate/api/av_voice_stt.py
 RUN python3 -m py_compile /opt/frigate/frigate/api/av_talk.py /opt/frigate/frigate/api/av_voice_stt.py
 COPY av_ptt.py /opt/frigate/frigate/api/av_ptt.py
-COPY av_monitor.py av_record_worker.py av_osd.py av_camera_manager.py av_device_settings.py av_camera_scanner.py av_camera_preview.py /opt/frigate/frigate/api/
+COPY av_camera_profiles.py av_monitor.py av_record_worker.py av_osd.py av_camera_manager.py av_device_settings.py av_camera_scanner.py av_camera_preview.py /opt/frigate/frigate/api/
 COPY patch_record_worker.py /tmp/patch_record_worker.py
 COPY av_ptz_info.py /opt/frigate/frigate/api/av_ptz_info.py
 COPY av_review_gate.py /opt/frigate/frigate/review/av_review_gate.py
