@@ -1,3 +1,9 @@
+## 0.1.89 — Native Tuya and Xiaomi camera controls (Linux)
+
+- Tuya: TinyTuya 1.21.2 local authenticated IPC query, encrypted credentials scoped to administrator and configured camera IP, standard typed DP settings with explicit mapping confirmation and expected-value/readback checks. No generic DP writes, no privacy, recording, formatting, motor or reset writes. Speaker volume is read-only until per-model range is validated; sound playback and two-way talk are not newly implemented.
+- Xiaomi: vendored MIT Xiaomi Camera Native v0.3.18 protocol subset (revision f0f39e64fdafa6bff36b8717d6781592fd97f3f7, LICENSE/NOTICE preserved), six documented CS2 models. Reuse account token from active go2rtc configuration, internet required for key provisioning; local control-only authenticated connection, no media start. Explicit authorization after manufacturer tracking/patrol disabled, one manual step per click, no retry after uncertain movement. Unsupported models keep HA/ONVIF fallback. No TUTK or automatic tracking in this native driver. Real camera compatibility requires validation.
+- New physical/hardware configuration panels, Xiaomi manual controls and original horizontal arrows for authorized compatible cameras. Existing camera streams and recording configuration are unchanged. Existing associated HA controls retained; add standard Tuya IPC aliases.
+
 ## 0.1.88 — SMART CAMERA PROFILE
 
 - Linux per-camera manufacturer, model, physical type (auto/fixed/PTZ/other), and independent tri-state capabilities, stored atomically in /config/av_camera_profiles.json. Shared editor in General, Integrations, Physical configuration and Hardware. Observations from existing Tapo credential-bound cache and compatible DVR-IP hardware cache, not network probes; model hints never determine motor support alone. No change to existing recordings, streams, or Tapo authorization.

@@ -1,5 +1,5 @@
 name: ALIEN VISION
-version: "0.1.88"
+version: "0.1.89"
 slug: alien_vision
 description: Experimental local NVR based on Frigate 0.18.3 with isolated YAML import
 url: https://github.com/DanBar1971/alien-vision/tree/alien-vision-linux-release/alien_vision
