@@ -163,10 +163,10 @@ async function physicalProfile(epoch){
   const brands={auto:"Automático / desconhecido",tuya:"Tuya",icsee:"ICSee / Xiongmai",tapo:"TP-Link Tapo",xiaomi:"Xiaomi",other:"Outra marca"};
   const types={auto:"Automático / por confirmar",fixed:"Fixa",ptz:"Rotativa / PTZ",other:"Outra (panorâmica, fisheye, especial)"};
   function select(label,values,value){
-    const l=directNode("label",label,panel),i=document.createElement("select");for(const [k,t] of Object.entries(values))i.add(new Option(t,k));i.value=value;l.append(i);return i;
+    const l=directNode("label",label,panel),i=document.createElement("select");i.setAttribute("aria-label",label);for(const [k,t] of Object.entries(values))i.add(new Option(t,k));i.value=value;l.append(i);return i;
   }
   const brand=select("Fabricante",brands,data.brand),type=select("Tipo físico",types,data.type);
-  const l=directNode("label","Modelo",panel),model=document.createElement("input");model.type="text";model.maxLength=100;model.value=data.model||"";model.placeholder=data.detected_model||"Por identificar";l.append(model);
+  const l=directNode("label","Modelo",panel),model=document.createElement("input");model.type="text";model.setAttribute("aria-label","Modelo");model.maxLength=100;model.value=data.model||"";model.placeholder=data.detected_model||"Por identificar";l.append(model);
   const detected=directNode("p","",panel);
   const labels={move:"Movimentos PTZ",zoom:"Zoom motorizado",focus:"Foco motorizado",click:"Mover ao tocar na imagem",presets:"Presets",patrol:"Rondas",light:"Iluminação",sound:"Altifalante / sons",microphone:"Microfone",person:"Deteção de pessoas na câmara",tracking:"Seguimento motorizado"};
   directNode("h4","Capacidades individuais",panel);
