@@ -828,6 +828,16 @@ def alien_vision_device_settings_put(request: AVRequest, body: dict = Body(...))
     try:return JSONResponse(content=device.change(request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
     except ValueError as err:return JSONResponse(status_code=400,content={"message":str(err)})
 
+@router.post("/alien-vision/vendor-native", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_vendor_native(request: AVRequest, body: dict = Body(...)):
+    from frigate.api import av_vendor_control
+    if av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request) or not request.cookies.get(request.app.frigate_config.auth.cookie_name,""):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    try:
+        return JSONResponse(content=av_vendor_control.execute(request.app.frigate_config,body,request.headers.get("remote-user")),headers={"Cache-Control":"no-store"})
+    except ValueError as err:return JSONResponse(status_code=400,content={"message":str(err)},headers={"Cache-Control":"no-store"})
+    except (OSError,TypeError,KeyError):return JSONResponse(status_code=400,content={"message":"Controlo físico indisponível."},headers={"Cache-Control":"no-store"})
+
 @router.post("/alien-vision/tapo-native", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_tapo_native(request: AVRequest, body: dict = Body(...)):
     from frigate.api import av_tapo_native

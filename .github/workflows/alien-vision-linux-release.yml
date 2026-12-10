@@ -60,7 +60,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install playwright cryptography
+      - run: pip install playwright cryptography aiohttp ruamel.yaml
       - run: python -m playwright install --with-deps chromium
       - run: python alien_vision/test_tapo_lab_browser.py
       - run: python -m py_compile alien_vision/av_camera_enroll.py alien_vision/test_tapo_enroll_image.py
@@ -69,6 +69,9 @@ jobs:
       - run: python alien_vision/test_settings_menu_browser.py
       - run: python alien_vision/test_live_controls_browser.py
       - run: python alien_vision/test_camera_profiles.py
+      - run: python alien_vision/test_vendor_control.py
+      - run: python alien_vision/test_vendor_control_browser.py
+      - run: node --check alien_vision/av-vendor-panel.js
       - run: python alien_vision/test_tapo_native.py
       - run: python alien_vision/test_tapo_native_browser.py
       - run: node --check alien_vision/av-tapo-panel.js
