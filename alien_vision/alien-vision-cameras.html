@@ -18,7 +18,7 @@ test:[]};
 function url(path,params){const u=new URL(path,location.href);for(const [k,v] of Object.entries(params||{}))u.searchParams.set(k,v);return u.href}
 function stopPreview(){generation++;clearTimeout(timer);image.onload=image.onerror=null;image.removeAttribute("src");image.hidden=true;$("preview-empty").hidden=false}
 function preview(){stopPreview();if(!camera||paused||document.hidden)return;if(rows.find(x=>x.name===camera)?.enabled_in_config===false){$("preview-status").textContent="Câmara desativada no NVR.";return;}const g=generation,name=camera;function tick(){if(g!==generation)return;image.onload=()=>{if(g!==generation)return;image.hidden=false;$("preview-empty").hidden=true;$("preview-status").textContent="Imagem atualizada · "+name;timer=setTimeout(tick,1000)};image.onerror=()=>{if(g!==generation)return;image.hidden=true;$("preview-empty").hidden=false;$("preview-status").textContent="Imagem indisponível · "+name;timer=setTimeout(tick,3000)};image.src=url("./api/"+encodeURIComponent(name)+"/latest.jpg",{height:240,t:Date.now()});}tick()}
-let pendingAction=null,directState=null,editorEpoch=0,directCleanup=null;
+let pendingAction=null,directState=null,profileState=null,editorEpoch=0,directCleanup=null;
 $("add-camera").onclick=()=>requestLeave(()=>{if(parent!==window&&new URLSearchParams(location.search).get("embedded")==="1"){parent.postMessage({type:"av-camera-navigate",kind:"scanner"},location.origin);}else location.href=url("./alien-vision-scanner.html",{from:"cameras"});});
 const nativeFrame=$("native-frame");
 let nativeWatch=null,nativeGeneration=0;
@@ -42,6 +42,7 @@ function childState(child,native=false){
 function navigationState(children=[frame,nativeFrame]){
     const states=children.filter(x=>x.hasAttribute("src")).map(x=>childState(x,x===nativeFrame));
     if(directState)states.push({dirty:directState.dirty?["Configuração da câmara"]:[],busy:!!directState.busy});
+    if(profileState)states.push({dirty:profileState.dirty?["Perfil físico da câmara"]:[],busy:!!profileState.busy});
     return {dirty:[...new Set(states.flatMap(x=>x.dirty))],busy:states.some(x=>x.busy)};
 }
 window.avNavigationState=()=>navigationState();
@@ -126,7 +127,8 @@ $("native-frame").addEventListener("load",()=>{
  }catch{$("native-loading").textContent="Não foi possível carregar o formulário.";}
 });
 function nativeLink(label,href){const a=document.createElement("a");a.className="action";a.textContent=label;a.href=href;a.onclick=e=>{if(e.button===0){e.preventDefault();openNative(href,label);for(const b of $("native-links").querySelectorAll("a"))b.removeAttribute("aria-current");a.setAttribute("aria-current","page");}};$("native-links").append(a)}
-function show(){editorEpoch++;if(directCleanup)directCleanup();directCleanup=null;directState=null;hideNotice();delete frame.dataset.restore;closeNative();for(const b of $("tabs").querySelectorAll("button"))b.setAttribute("aria-selected",String(b.dataset.tab===tab));$("heading").textContent=tabs.find(x=>x[0]===tab)[1]+" — "+camera;$("note").textContent="";$("overview").replaceChildren();$("native-links").replaceChildren();frame.hidden=true;frame.removeAttribute("src");if(observer)observer.disconnect();if(!camera)return;
+function show(){editorEpoch++;if(directCleanup)directCleanup();directCleanup=null;directState=null;profileState=null;hideNotice();delete frame.dataset.restore;closeNative();for(const b of $("tabs").querySelectorAll("button"))b.setAttribute("aria-selected",String(b.dataset.tab===tab));$("heading").textContent=tabs.find(x=>x[0]===tab)[1]+" — "+camera;$("note").textContent="";$("overview").replaceChildren();$("native-links").replaceChildren();frame.hidden=true;frame.removeAttribute("src");if(observer)observer.disconnect();if(!camera)return;
+if(avStandalone&&["general","integrations","device","hardware"].includes(tab))void physicalProfile(editorEpoch);
 if(["general","notifications","integrations"].includes(tab)){void directBasic(tab,editorEpoch);if(tab==="integrations")showFrame("./alien-vision-ha.html",{embedded:1,camera,view:"camera"});return;}
 if(avStandalone&&["objects","recognition","plates"].includes(tab)){void directEditor(tab,editorEpoch);return;}
 if(avStandalone&&tab==="audio"){void directAudio(editorEpoch);return;}
@@ -149,6 +151,40 @@ else{$("note").textContent="Reconhecimento facial, objetos, matrículas e zonas:
 const CONTROL_LABELS={move:"Movimentos PTZ",zoom:"Zoom + / −",focus:"Foco",click:"Mover ao tocar na imagem",presets:"Presets",light:"Iluminação",patrol:"Ronda",sound:"Sons rápidos",tracking:"Presença e seguimento PTZ"};
 const CONTROL_DEFAULTS={move:true,zoom:false,focus:true,click:true,presets:true,light:true,patrol:true,sound:true,tracking:true};
 const ASPECTS=[["auto","Automática"],["8:9","8:9 — duas lentes"],["16:9","16:9"],["4:3","4:3"],["9:16","9:16"],["1:1","1:1"]];
+async function physicalProfile(epoch){
+ const name=camera,kind=tab,root=$("overview"),panel=directNode("section","",root);panel.className="av-direct";
+ directNode("h3","Perfil da câmara — fabricante, modelo e tipo",panel);
+ const status=directNode("p","A consultar perfil…",panel);status.setAttribute("role","status");
+ const current=()=>epoch===editorEpoch&&name===camera&&kind===tab;
+ const state={dirty:false,busy:false};profileState=state;
+ try{
+  let data=await directRequest("alien-vision/camera-profile?camera="+encodeURIComponent(name));if(!current())return;
+  if(data.name!==name||!data.visible)throw Error("Perfil indisponível.");
+  const brands={auto:"Automático / desconhecido",tuya:"Tuya",icsee:"ICSee / Xiongmai",tapo:"TP-Link Tapo",xiaomi:"Xiaomi",other:"Outra marca"};
+  const types={auto:"Automático / por confirmar",fixed:"Fixa",ptz:"Rotativa / PTZ",other:"Outra (panorâmica, fisheye, especial)"};
+  function select(label,values,value){
+    const l=directNode("label",label,panel),i=document.createElement("select");for(const [k,t] of Object.entries(values))i.add(new Option(t,k));i.value=value;l.append(i);return i;
+  }
+  const brand=select("Fabricante",brands,data.brand),type=select("Tipo físico",types,data.type);
+  const l=directNode("label","Modelo",panel),model=document.createElement("input");model.type="text";model.maxLength=100;model.value=data.model||"";model.placeholder=data.detected_model||"Por identificar";l.append(model);
+  const detected=directNode("p","",panel);
+  const labels={move:"Movimentos PTZ",zoom:"Zoom motorizado",focus:"Foco motorizado",click:"Mover ao tocar na imagem",presets:"Presets",patrol:"Rondas",light:"Iluminação",sound:"Altifalante / sons",microphone:"Microfone",person:"Deteção de pessoas na câmara",tracking:"Seguimento motorizado"};
+  directNode("h4","Capacidades individuais",panel);
+  directNode("p","Automático mantém as capacidades conhecidas ou o comportamento anterior. Ativar indica uma capacidade declarada, não comprova o protocolo. Uma câmara fixa não apresenta movimentos, presets ou rondas; luz e áudio são independentes.",panel).className="muted";
+  const inputs={};for(const [k,label] of Object.entries(labels))inputs[k]=select(label,{auto:"Automático",yes:"Disponível",no:"Não disponível"},data.capabilities[k]===true?"yes":data.capabilities[k]===false?"no":"auto");
+  const save=directNode("button","Guardar perfil da câmara",panel);save.type="button";
+  const value=()=>({camera:name,brand:brand.value,model:model.value.trim(),type:type.value,capabilities:Object.fromEntries(Object.entries(inputs).filter(([,i])=>i.value!=="auto").map(([k,i])=>[k,i.value==="yes"]))});
+  let baseline=JSON.stringify(value());
+  function report(){detected.textContent="Identificação sugerida: "+(brands[data.detected_brand]||"Desconhecido")+(data.detected_model?" · "+data.detected_model:"")+" · Protocolo: "+data.protocol+" · Tipo efetivo: "+(types[data.effective_type]||"Por confirmar");}
+  function refresh(){state.dirty=JSON.stringify(value())!==baseline;save.disabled=state.busy||!state.dirty;for(const i of [brand,type,model,...Object.values(inputs)])i.disabled=state.busy;}
+  for(const i of [brand,type,model,...Object.values(inputs)])i.addEventListener("input",refresh);
+  report();refresh();status.textContent="Perfil partilhado entre Geral, Integrações, Configuração física e vídeo em direto.";
+  save.onclick=async()=>{if(!current()||state.busy)return;state.busy=true;refresh();try{
+    data=await directRequest("alien-vision/camera-profile","PUT",value());if(!current())return;
+    baseline=JSON.stringify(value());report();status.textContent="Perfil guardado. Os controlos serão ajustados ao abrir novamente o vídeo.";
+   }catch(e){if(current())status.textContent=e.message;}finally{state.busy=false;refresh();}};
+ }catch(e){if(current())status.textContent="Perfil indisponível: "+e.message;}
+}
 function profileInfo(cfg,name){
  const c=cfg.cameras?.[name];if(!c)return null;
  const streams=cfg.go2rtc?.streams||{},names=new Set([name,...Object.values(c.live?.streams||{})]);
@@ -190,6 +226,7 @@ async function cameraControls(kind,epoch){
     if(!p.tapo||!avStandalone)vendorPTZ(root,name,state,current);return;
   }
   if(kind==="ptz"){
+    if(avStandalone){const cp=await directRequest("alien-vision/camera-profile?camera="+encodeURIComponent(name)).catch(()=>null);if(!current())return;if(cp?.effective_type==="fixed"){directNode("p","Câmara fixa: os controlos de movimento, presets e rondas não se aplicam. Altera o tipo em Geral se necessário.",root);return;}}
     if(p.tapo&&avStandalone){
       const axes=directNode("div","",root);axes.className="av-direct";
       directNode("h3","Direção dos movimentos PTZ",axes);
@@ -247,10 +284,15 @@ async function deviceSettings(epoch){
  if(avStandalone){
    try{
      const cfg=await directRequest("config");if(!current())return;
+     const identity=await directRequest("alien-vision/camera-profile?camera="+encodeURIComponent(name)).catch(()=>null);if(!current())return;
+     const brand=identity?.brand&&identity.brand!=="auto"?identity.brand:identity?.detected_brand;
      if(profileInfo(cfg,name)?.tapo){
        if(typeof window.avTapoPanel==="function")window.avTapoPanel(root,name,"all",current,v=>state.busy=v);
        else directNode("p","Módulo Tapo indisponível. Recarrega a página.",root);
        return;
+     }
+     if(brand==="tuya"||brand==="xiaomi"||brand==="tapo"||brand==="other"||identity?.effective_type==="fixed"&&brand!=="icsee"){
+       directNode("p","Configuração física: "+(brand||"câmara fixa")+". Usa Integrações para associar o dispositivo e consultar as capacidades disponibilizadas. Não é utilizado o controlador ICSee para este perfil.",root);return;
      }
    }catch{if(current())directNode("p","Não foi possível identificar o protocolo de controlo.",root);return;}
  }
