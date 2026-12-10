@@ -323,7 +323,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
     const p=preferences(camera);for(const b of control.querySelectorAll("button")){const kind=controlKind(b);if(kind)b.classList.toggle("av-control-hidden",!p[kind]||!profileAllows(camera,kind));}
   }
   // Independent live toolbar; do not manufacture an ONVIF DOM element.
-  let fallbackBar=null,fallbackCamera="",fallbackEpoch=0,fallbackValid=false,fallbackBusy=false,fallbackChecked=0,fallbackTapo=false,fallbackXiaomi=false,tapoMoveBusy=false,fallbackProfile=null;
+  let fallbackBar=null,fallbackCamera="",fallbackEpoch=0,fallbackValid=false,fallbackBusy=false,fallbackChecked=0,fallbackTapo=false,fallbackXiaomi=false,tapoMoveBusy=false,fallbackProfile=null,fallbackVendorInfo=null;
   async function fallbackRequest(path,method="GET",body=null){
     const opts={method,credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(["alien-vision/tapo-native","alien-vision/vendor-native"].includes(path)?60000:25000)};
     if(body){opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
@@ -358,7 +358,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
       const note=document.createElement("p");note.textContent="A deteção e o seguimento ONVIF dependem da configuração e das capacidades da câmara.";
       card.append(note);actionButton(card,"Configurar esta câmara",()=>{dismissModal();showPanel("cameras",null,camera);});actionButton(card,"Fechar",dismissModal);return;
     }
-    if(kind==="move"&&avStandalone&&fallbackProfile?.protocol==="xiaomi"&&typeof window.avVendorPanel==="function"){
+    if(kind==="move"&&avStandalone&&fallbackProfile?.protocol==="xiaomi"&&fallbackVendorInfo?.supported===true&&fallbackVendorInfo?.token_available===true&&fallbackVendorInfo?.manual_allowed===true&&typeof window.avVendorPanel==="function"){
       const card=modalCard("Controlo Xiaomi — "+camera);window.avVendorPanel(card,camera,"xiaomi",()=>card.isConnected&&!active&&currentCamera()===camera,()=>{},()=>{fallbackValid=false;fallbackChecked=0;fallbackBar?.remove();fallbackBar=null;schedule();});
       actionButton(card,"Configurar / alternativa HA",()=>{dismissModal();showPanel("cameras",null,camera);});actionButton(card,"Fechar",dismissModal);return;
     }
@@ -448,14 +448,14 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   function reconcileFallback(){
     const camera=!active?currentCamera():"",page=document.getElementById("pageRoot");
     const native=page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol)');
-    if(camera!==fallbackCamera){page?.classList.remove("av-fixed-profile");fallbackCamera=camera;fallbackEpoch++;fallbackValid=false;fallbackTapo=false;fallbackXiaomi=false;fallbackProfile=null;fallbackChecked=0;fallbackBar?.remove();fallbackBar=null;}
+    if(camera!==fallbackCamera){page?.classList.remove("av-fixed-profile");fallbackCamera=camera;fallbackEpoch++;fallbackValid=false;fallbackTapo=false;fallbackXiaomi=false;fallbackProfile=null;fallbackVendorInfo=null;fallbackChecked=0;fallbackBar?.remove();fallbackBar=null;}
     if(!camera||!page||(!avStandalone&&native)){page?.classList.remove("av-fixed-profile");fallbackBar?.remove();fallbackBar=null;return;}
     if(!fallbackValid){
       if(fallbackBusy||Date.now()-fallbackChecked<15000)return;
       fallbackBusy=true;fallbackChecked=Date.now();const epoch=fallbackEpoch;
       Promise.all([fallbackRequest("profile"),fallbackRequest("config"),avStandalone?fallbackRequest("alien-vision/camera-profile?camera="+encodeURIComponent(camera)).catch(()=>null):null]).then(async([profile,cfg,cp])=>{if(epoch===fallbackEpoch&&profile.role==="admin"&&Object.hasOwn(cfg.cameras||{},camera)){
         let x=null;if(avStandalone&&cp?.protocol==="xiaomi"&&cp.visible?.move!==false&&!cfg.cameras[camera]?.onvif?.host)x=await fallbackRequest("alien-vision/vendor-native","POST",{camera,vendor:"xiaomi",action:"status",confirmed:true}).catch(()=>null);
-        if(epoch!==fallbackEpoch)return;fallbackValid=true;fallbackTapo=avStandalone&&configuredTapo(cfg,camera);fallbackXiaomi=x?.status==="ready"&&x.token_available===true&&x.directions?.length===4;fallbackProfile=cp?.name===camera&&cp.visible?cp:null;
+        if(epoch!==fallbackEpoch)return;fallbackValid=true;fallbackTapo=avStandalone&&configuredTapo(cfg,camera);fallbackVendorInfo=x;fallbackXiaomi=x?.status==="ready"&&x.token_available===true&&x.directions?.length===4;fallbackProfile=cp?.name===camera&&cp.visible?cp:null;
       }}).catch(()=>{}).finally(()=>{fallbackBusy=false;schedule();});
       return;
     }
@@ -474,7 +474,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         path.setAttribute("d",icons[k]);svg.append(path);b.append(svg);b.style.cssText="min-width:40px;height:40px;padding:8px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #666;border-radius:6px;background:#252525;color:white";if(["left","up","down","right"].includes(k)){b.dataset.avDirection=k;b.dataset.avFallback="move";}b.onclick=e=>{e.preventDefault();e.stopPropagation();if(b.dataset.avDirection)void directTapoMove(camera,k);else void openFallback(camera,k);};fallbackBar.append(b);
       }if(fallbackTapo||fallbackXiaomi){const note=document.createElement("span");note.className="av-tapo-move-status";note.setAttribute("role","status");fallbackBar.append(note);}page.append(fallbackBar);
     }
-    for(const b of fallbackBar.querySelectorAll("button")){const hidden=b.dataset.avFallback!=="settings"&&(!p[b.dataset.avFallback]||!profileAllows(camera,b.dataset.avFallback));if(b.hidden!==hidden)b.hidden=hidden;if(b.style.display!==(hidden?"none":"inline-flex"))b.style.display=hidden?"none":"inline-flex";}
+    for(const b of fallbackBar.querySelectorAll("button")){const hidden=b.dataset.avFallback!=="settings"&&(!p[b.dataset.avFallback]||!profileAllows(camera,b.dataset.avFallback)||(fallbackXiaomi&&b.dataset.avFallback==="presets"));if(b.hidden!==hidden)b.hidden=hidden;if(b.style.display!==(hidden?"none":"inline-flex"))b.style.display=hidden?"none":"inline-flex";}
   }
   // A slow ONVIF camera must not look as if it has no PTZ support.
   let ptzStatus=null,ptzCamera="",ptzChecked=0,ptzBusy=false,ptzGeneration=0;

@@ -141,7 +141,7 @@ def allowed_move(config,name,owner):
 def execute(config,body,owner):
     if not isinstance(owner,str) or not owner or not isinstance(body,dict) or body.get("confirmed") is not True:raise ValueError("Confirma o pedido de administrador.")
     vendor,name,action=(body.get(k) for k in ("vendor","camera","action"))
-    if vendor not in ("tuya","xiaomi") or action not in ("status","probe","write","move","disconnect"):raise ValueError("Operação inválida.")
+    if not isinstance(vendor,str) or not isinstance(action,str) or vendor not in ("tuya","xiaomi") or action not in ("status","probe","write","move","disconnect"):raise ValueError("Operação inválida.")
     common={"camera","vendor","action","confirmed"}
     if vendor=="tuya":
         host=tuya_host(config,name);target=None
@@ -169,7 +169,7 @@ def execute(config,body,owner):
         if vendor=="tuya":
             if action=="probe" and set(body)==common|{"device","key","version"}:
                 device,key,version=(body[k] for k in ("device","key","version"))
-                if not isinstance(device,str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}",device) or not isinstance(key,str) or len(key)!=16 or not key.isascii() or not key.isprintable() or version not in VERSIONS:raise ValueError("Device ID, Local Key ou versão inválidos.")
+                if not isinstance(device,str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}",device) or not isinstance(key,str) or len(key)!=16 or not key.isascii() or not key.isprintable() or not isinstance(version,str) or version not in VERSIONS:raise ValueError("Device ID, Local Key ou versão inválidos.")
             elif action=="probe" and set(body)==common and cached:
                 device,key,version=cached["user"],cached["password"],info["version"]
             elif action=="write" and set(body)==common|{"dp","value","expected","mapping_confirmed"} and cached and body["mapping_confirmed"] is True:
@@ -185,7 +185,7 @@ def execute(config,body,owner):
             if action=="probe":
                 if set(body)!=common|{"manual_only"} or body["manual_only"] is not True:raise ValueError("Confirma que não existe ronda nem seguimento ativo.")
             elif action=="move":
-                if not cached or set(body)!=common|{"direction"} or body["direction"] not in DIRECTIONS:raise ValueError("Autoriza primeiro o controlo manual da Xiaomi.")
+                if not cached or set(body)!=common|{"direction"} or not isinstance(body["direction"],str) or body["direction"] not in DIRECTIONS:raise ValueError("Autoriza primeiro o controlo manual da Xiaomi.")
                 payload["direction"]=invert_direction(name,"move_"+body["direction"]).removeprefix("move_")
             else:raise ValueError("Operação Xiaomi inválida.")
             token=xiaomi_token(target["account"])
