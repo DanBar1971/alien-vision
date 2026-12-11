@@ -3,11 +3,14 @@ import json
 import os
 import math
 import re
+import time
 from pathlib import Path
 
 OPTIONS = Path("/data/options.json")
 NEURAL = Path("/tmp/av-neural-telemetry.json")
 BENCHMARK = Path("/config/av-neural-benchmarks.json")
+DRM = Path("/sys/class/drm")
+LAST_INTEL_FAILURE = None
 NAME = re.compile(r"[A-Za-z0-9_-]{1,100}")
 CAM = ("camera_fps", "process_fps", "skipped_fps", "detection_fps",
        "ffmpeg_cpu", "expected_fps", "stalls_last_hour", "reconnects_last_hour")
@@ -34,6 +37,39 @@ def enabled():
     except (OSError, ValueError):
         return False
 
+def intel_present():
+    try:
+        for device in DRM.glob("card[0-9]*/device"):
+            if (device/"vendor").read_text().strip().lower()=="0x8086" and (device/"driver").resolve().name in ("i915","xe"):
+                return True
+    except OSError:pass
+    return False
+
+def augment_intel_gpu(config,stats):
+    """Reuse the actual upstream DRM counters, even without camera hwaccel.
+    No extra privileges, no GPU synthetic work, no forced acceleration settings.
+    Only container-visible DRM clients are sampled by upstream collector."""
+    global LAST_INTEL_FAILURE
+    if os.environ.get("ALIEN_VISION_STANDALONE")!="1" or not config.telemetry.stats.intel_gpu_stats:return
+    existing=stats.get("gpu_usages")
+    existing=existing if isinstance(existing,dict) else {}
+    if any(isinstance(v,dict) and v.get("vendor")=="intel" and gpu_metrics({"gpu_usages":{k:v}}).get(k,{}).get("gpu_percent") is not None for k,v in existing.items()):return
+    if not intel_present():return
+    now=time.monotonic()
+    if LAST_INTEL_FAILURE is not None and now-LAST_INTEL_FAILURE<300:return
+    from frigate.util.services import get_intel_gpu_stats
+    result=get_intel_gpu_stats(config.telemetry.stats.intel_gpu_device)
+    if not result:
+        LAST_INTEL_FAILURE=now
+        return
+    merged=dict(existing)
+    for row in result.values():
+        if isinstance(row,dict) and isinstance(row.get("name"),str):
+            name=row["name"]
+            merged[name]={k:v for k,v in row.items() if k!="name"}
+    stats["gpu_usages"]=merged
+    LAST_INTEL_FAILURE=None
+
 def gpu_metrics(stats):
     def pct(v):
         if isinstance(v,str):
@@ -44,8 +80,8 @@ def gpu_metrics(stats):
     raw=stats.get("gpu_usages")
     if not isinstance(raw,dict):return out
     for k,v in list(raw.items())[:16]:
-        if not isinstance(k,str) or not re.fullmatch(r"[A-Za-z0-9_. -]{1,100}",k) or not isinstance(v,dict):continue
-        out[k]={"gpu_percent":pct(v.get("gpu")),"memory_percent":pct(v.get("mem")),"temperature_c":pct(v.get("temperature"))}
+        if not isinstance(k,str) or not re.fullmatch(r"[A-Za-z0-9_. ()+:/-]{1,120}",k) or not isinstance(v,dict):continue
+        out[k]={"gpu_percent":pct(v.get("gpu")),"memory_percent":pct(v.get("mem")),"temperature_c":pct(v.get("temperature",v.get("temp"))),"decode_percent":pct(v.get("dec")),"encode_percent":pct(v.get("enc"))}
     return out
 
 def neural_metrics():

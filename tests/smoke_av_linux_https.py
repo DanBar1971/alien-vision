@@ -121,6 +121,7 @@ def neural_live_smoke(session):
                 if job.get("preview") and job.get("metrics",{}).get("frames",0)>=3:
                     assert job["preview"]["jpeg"] and job["metrics"]["initialization_ms"]>=0
                     assert job["metrics"]["actual_fps"]>0
+                    assert job["metrics"]["received_frames"]>=job["metrics"]["frames"]>0
                     print("PASS: real loopback RTSP, model, matched preview and metrics")
                     break
                 time.sleep(.5)
