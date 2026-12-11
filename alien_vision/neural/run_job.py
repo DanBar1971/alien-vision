@@ -32,12 +32,16 @@ def process(a):
     from trackers import ByteTrackTracker
     from detector import load_detector
     start=time.monotonic()
-    detect, labels = load_detector(a.model, a.device, a.confidence)
+    try:detect, labels = load_detector(a.model, a.device, a.confidence)
+    except Exception:
+        save_error(a,'model_init');raise
     initialization_ms=round((time.monotonic()-start)*1000,2)
     results=[]
     repeated=[]
     def filtered(image,t,trackers=None,epoch=0):
-        rows,ms=detect(image)
+        try:rows,ms=detect(image)
+        except Exception:
+            save_error(a,'inference');raise
         rows=[r for r in rows if r["class"] in a.classes]
         tracks=[]
         if trackers is not None:
@@ -64,7 +68,9 @@ def process(a):
         filtered(bgr,0.)
         if getattr(a,'benchmark',False):
             for i in range(12):
-                _,ms=detect(bgr)
+                try:_,ms=detect(bgr)
+                except Exception:
+                    save_error(a,'inference');raise
                 repeated.append(ms)
     else:
         def make_trackers():
@@ -111,6 +117,7 @@ def process(a):
 
 def main():
     p=argparse.ArgumentParser()
+    p.add_argument("--error-file",type=Path)
     p.add_argument("--model",type=Path,required=True)
     p.add_argument("--input",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
@@ -128,7 +135,14 @@ def main():
     allowed=set(EXPOSED if a.model.stem==NAME else ("person","vehicle","bike"))
     if not a.classes or not set(a.classes)<=allowed or len(set(a.classes))!=len(a.classes):p.error("Unsupported classes")
     limits()
-    process(a)
+    try:process(a)
+    except Exception:
+        if a.error_file and not a.error_file.exists():save_error(a,'media')
+        raise
+
+def save_error(a,code):
+    p=getattr(a,'error_file',None)
+    if p is not None:p.write_text(json.dumps({'code':code}))
 
 if __name__=="__main__":
     main()

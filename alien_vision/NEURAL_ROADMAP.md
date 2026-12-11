@@ -103,3 +103,11 @@ Live start/stop/status API, configured go2rtc stream allowlist, shared exclusive
 
 ## 0.1.93 release candidate
 Candidate CI passed on 2dd523e28604a5acec26b69f43348f74fc05f1fd, including real COCO CPU synthetic inference. Add browser coverage for profile save and live start/stop, and require an authenticated real RTSP test with a generated local test pattern in an isolated Docker container. Stop after 35 s without fresh frames, retain bounded sessions. No real camera access or accuracy claim. RF-DETR remains pending. Release is conditional on full CI and signing.
+
+## 0.1.94 — FIELD RELIABILITY + SPEED TRACKER groundwork (2026-12-11)
+0.1.93 signed production release published 11:58:55 UTC, user confirmed installed. Field results: Intel 2001 CPU p50 19.03 ms / GPU 10.43 ms; Intel 2002 48.84 / 16.45; Crossroad 72.54 / 32.84; SSD MobileNet COCO CPU 30.27 ms, GPU failed (cause unknown). Cold GPU initialization ~4 s, steady GPU faster. No accuracy claim.
+- Fix Live terminal metrics and persisted private aggregate reports, export benchmark including failures, show Live tracking IDs. Add safe worker failure categories rather than raw stderr. No silent CPU substitution.
+- Extend existing MQTT stats path with sanitized GPU and Neural telemetry (no images or identities); add standalone topic <configured prefix>/alien/telemetry. HIVE consumer must be independently validated. Stats interval governs publication; missing GPU values remain null.
+- Fix HD-only early return by keeping original economic recognition as fallback when no verified HD crop. Preserve all original recognition thresholds and per-camera enablement; HD diagnostics refresh, real recognition not yet verified.
+- Verify camera profile writes by rereading, display saved/manual count, retain existing settings. Need field reproduction of missing capabilities and camera-specific Neural editor next. No private images stored in repo.
+- Speed tracker remains next roadmap objective after reliable tracking and calibration; no fabricated speed from FPS, PTZ invalidates calibration. RF-DETR remains pending. Candidate not released.

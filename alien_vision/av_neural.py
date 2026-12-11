@@ -1,5 +1,8 @@
 """Admin-only bounded Neural Lab broker. One disposable local job at a time."""
 import fcntl
+import hashlib
+import math
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -31,6 +34,10 @@ def model_path(name):
 MAX_BYTES={"snapshot":4*1024*1024,"video":24*1024*1024}
 TTL=900
 PROFILE_PATH=Path('/config/av-neural-profiles.json')
+REPORT_PATH=Path('/config/av-neural-reports.json')
+TELEMETRY_PATH=Path('/tmp/av-neural-telemetry.json')
+METRIC_KEYS=('frames','actual_fps','dropped','reconnects','initialization_ms','first_inference_ms','inference_ms','steady_p50_ms','steady_p95_ms','worker_cpu_percent','rss_mib','peak_rss_mib','available_ram_mib','received_frames','objects_count','tracks_count')
+
 
 
 def available():
@@ -57,6 +64,7 @@ def public(owner,cameras,include_result=False):
         result={"available":available(),"models":list(model_catalog()),"model_classes":model_catalog(),"cameras":sorted(cameras),"classes":list(CLASSES),"max_video_mib":24}
         if JOB and JOB["owner"]==owner:
             result["job"]={k:JOB[k] for k in ("id","state","camera","model","kind","device","message")}
+            if JOB.get("error_code"):result["job"]["error_code"]=JOB["error_code"]
             if JOB["state"]=="complete" and JOB["kind"]!="live":
                 result["job"]["summary"]=JOB["result"]["summary"]
                 if include_result: result["job"]["result"]=JOB["result"]
@@ -103,6 +111,8 @@ def finish(job,state,message,result=None):
             os.close(job["fd"])
             job["fd"]=None
         job.update(state=state,message=message,result=result,proc=None,finished=time.monotonic())
+        if job.get("kind")=="live":
+            record_live(job,final=True)
 
 def memory_kib(path,key):
     try:
@@ -113,7 +123,7 @@ def memory_kib(path,key):
         pass
     return None
 
-def guarded_wait(proc):
+def guarded_wait(proc,job=None):
     deadline=time.monotonic()+180
     while True:
         try:
@@ -122,6 +132,7 @@ def guarded_wait(proc):
             rss=memory_kib(f"/proc/{proc.pid}/status","VmRSS")
             free=memory_kib("/proc/meminfo","MemAvailable")
             if time.monotonic()>=deadline or (rss is not None and rss>1280*1024) or (free is not None and free<512*1024):
+                if job is not None:job["error_code"]="memory_limit" if (rss is not None and rss>1280*1024) or (free is not None and free<512*1024) else "timeout"
                 try: os.killpg(proc.pid,signal.SIGKILL)
                 except ProcessLookupError: pass
                 proc.wait()
@@ -135,7 +146,7 @@ def worker(job):
              "OMP_NUM_THREADS":"2","OPENBLAS_NUM_THREADS":"2","MPLBACKEND":"Agg"}
         command=["python3","-B",str(ROOT/"run_job.py"),"--model",str(model_path(job["model"])),
                  "--input",str(job["folder"]/"input"),"--output",str(job["folder"]/"output.json"),
-                 "--kind",job["kind"],"--device",job["device"],"--fps",str(job["fps"]),
+                 "--error-file",str(job["folder"]/"error.json"),"--kind",job["kind"],"--device",job["device"],"--fps",str(job["fps"]),
                  "--confidence",str(job["confidence"]),"--classes",*job["classes"]]
         if job.get("benchmark"): command.append("--benchmark")
         with LOCK:
@@ -143,13 +154,15 @@ def worker(job):
             proc=subprocess.Popen(command,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL,start_new_session=True)
             job["proc"]=proc
-        code=guarded_wait(proc)
+        code=guarded_wait(proc,job)
         with LOCK:
             if job.get("cancel"):
                 finish(job,"cancelled","Análise cancelada.")
                 return
             if code!=0:
-                finish(job,"error","Falha no motor ou no ficheiro. Experimenta CPU e outro modelo.")
+                code_name=job.get("error_code") or worker_error(job,code)
+                job["error_code"]=code_name
+                finish(job,"error",error_message(code_name))
                 return
             path=job["folder"]/"output.json"
             if path.stat().st_size>8*1024*1024:
@@ -235,10 +248,12 @@ def live_status(owner,config,camera):
         result={"available":available() and (ROOT/"live_worker.py").is_file(),"streams":camera_streams(config,camera),"job":None}
         if JOB and JOB.get("kind")=="live" and JOB["owner"]==owner:
             result["job"]={k:JOB[k] for k in ("id","state","camera","model","device","message","stream")}
+            result["job"]["metrics"]=JOB.get("metrics",{}) if JOB["state"]=="running" else numeric_metrics(JOB.get("metrics",{}))
+            result["job"]["report"]=live_report(JOB)
             if JOB["state"]=="running":
-                result["job"]["metrics"]=JOB.get("metrics",{})
                 packet=JOB.get("preview")
                 if packet and 0<=time.monotonic()-packet["preview_received"]<=2.5:result["job"]["preview"]=packet
+        result["reports"]=saved_reports(owner,camera)
         return result
 
 def start_live(owner,config,body):
@@ -251,7 +266,8 @@ def start_live(owner,config,body):
     if not (ROOT/"live_worker.py").is_file():raise ValueError("Motor Live indisponível.")
     with LOCK:
         job=reserve(owner,camera,body["model"],body["device"],"snapshot",body["confidence"],body["fps"],body["classes"],config.cameras)
-        job.update(kind="live",stream=stream,seconds=body["seconds"],state="running",message="Motor Live a iniciar.",metrics={},preview=None)
+        job.update(kind="live",stream=stream,seconds=body["seconds"],state="running",message="Motor Live a iniciar.",metrics={},preview=None,started_at=time.time(),samples=[],sample_at=0.,max_objects={},last_telemetry=0.)
+        record_live(job)
         try:threading.Thread(target=live_worker,args=(job,),daemon=True).start()
         except BaseException:
             finish(job,"error","Não foi possível iniciar.");raise
@@ -287,11 +303,19 @@ def live_worker(job):
                     elif value["state"]!="streaming":job["preview"]=None
                     job["metrics"]={**value,"rss_mib":round((memory_kib(f"/proc/{proc.pid}/status","VmRSS") or 0)/1024,1),"available_ram_mib":round((memory_kib("/proc/meminfo","MemAvailable") or 0)/1024,1)}
                     job["message"]="Análise Live experimental."
+                    counts=Counter(x.get("class") for x in value.get("objects",[]) if isinstance(x,dict) and x.get("class") in model_catalog().get(job["model"],[]))
+                    for k,v in counts.items():job["max_objects"][k]=max(v,job["max_objects"].get(k,0))
+                    job["metrics"]["objects_count"]=len(value.get("objects",[]))
+                    job["metrics"]["tracks_count"]=len(value.get("tracks",[]))
+                    if now-job["sample_at"]>=5 or not job["samples"]:
+                        job["samples"].append({"timestamp":time.time(),**numeric_metrics(job["metrics"])})
+                        job["samples"]=job["samples"][-360:];job["sample_at"]=now
+                    if now-job["last_telemetry"]>=2:record_live(job);job["last_telemetry"]=now
         except Exception:bad.set()
     reason="";code=-1
     try:
         env={**os.environ,"PYTHONPATH":str(RUNTIME),"PYTHONNOUSERSITE":"1","HOME":str(job["folder"]),"XDG_CACHE_HOME":str(job["folder"]),"OMP_NUM_THREADS":"2","OPENBLAS_NUM_THREADS":"2","MPLBACKEND":"Agg"}
-        command=["python3","-B",str(ROOT/"live_worker.py"),"--stream",job["stream"],"--model",str(model_path(job["model"])),"--device",job["device"],"--confidence",str(job["confidence"]),"--fps",str(job["fps"]),"--seconds",str(job["seconds"]),"--classes",*job["classes"]]
+        command=["python3","-B",str(ROOT/"live_worker.py"),"--error-file",str(job["folder"]/"error.json"),"--stream",job["stream"],"--model",str(model_path(job["model"])),"--device",job["device"],"--confidence",str(job["confidence"]),"--fps",str(job["fps"]),"--seconds",str(job["seconds"]),"--classes",*job["classes"]]
         with LOCK:
             if job["state"]!="running":return
             proc=subprocess.Popen(command,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
@@ -316,4 +340,63 @@ def live_worker(job):
         with LOCK:
             if job["state"]=="running":
                 job["preview"]=None;cancelled=bool(job.get("cancel"))
-                finish(job,"cancelled" if cancelled else "complete" if code==0 and not reason else "error","Sessão parada." if cancelled else reason or ("Sessão terminada." if code==0 else "Falha no motor Live."))
+                if not cancelled and (code!=0 or reason):job["error_code"]=("memory_limit" if "memória" in reason else "watchdog" if reason else worker_error(job,code))
+                finish(job,"cancelled" if cancelled else "complete" if code==0 and not reason else "error","Sessão parada." if cancelled else reason or ("Sessão terminada." if code==0 else error_message(job["error_code"])))
+
+def numeric_metrics(metrics):
+    return {k:v for k in METRIC_KEYS if type(v:=metrics.get(k)) in (int,float) and math.isfinite(v) and v>=0}
+
+def worker_error(job,code):
+    try:
+        p=job["folder"]/"error.json"
+        if p.stat().st_size<=1024:
+            e=json.loads(p.read_text()).get("code")
+            if e in ("model_init","inference","media","no_frames","runtime"):return e
+    except (OSError,ValueError,TypeError):pass
+    return "worker_killed" if code<0 else "runtime"
+
+def error_message(code):
+    return {"model_init":"Não foi possível inicializar este modelo/dispositivo. Experimenta CPU.",
+            "inference":"Falha na inferência do modelo. Experimenta CPU.",
+            "media":"Erro na leitura da imagem ou vídeo.",
+            "no_frames":"Sem frames válidos do stream.",
+            "memory_limit":"Proteção de memória ativada.",
+            "timeout":"Tempo limite excedido.",
+            "watchdog":"Motor sem resposta.",
+            "worker_killed":"Processo interrompido pelo sistema."}.get(code,"Falha no motor local. Consulta o relatório.")
+
+def atomic_json(path,data):
+    fd,tmp=tempfile.mkstemp(prefix=".av-neural-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"w") as f:json.dump(data,f,allow_nan=False,separators=(",",":"))
+        os.replace(tmp,path)
+    finally:Path(tmp).unlink(missing_ok=True)
+
+def read_reports():
+    try:
+        if REPORT_PATH.is_symlink() or REPORT_PATH.stat().st_size>8*1024*1024:return []
+        data=json.loads(REPORT_PATH.read_text())
+        return data if isinstance(data,list) else []
+    except (OSError,ValueError):return []
+
+def owner_key(owner):
+    return hashlib.sha256((owner or "").encode()).hexdigest()
+
+def saved_reports(owner,camera):
+    return [r["report"] for r in read_reports() if isinstance(r,dict) and r.get("owner")==owner_key(owner) and isinstance(r.get("report"),dict) and (not camera or r["report"].get("camera")==camera)][-10:][::-1]
+
+def live_report(job):
+    return {"schema":"alien.vision.neural.live.v1","id":job["id"],"camera":job["camera"],"model":job["model"],"device":job["device"],"state":job["state"],"started_at":job.get("started_at"),"updated_at":time.time(),"duration_requested_s":job["seconds"],"target_fps":job["fps"],"confidence":job["confidence"],"classes":job["classes"],"error_code":job.get("error_code"),"metrics":numeric_metrics(job.get("metrics",{})),"max_objects_in_frame":job.get("max_objects",{}),"samples":job.get("samples",[])}
+
+def record_live(job,final=False):
+    # No images, credentials, bounding boxes, face identities or individual track IDs on disk/MQTT.
+    report=live_report(job)
+    try:
+        atomic_json(TELEMETRY_PATH,{k:v for k,v in report.items() if k not in ("samples","id")})
+    except (OSError,ValueError):pass
+    if final:
+        try:
+            rows=read_reports()
+            rows.append({"owner":owner_key(job["owner"]),"report":report})
+            atomic_json(REPORT_PATH,rows[-20:])
+        except (OSError,ValueError):job["message"]+=" Relatório persistente indisponível."

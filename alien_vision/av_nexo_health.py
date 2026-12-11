@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 OPTIONS = Path("/data/options.json")
+NEURAL = Path("/tmp/av-neural-telemetry.json")
 NAME = re.compile(r"[A-Za-z0-9_-]{1,100}")
 CAM = ("camera_fps", "process_fps", "skipped_fps", "detection_fps",
        "ffmpeg_cpu", "expected_fps", "stalls_last_hour", "reconnects_last_hour")
@@ -31,6 +32,31 @@ def enabled():
         return isinstance(data, dict) and data.get("nexo_health_enabled", True) is True
     except (OSError, ValueError):
         return False
+
+def gpu_metrics(stats):
+    def pct(v):
+        if isinstance(v,str):
+            try:v=float(v.strip().removesuffix("%"))
+            except ValueError:return None
+        return numeric(v)
+    out={}
+    for k,v in list((stats.get("gpu_usages") or {}).items())[:16]:
+        if not isinstance(k,str) or not re.fullmatch(r"[A-Za-z0-9_. -]{1,100}",k) or not isinstance(v,dict):continue
+        out[k]={"gpu_percent":pct(v.get("gpu")),"memory_percent":pct(v.get("mem")),"temperature_c":pct(v.get("temperature"))}
+    return out
+
+def neural_metrics():
+    import time
+    try:
+        if NEURAL.stat().st_size>32768:return None
+        d=json.loads(NEURAL.read_text())
+        age=time.time()-d["updated_at"]
+        if not 0<=age<=120:return None
+        # Source is an atomic local file written by the Neural broker. Re-whitelist at MQTT boundary.
+        keys=("frames","actual_fps","dropped","received_frames","reconnects","initialization_ms","first_inference_ms","inference_ms","steady_p50_ms","steady_p95_ms","worker_cpu_percent","rss_mib","peak_rss_mib","available_ram_mib","objects_count","tracks_count")
+        if not all(isinstance(d.get(k),str) and NAME.fullmatch(d[k]) for k in ("camera","model","device","state")):return None
+        return {"camera":d["camera"],"model":d["model"],"device":d["device"],"state":d["state"],"sample_timestamp":d["updated_at"],"metrics":fields(d.get("metrics"),keys),"target_fps":numeric(d.get("target_fps"))}
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):return None
 
 def envelope(health, interval):
     schedule = health.get("schedule") or {}
@@ -59,10 +85,14 @@ def envelope(health, interval):
                     "conflicts": numeric(archive.get("conflicts"))}}
 
 def publish_health(emitter, stats):
-    if not emitter.config.mqtt.enabled or not enabled():
+    if not emitter.config.mqtt.enabled or (not enabled() and os.environ.get("ALIEN_VISION_STANDALONE")!="1"):
         return
     from frigate.api.av_performance import health
     data = envelope(health(stats), emitter.config.mqtt.stats_interval)
     if data["sample_timestamp"] is None:
         return
-    emitter.requestor.send_data("nexo/health", json.dumps(data, allow_nan=False, separators=(",", ":")))
+    data["gpu"]=gpu_metrics(stats)
+    data["neural"]=neural_metrics()
+    if enabled():emitter.requestor.send_data("nexo/health", json.dumps(data, allow_nan=False, separators=(",", ":")))
+    if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
+        emitter.requestor.send_data("alien/telemetry",json.dumps({"schema":"alien.vision.telemetry.v1","version":data["version"],"sample_timestamp":data["sample_timestamp"],"system":data["system"],"gpu":data["gpu"],"neural":data["neural"],"cameras":data["cameras"],"detectors":data["detectors"],"storage":data["storage"],"database_bytes":data["database_bytes"]},allow_nan=False,separators=(",",":")))

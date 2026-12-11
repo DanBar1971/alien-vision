@@ -185,11 +185,14 @@ async function physicalProfile(epoch){
     }
   }
   function refresh(){state.dirty=JSON.stringify(value())!==baseline;save.disabled=state.busy||!state.dirty;for(const i of [brand,type,model,...Object.values(inputs)])i.disabled=state.busy;}
-  for(const i of [brand,type,model,...Object.values(inputs)])i.addEventListener("input",refresh);
-  report();refresh();status.textContent="Perfil partilhado entre Geral, Integrações, Configuração física e vídeo em direto.";
+  for(const i of [brand,type,model,...Object.values(inputs)]){i.addEventListener("input",refresh);i.addEventListener("change",refresh);}
+  report();refresh();status.textContent=(data.configured?"Perfil guardado recuperado · ":"Perfil ainda não guardado · ")+Object.keys(data.capabilities||{}).length+" capacidades manuais. Perfil partilhado entre Geral, Integrações, Configuração física e vídeo em direto.";
   save.onclick=async()=>{if(!current()||state.busy)return;state.busy=true;refresh();try{
-    data=await directRequest("alien-vision/camera-profile","PUT",value());if(!current())return;
-    baseline=JSON.stringify(value());report();status.textContent="Perfil guardado. Os controlos serão ajustados ao abrir novamente o vídeo.";
+    const sent=value();await directRequest("alien-vision/camera-profile","PUT",sent);if(!current())return;
+    data=await directRequest("alien-vision/camera-profile?camera="+encodeURIComponent(name));if(!current())return;
+    const caps=data.capabilities||{},keys=Object.keys(sent.capabilities);
+    if(!data.configured||data.brand!==sent.brand||data.type!==sent.type||data.model!==sent.model||Object.keys(caps).length!==keys.length||keys.some(k=>caps[k]!==sent.capabilities[k]))throw Error("O servidor não confirmou o perfil gravado. Não foi marcado como guardado.");
+    baseline=JSON.stringify(value());report();status.textContent="Perfil guardado e confirmado por leitura · "+keys.length+" capacidades manuais.";
    }catch(e){if(current())status.textContent=e.message;}finally{state.busy=false;refresh();}};
  }catch(e){if(current())status.textContent="Perfil indisponível: "+e.message;}
 }
@@ -539,7 +542,7 @@ async function directEditor(kind,epoch){
      if(!global){enabled.disabled=true;directNode("p","Motor facial global desativado. Ativa-o nas definições globais antes de configurar esta câmara.",form).className="muted";}
      const area=addInput("Área facial mínima (px²)",c.face_recognition.min_area,"number",1,10000000);
      const l=directNode("label","Origem da imagem ",form),source=document.createElement("select");
-     for(const [key,label] of [["detect","Económica — stream de deteção"],["hd","HD experimental — stream principal"]]){const opt=new Option(label,key);opt.disabled=key==="hd"&&!hd.hd_available;source.append(opt);}
+     for(const [key,label] of [["detect","Económica — stream de deteção"],["hd","HD preferencial — fallback económico"]]){const opt=new Option(label,key);opt.disabled=key==="hd"&&!hd.hd_available;source.append(opt);}
      source.value=hd.source;l.append(source);fields.push(source);
      const side=addInput("Dimensão mínima do recorte HD (px)",hd.min_side,"number",32,256),sharp=addInput("Nitidez mínima HD",hd.min_sharpness,"number",0,500);
      conditional=()=>{const active=global&&enabled.checked;source.disabled=!active;side.disabled=sharp.disabled=!active||source.value!=="hd";};
@@ -548,8 +551,8 @@ async function directEditor(kind,epoch){
      extras=()=>({name,source:source.value,min_side:valueOf(side),min_sharpness:valueOf(sharp)});
      const diagnostics=directNode("details","",form);directNode("summary","Diagnóstico do motor HD",diagnostics);
      const diag=hd.diagnostics||{};directNode("p",diag.last_reason?("Último estado: "+diag.last_reason+" · "+new Date(diag.last_at*1000).toLocaleString("pt-PT")):"Ainda sem atividade HD registada.",diagnostics);
-     for(const [k,v] of Object.entries(diag.counts||{}))directNode("p",k+": "+v,diagnostics);
-     directNode("p","O motor HD continua experimental. O modo económico mantém o funcionamento original.",form).className="muted";
+     const diagRows=directNode("div","",diagnostics);function renderDiag(d){diagRows.replaceChildren();directNode("p",d.last_reason?"Último estado: "+d.last_reason+" · "+new Date(d.last_at*1000).toLocaleString("pt-PT"):"Ainda sem atividade HD registada.",diagRows);for(const [k,v] of Object.entries(d.counts||{}))directNode("p",k+": "+v,diagRows);}renderDiag(diag);const refreshDiag=directNode("button","Atualizar diagnóstico HD",diagnostics);refreshDiag.type="button";refreshDiag.onclick=async()=>{try{const next=await directRequest("alien-vision/face-hd");if(current())renderDiag(next.cameras?.find(x=>x.name===name)?.diagnostics||{});}catch(e){if(current())diagRows.textContent=e.message;}};
+     directNode("p","HD preferencial: se a captura HD, correspondência ou qualidade falhar, tenta a deteção económica sem reduzir os limiares originais. O diagnóstico indica qual o caminho utilizado.",form).className="muted";
    }else{
      if(!c.lpr)throw Error("Configuração de matrículas indisponível.");
      $("note").textContent="Reconhecimento local de matrículas nesta câmara.";

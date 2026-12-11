@@ -18,7 +18,11 @@ def patch(s):
         if av_settings["source"] == "hd":
             face_frame = select_hd(self.av_hd_capture, self.config, camera, obj_data, frame, self.face_detector, av_settings)
             if face_frame is None:
-                return
+                diagnostic(camera, "fallback_detect")
+        else:
+            face_frame = None
+        if face_frame is not None:
+            diagnostic(camera, "hd_used")
         elif self.requires_face_detection:
 """)
     replace("        res = self.recognizer.classify(face_frame)\n\n        if not res:\n", """        res = self.recognizer.classify(face_frame)

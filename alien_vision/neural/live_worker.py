@@ -63,7 +63,9 @@ def process(a):
     from trackers import ByteTrackTracker
     from detector import load_detector
     init=time.monotonic()
-    detect,_=load_detector(a.model,a.device,a.confidence)
+    try:detect,_=load_detector(a.model,a.device,a.confidence)
+    except Exception:
+        save_error(a,'model_init');raise
     initialization_ms=round((time.monotonic()-init)*1000,2)
     from collections import deque
     latency=deque(maxlen=150);recent=deque(maxlen=150);first_ms=None
@@ -88,10 +90,10 @@ def process(a):
             sample=mailbox.get(.25)
             now=time.monotonic()
             if now-last_fresh>35:
-                raise RuntimeError("No fresh stream frames for 35 seconds")
+                save_error(a,"no_frames");raise RuntimeError("No fresh stream frames for 35 seconds")
             if sample is None:
                 if now-last_report>=1:
-                    print(json.dumps({"state":stats["state"] if stats["state"]!="streaming" else "waiting","actual_fps":0,"frames":processed,"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":[],"tracks":[]}),flush=True)
+                    print(json.dumps({"state":stats["state"] if stats["state"]!="streaming" else "waiting","actual_fps":0,"frames":processed,"received_frames":stats["received"],"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":[],"tracks":[]}),flush=True)
                     last_report=now
                 continue
             accepted,reset=clock.observe(sample,now)
@@ -99,7 +101,9 @@ def process(a):
             if reset: tr=trackers()
             last=now
             image=sample.frame.to_ndarray(format="bgr24")
-            rows,ms=detect(image)
+            try:rows,ms=detect(image)
+            except Exception:
+                save_error(a,'inference');raise
             rows=[r for r in rows if r["class"] in a.classes]
             tracks=[]
             for label,t in tr.items():
@@ -128,13 +132,14 @@ def process(a):
                     result["preview_received"]=sample.received
                     last_preview=last_report
             print(json.dumps(result,allow_nan=False,separators=(",",":")),flush=True)
-        if processed==0 and not stop.is_set():raise RuntimeError("No decoded frames")
+        if processed==0 and not stop.is_set():save_error(a,"no_frames");raise RuntimeError("No decoded frames")
     finally:
         stop.set();mailbox.close();worker.join(timeout=6)
         if worker.is_alive(): raise RuntimeError("Decoder did not stop")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--error-file",type=Path)
     p.add_argument("--stream",required=True,help="Existing local go2rtc alias, not a URL")
     p.add_argument("--model",type=Path,required=True)
     p.add_argument("--device",choices=("CPU","GPU"),default="CPU")
@@ -151,5 +156,9 @@ def main():
         p.error("Outside prototype limits")
     setup();signal.alarm(a.seconds+45)
     process(a)
+
+def save_error(a,code):
+    p=getattr(a,"error_file",None)
+    if p is not None:p.write_text(json.dumps({"code":code}))
 
 if __name__=="__main__":main()
