@@ -1,0 +1,8 @@
+# ALIEN HIVE MONITOR integration (candidate 0.1.94)
+Uses the configured Frigate MQTT broker and topic prefix, not a second client.
+- `<topic_prefix>/stats` unchanged; original system telemetry remains available.
+- `<topic_prefix>/alien/telemetry`: standalone ALIEN VISION JSON, schema `alien.vision.telemetry.v1`, periodic at configured stats_interval, not retained.
+- `<topic_prefix>/nexo/health`: existing optional schema extended with GPU and Neural, when enabled.
+Fields: version, sample_timestamp (Unix seconds), interval (seconds), uptime (seconds), system.cpu_percent, system.memory_percent, gpu keyed by device with gpu_percent/memory_percent/temperature_c, neural (null when no recent session), neural_benchmarks (latest 32 camera/model/device records including state,error_code,timestamp and metrics), cameras, detectors, storage, database_bytes, nas.
+Neural.metrics: frames, received_frames, actual_fps, dropped (latest-frame mailbox discards, not network loss), reconnects, initialization_ms, first_inference_ms, inference_ms, steady_p50_ms, steady_p95_ms, worker_cpu_percent (process CPU, one core=100%), rss_mib, peak_rss_mib, available_ram_mib, objects_count, tracks_count. Missing telemetry is null; never fabricate GPU 0%. GPU values depend on existing Frigate hardware statistics support/configuration.
+No images, credentials, RTSP URLs, face identities, coordinates or track IDs are published. Benchmark samples can be stale; consumers must check timestamps. Neural last session status expires after 120 seconds; persistent reports stay on VISION. HIVE subscriber/dashboard still requires testing. Never subscribe to command topics for monitoring.

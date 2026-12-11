@@ -12,7 +12,7 @@ with sync_playwright() as p:
     errors=[]; requests=[]; state={"job":None}
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.route("**/alien-vision-neural.html",lambda r:r.fulfill(body=html,content_type="text/html; charset=utf-8"))
-    profiles={};live={"job":None}
+    profiles={};live={"job":None,"reports":[]}
     def api(route):
         req=route.request
         if "/profile?" in req.url:
@@ -29,9 +29,15 @@ with sync_playwright() as p:
                 if body["action"]=="start":
                     assert body["stream"]=="Norte_sub" and body["confirmed"]
                     live["job"]={"id":"live1","state":"running","camera":"Norte","model":model,"device":"CPU","metrics":{"state":"streaming","actual_fps":4.9,"frames":10,"dropped":3,"rss_mib":200},"preview":{"jpeg":raw,"preview_received":1,"objects":[{"class":"vehicle","confidence":.9,"box":[.1,.2,.6,.7]}]}}
-                else:live["job"]={"state":"cancelled","message":"Sessão parada."}
+                else:
+                    report={"id":"live1","camera":"Norte","started_at":123,"metrics":{"frames":10,"actual_fps":4.9},"samples":[{"frames":10}]}
+                    live["reports"]=[report]
+                    live["job"]={"state":"cancelled","message":"Sessão parada.","metrics":report["metrics"],"report":{k:v for k,v in report.items() if k!="samples"}}
                 route.fulfill(status=202 if body["action"]=="start" else 200,json={"accepted":True})
-            else:route.fulfill(json={"available":True,"streams":["Norte_sub"] if "camera=Norte" in req.url else [],"job":live["job"]})
+            else:
+                payload={"available":True,"streams":["Norte_sub"] if "camera=Norte" in req.url else [],"job":live["job"],"reports":[{k:v for k,v in x.items() if k!="samples"} for x in live["reports"]]}
+                if "report_id=live1" in req.url and live["reports"]:payload["report_data"]=live["reports"][0]
+                route.fulfill(json=payload)
         elif "/run?" in req.url:
             requests.append(req.url)
             assert req.method=="POST" and req.headers.get("x-csrf-token")=="1"
@@ -67,8 +73,15 @@ with sync_playwright() as p:
     expect(page.locator("#live-status")).to_contain_text("Em direto")
     expect(page.locator("#live-metrics")).to_contain_text("FPS reais: 4.9")
     expect(page.locator("#live-preview")).to_be_visible()
+    page.locator("#live-tracks").check()
+    expect(page.locator("#live-tracks")).to_be_checked()
     page.locator("#live-stop").click()
     expect(page.locator("#live-status")).to_contain_text("Sessão parada.")
+    expect(page.locator("#live-metrics")).to_contain_text("Frames: 10")
+    expect(page.locator("#live-export")).to_be_enabled()
+    with page.expect_download() as downloaded:page.locator("#live-export").click()
+    import json
+    assert json.loads(Path(downloaded.value.path()).read_text())["samples"]==[{"frames":10}]
     page.locator("#camera").select_option("Sul")
     expect(page.locator("#run")).to_be_disabled()
     page.get_by_role("button",name="Capturar imagem da câmara").click()

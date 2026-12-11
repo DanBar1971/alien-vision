@@ -47,6 +47,11 @@ class BrokerTests(unittest.TestCase):
             for forbidden in ("jpeg","secret","box","alice"):
                 self.assertNotIn(forbidden,n.REPORT_PATH.read_text())
             self.assertNotIn("samples",json.loads(n.TELEMETRY_PATH.read_text()))
+            from types import SimpleNamespace as NS
+            cfg=NS(cameras={},go2rtc=NS(model_dump=lambda:{}))
+            self.assertNotIn("samples",n.live_status("alice",cfg,"cam")["reports"][0])
+            self.assertEqual(n.live_status("alice",cfg,"cam","test")["report_data"]["samples"],job["samples"])
+            self.assertNotIn("report_data",n.live_status("bob",cfg,"cam","test"))
     def test_benchmark_metrics_persist_success_and_failure(self):
         import json
         with tempfile.TemporaryDirectory() as d,patch.object(n,"BENCHMARK_PATH",Path(d)/"bench.json"):

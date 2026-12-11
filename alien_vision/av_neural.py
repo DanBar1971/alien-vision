@@ -246,18 +246,24 @@ def camera_streams(config,camera):
         if any(isinstance(v,str) and v.startswith(("rtsp://","tapo://","xiaomi://","dvrip://","onvif://","http://","https://")) for v in values):out.append(name)
     return out
 
-def live_status(owner,config,camera):
+def live_status(owner,config,camera,report_id=None):
     with LOCK:
         clean_expired()
         result={"available":available() and (ROOT/"live_worker.py").is_file(),"streams":camera_streams(config,camera),"job":None}
         if JOB and JOB.get("kind")=="live" and JOB["owner"]==owner and (JOB["camera"]==camera or JOB["state"]=="running"):
             result["job"]={k:JOB[k] for k in ("id","state","camera","model","device","message","stream")}
             result["job"]["metrics"]=JOB.get("metrics",{}) if JOB["state"]=="running" else numeric_metrics(JOB.get("metrics",{}))
-            result["job"]["report"]=JOB.get("final_report") or live_report(JOB)
+            report=JOB.get("final_report") or live_report(JOB)
+            result["job"]["report"]=report_summary(report)
+            if report_id==report["id"] and JOB["camera"]==camera:result["report_data"]=report
             if JOB["state"]=="running":
                 packet=JOB.get("preview")
                 if packet and 0<=time.monotonic()-packet["preview_received"]<=2.5:result["job"]["preview"]=packet
-        result["reports"]=saved_reports(owner,camera) if camera else []
+        reports=saved_reports(owner,camera) if camera else []
+        result["reports"]=[report_summary(r) for r in reports]
+        if report_id and "report_data" not in result:
+            match=next((r for r in reports if r.get("id")==report_id),None)
+            if match is not None:result["report_data"]=match
         return result
 
 def start_live(owner,config,body):
@@ -377,12 +383,21 @@ def atomic_json(path,data):
         os.replace(tmp,path)
     finally:Path(tmp).unlink(missing_ok=True)
 
+REPORT_CACHE={"stamp":None,"rows":[]}
 def read_reports():
     try:
-        if REPORT_PATH.is_symlink() or REPORT_PATH.stat().st_size>8*1024*1024:return []
-        data=json.loads(REPORT_PATH.read_text())
-        return data if isinstance(data,list) else []
+        if REPORT_PATH.is_symlink():return []
+        stat=REPORT_PATH.stat()
+        if stat.st_size>8*1024*1024:return []
+        stamp=(str(REPORT_PATH),stat.st_ino,stat.st_mtime_ns,stat.st_size)
+        if stamp!=REPORT_CACHE["stamp"]:
+            data=json.loads(REPORT_PATH.read_text())
+            REPORT_CACHE.update(stamp=stamp,rows=data if isinstance(data,list) else [])
+        return list(REPORT_CACHE["rows"])
     except (OSError,ValueError):return []
+
+def report_summary(report):
+    return {k:v for k,v in report.items() if k!="samples"};
 
 def owner_key(owner):
     return hashlib.sha256((owner or "").encode()).hexdigest()
@@ -391,7 +406,7 @@ def saved_reports(owner,camera):
     return [r["report"] for r in read_reports() if isinstance(r,dict) and r.get("owner")==owner_key(owner) and isinstance(r.get("report"),dict) and (not camera or r["report"].get("camera")==camera)][-10:][::-1]
 
 def live_report(job):
-    return {"schema":"alien.vision.neural.live.v1","id":job["id"],"camera":job["camera"],"model":job["model"],"device":job["device"],"state":job["state"],"started_at":job.get("started_at"),"updated_at":time.time(),"duration_requested_s":job["seconds"],"target_fps":job["fps"],"confidence":job["confidence"],"classes":job["classes"],"error_code":job.get("error_code"),"metrics":numeric_metrics(job.get("metrics",{})),"max_objects_in_frame":job.get("max_objects",{}),"samples":job.get("samples",[])}
+    return {"schema":"alien.vision.neural.live.v1","id":job["id"],"camera":job["camera"],"model":job["model"],"device":job["device"],"state":job["state"],"started_at":job.get("started_at"),"updated_at":time.time(),"duration_requested_s":job["seconds"],"elapsed_seconds":round(max(0,time.time()-(job.get("started_at") or time.time())),2),"target_fps":job["fps"],"confidence":job["confidence"],"classes":job["classes"],"error_code":job.get("error_code"),"metrics":numeric_metrics(job.get("metrics",{})),"max_objects_in_frame":job.get("max_objects",{}),"samples":job.get("samples",[])}
 
 def record_live(job,final=False):
     # No images, credentials, bounding boxes, face identities or individual track IDs on disk/MQTT.
