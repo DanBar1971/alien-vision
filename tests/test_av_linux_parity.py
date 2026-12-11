@@ -64,9 +64,15 @@ class CameraModeTests(unittest.TestCase):
                 ptz_modes.PATH=old_path
 
 class ReleaseTests(unittest.TestCase):
-    def release(self, version, **kwargs):
-        return dict(tag_name="av-linux-v"+version, draft=False, prerelease=False,
-                    assets=[{"name": name} for name in updates.ASSETS], **kwargs)
+    def release(self, version, **overrides):
+        return {
+            "tag_name": f"av-linux-v{version}",
+            "draft": False,
+            "prerelease": False,
+            "assets": [{"name": name} for name in updates.ASSETS],
+            **overrides,
+        }
+
     def test_numeric_version_order_and_no_implicit_install(self):
         result = updates.select_release([self.release("0.1.99"), self.release("0.1.100")], "0.1.65")
         self.assertEqual(result["version"], "0.1.99")
