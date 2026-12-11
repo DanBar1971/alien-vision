@@ -65,7 +65,13 @@ def load(path,device,confidence):
     settings={"PERFORMANCE_HINT":"LATENCY","NUM_STREAMS":"1"}
     if device=="CPU":settings["INFERENCE_NUM_THREADS"]="2"
     compiled=runtime.compile_model(model,device,settings)
-    ports={name:compiled.output(name+":0") for name in ("detection_boxes","detection_scores","detection_classes","num_detections")}
+    # Resolve exact semantic names with or without the TensorFlow :0 suffix.
+    ports={}
+    for name in ("detection_boxes","detection_scores","detection_classes","num_detections"):
+        candidates=[p for p in compiled.outputs if any(n.removesuffix(":0")==name for n in p.get_names())]
+        if len(candidates)!=1:
+            raise ValueError(f"Unexpected output {name}; actual ports: {[sorted(p.get_names()) for p in compiled.outputs]}")
+        ports[name]=candidates[0]
     def detect(bgr):
         h,w=bgr.shape[:2]
         if not 1<=w<=4096 or not 1<=h<=4096 or w*h>8294400:raise ValueError("Image too large")
