@@ -30,3 +30,6 @@ Standalone AMD64 Docker builds provision all three official FP16 model pairs at 
 
 ## 0.1.92 release candidate
 The actual update uses the existing signed sequential Linux installer, with real model CPU smoke during candidate Docker build and an authenticated synthetic MP4 HTTP job during isolated HTTPS tests. These check runtime compatibility, not real-world accuracy. Use the existing Update Center only after the stable release is published. Dell prepare must pass before switching the running NVR. GPU remains experimental.
+
+## 0.1.93-dev.1 — live worker foundation
+See ../NEURAL_ROADMAP.md. Experimental bounded developer worker accepts only a local go2rtc alias and verified Intel XML model, uses a one-frame mailbox, source timestamps, per-class ByteTrack and reconnect backoff. Results are anonymous JSON to stdout; no image files or automatic events. Not an integrated service; do not activate in production. A future authenticated broker must resolve aliases from camera configuration, enforce one shared exclusive job with AI LAB, impose hard resource/heartbeat guards and supply matching preview frames. The CLI itself does not verify alias-to-camera association; it is a developer-only prototype. No speed estimate in live mode yet.

@@ -18,20 +18,32 @@ LOCK=threading.RLock()
 JOB=None
 MODEL_NAMES=("person-vehicle-bike-detection-2001","person-vehicle-bike-detection-2002","person-vehicle-bike-detection-crossroad-0078")
 CLASSES=("person","vehicle","bike")
+COCO_MODEL="ssd-mobilenet-v1-coco"
+COCO_CLASSES=("person","bike","car","motorcycle","bus","truck","bird","cat","dog","horse","sheep","cow","umbrella","backpack","suitcase","boat","train")
+
+def model_catalog():
+    models={name:list(CLASSES) for name in MODEL_NAMES}
+    if (MODELS/(COCO_MODEL+".onnx")).is_file():models[COCO_MODEL]=list(COCO_CLASSES)
+    return models
+
+def model_path(name):
+    return MODELS/(name+(".onnx" if name==COCO_MODEL else ".xml"))
 MAX_BYTES={"snapshot":4*1024*1024,"video":24*1024*1024}
 TTL=900
+PROFILE_PATH=Path('/config/av-neural-profiles.json')
+
 
 def available():
     return (ROOT/"run_job.py").is_file() and (RUNTIME/"openvino").is_dir() and all((MODELS/(name+ext)).is_file() for name in MODEL_NAMES for ext in (".xml",".bin"))
 
 def validate(camera,model,device,kind,confidence,fps,classes,cameras):
-    if kind not in MAX_BYTES or model not in MODEL_NAMES or device not in ("CPU","GPU"):
+    if kind not in MAX_BYTES or model not in model_catalog() or device not in ("CPU","GPU"):
         raise ValueError("Modelo, dispositivo ou tipo inválido.")
     if camera not in cameras and not (kind=="video" and camera==""):
         raise ValueError("Seleciona uma câmara existente.")
     if not .1<=confidence<=.9 or not 2<=fps<=10:
         raise ValueError("Parâmetros fora dos limites.")
-    if not classes or len(set(classes))!=len(classes) or any(c not in CLASSES for c in classes):
+    if not classes or len(set(classes))!=len(classes) or any(c not in model_catalog()[model] for c in classes):
         raise ValueError("Classes inválidas.")
 
 def clean_expired():
@@ -42,10 +54,10 @@ def clean_expired():
 def public(owner,cameras,include_result=False):
     with LOCK:
         clean_expired()
-        result={"available":available(),"models":list(MODEL_NAMES),"cameras":sorted(cameras),"classes":list(CLASSES),"max_video_mib":24}
+        result={"available":available(),"models":list(model_catalog()),"model_classes":model_catalog(),"cameras":sorted(cameras),"classes":list(CLASSES),"max_video_mib":24}
         if JOB and JOB["owner"]==owner:
             result["job"]={k:JOB[k] for k in ("id","state","camera","model","kind","device","message")}
-            if JOB["state"]=="complete":
+            if JOB["state"]=="complete" and JOB["kind"]!="live":
                 result["job"]["summary"]=JOB["result"]["summary"]
                 if include_result: result["job"]["result"]=JOB["result"]
         else:
@@ -53,7 +65,8 @@ def public(owner,cameras,include_result=False):
             result["busy"]=bool(JOB and JOB["state"] in ("uploading","running"))
         return result
 
-def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras):
+def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras,benchmark=False):
+    if benchmark and kind!='snapshot': raise ValueError('Benchmark requires a snapshot.')
     global JOB
     validate(camera,model,device,kind,confidence,fps,classes,cameras)
     if not owner: raise ValueError("Administrador autenticado necessário.")
@@ -80,7 +93,7 @@ def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras):
             raise
         JOB=dict(id=uuid.uuid4().hex,owner=owner,camera=camera,model=model,device=device,kind=kind,
                  confidence=confidence,fps=fps,classes=classes,state="uploading",message="A receber ficheiro.",
-                 folder=folder,fd=fd,proc=None,result=None)
+                 folder=folder,fd=fd,proc=None,result=None,benchmark=benchmark)
         return JOB
 
 def finish(job,state,message,result=None):
@@ -120,10 +133,11 @@ def worker(job):
         env={**os.environ,"PYTHONPATH":str(RUNTIME),"PYTHONNOUSERSITE":"1",
              "HOME":str(job["folder"]),"XDG_CACHE_HOME":str(job["folder"]),
              "OMP_NUM_THREADS":"2","OPENBLAS_NUM_THREADS":"2","MPLBACKEND":"Agg"}
-        command=["python3","-B",str(ROOT/"run_job.py"),"--model",str(MODELS/(job["model"]+".xml")),
+        command=["python3","-B",str(ROOT/"run_job.py"),"--model",str(model_path(job["model"])),
                  "--input",str(job["folder"]/"input"),"--output",str(job["folder"]/"output.json"),
                  "--kind",job["kind"],"--device",job["device"],"--fps",str(job["fps"]),
                  "--confidence",str(job["confidence"]),"--classes",*job["classes"]]
+        if job.get("benchmark"): command.append("--benchmark")
         with LOCK:
             if job["state"]!="running": return
             proc=subprocess.Popen(command,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
@@ -157,8 +171,149 @@ def cancel(owner):
         if not JOB or JOB["owner"]!=owner or JOB["state"]!="running":
             raise ValueError("Não existe análise tua em execução.")
         JOB["cancel"]=True
+        JOB["cancel_at"]=time.monotonic()
         if JOB["proc"] is None:
             finish(JOB,"cancelled","Análise cancelada.")
         else:
             try: os.killpg(JOB["proc"].pid,signal.SIGTERM)
             except ProcessLookupError: pass
+
+def default_profile():
+    return {"model":MODEL_NAMES[0],"device":"CPU","confidence":.45,"fps":5,"classes":["vehicle","person","bike"]}
+
+def read_profiles():
+    if not PROFILE_PATH.exists(): return {}
+    if PROFILE_PATH.is_symlink() or PROFILE_PATH.stat().st_size>262144:
+        raise ValueError("Invalid profile store")
+    data=json.loads(PROFILE_PATH.read_text())
+    if not isinstance(data,dict): raise ValueError("Invalid profile store")
+    return data
+
+def profile(camera,cameras,body=None):
+    if camera not in cameras: raise ValueError("Seleciona uma câmara existente.")
+    with LOCK:
+        data=read_profiles()
+        if body is None:
+            value=data.get(camera,default_profile())
+            validate(camera,value["model"],value["device"],"snapshot",value["confidence"],value["fps"],value["classes"],cameras)
+            return {"saved":camera in data,"profile":value}
+        if set(body)=={"reset"} and body["reset"] is True:
+            data.pop(camera,None)
+        else:
+            if set(body)!=set(default_profile()): raise ValueError("Perfil inválido.")
+            if type(body["fps"]) is not int or type(body["confidence"]) not in (int,float) or not isinstance(body["classes"],list) or not all(isinstance(c,str) for c in body["classes"]):
+                raise ValueError("Perfil inválido.")
+            validate(camera,body["model"],body["device"],"snapshot",body["confidence"],body["fps"],body["classes"],cameras)
+            data[camera]=body
+        fd,tmp=tempfile.mkstemp(prefix=".av-neural-",dir=PROFILE_PATH.parent)
+        try:
+            with os.fdopen(fd,"w") as f:
+                json.dump(data,f,allow_nan=False);f.flush();os.fsync(f.fileno())
+            os.replace(tmp,PROFILE_PATH)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+        return {"saved":camera in data,"profile":data.get(camera,default_profile())}
+
+def camera_streams(config,camera):
+    import re
+    if not isinstance(camera,str) or camera not in config.cameras:return []
+    cam=config.cameras[camera]
+    aliases=getattr(getattr(cam,"live",None),"streams",{}) or {}
+    candidates=[camera,*aliases.values()] if isinstance(aliases,dict) else [camera]
+    streams=config.go2rtc.model_dump().get("streams",{}) or {}
+    out=[]
+    for name in candidates:
+        if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}",name) or name in out:continue
+        source=streams.get(name)
+        values=source if isinstance(source,list) else [source]
+        if any(isinstance(v,str) and v.startswith(("rtsp://","tapo://","xiaomi://","dvrip://","onvif://","http://","https://")) for v in values):out.append(name)
+    return out
+
+def live_status(owner,config,camera):
+    with LOCK:
+        clean_expired()
+        result={"available":available() and (ROOT/"live_worker.py").is_file(),"streams":camera_streams(config,camera),"job":None}
+        if JOB and JOB.get("kind")=="live" and JOB["owner"]==owner:
+            result["job"]={k:JOB[k] for k in ("id","state","camera","model","device","message","stream")}
+            if JOB["state"]=="running":
+                result["job"]["metrics"]=JOB.get("metrics",{})
+                packet=JOB.get("preview")
+                if packet and 0<=time.monotonic()-packet["preview_received"]<=2.5:result["job"]["preview"]=packet
+        return result
+
+def start_live(owner,config,body):
+    keys={"action","camera","stream","model","device","confidence","fps","classes","seconds","confirmed"}
+    if not isinstance(body,dict) or set(body)!=keys or body["action"]!="start" or body["confirmed"] is not True:raise ValueError("Confirma a sessão experimental.")
+    camera,stream=body["camera"],body["stream"]
+    if not isinstance(stream,str) or stream not in camera_streams(config,camera):raise ValueError("Stream não associado à câmara.")
+    if type(body["seconds"]) is not int or not 10<=body["seconds"]<=1800:raise ValueError("Duração inválida.")
+    if type(body["fps"]) is not int or type(body["confidence"]) not in (int,float) or not isinstance(body["classes"],list) or not all(isinstance(c,str) for c in body["classes"]):raise ValueError("Parâmetros inválidos.")
+    if not (ROOT/"live_worker.py").is_file():raise ValueError("Motor Live indisponível.")
+    with LOCK:
+        job=reserve(owner,camera,body["model"],body["device"],"snapshot",body["confidence"],body["fps"],body["classes"],config.cameras)
+        job.update(kind="live",stream=stream,seconds=body["seconds"],state="running",message="Motor Live a iniciar.",metrics={},preview=None)
+        try:threading.Thread(target=live_worker,args=(job,),daemon=True).start()
+        except BaseException:
+            finish(job,"error","Não foi possível iniciar.");raise
+        return {"id":job["id"],"state":"running"}
+
+def stop_live(owner):
+    with LOCK:
+        if not JOB or JOB["owner"]!=owner or JOB["kind"]!="live" or JOB["state"]!="running":raise ValueError("Não existe sessão Live tua em execução.")
+        cancel(owner)
+
+def live_worker(job):
+    proc=None;reader=None;bad=threading.Event()
+    started=time.monotonic();heartbeat=[started];received=[False]
+    def kill():
+        if proc is not None and proc.poll() is None:
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+    def read():
+        try:
+            while True:
+                line=proc.stdout.readline(1024*1024+1)
+                if not line:break
+                if len(line)>1024*1024 or not line.endswith(b"\n"):raise ValueError("Invalid report")
+                value=json.loads(line)
+                if not isinstance(value,dict) or value.get("state") not in ("streaming","stale","connecting","reconnecting","waiting","starting"):raise ValueError("Invalid state")
+                now=time.monotonic()
+                with LOCK:
+                    if job["state"]!="running":return
+                    heartbeat[0]=now;received[0]=True
+                    image=value.pop("jpeg",None);t=value.pop("preview_received",None)
+                    if isinstance(image,str) and len(image)<=270000 and type(t) in (int,float) and 0<=now-t<=2.5:
+                        job["preview"]={"jpeg":image,"preview_received":t,"objects":value.get("objects",[]),"tracks":value.get("tracks",[])}
+                    elif value["state"]!="streaming":job["preview"]=None
+                    job["metrics"]={**value,"rss_mib":round((memory_kib(f"/proc/{proc.pid}/status","VmRSS") or 0)/1024,1),"available_ram_mib":round((memory_kib("/proc/meminfo","MemAvailable") or 0)/1024,1)}
+                    job["message"]="Análise Live experimental."
+        except Exception:bad.set()
+    reason="";code=-1
+    try:
+        env={**os.environ,"PYTHONPATH":str(RUNTIME),"PYTHONNOUSERSITE":"1","HOME":str(job["folder"]),"XDG_CACHE_HOME":str(job["folder"]),"OMP_NUM_THREADS":"2","OPENBLAS_NUM_THREADS":"2","MPLBACKEND":"Agg"}
+        command=["python3","-B",str(ROOT/"live_worker.py"),"--stream",job["stream"],"--model",str(model_path(job["model"])),"--device",job["device"],"--confidence",str(job["confidence"]),"--fps",str(job["fps"]),"--seconds",str(job["seconds"]),"--classes",*job["classes"]]
+        with LOCK:
+            if job["state"]!="running":return
+            proc=subprocess.Popen(command,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,start_new_session=True)
+            job["proc"]=proc
+        reader=threading.Thread(target=read,daemon=True);reader.start()
+        while True:
+            try:code=proc.wait(timeout=.5);break
+            except subprocess.TimeoutExpired:pass
+            now=time.monotonic();rss=memory_kib(f"/proc/{proc.pid}/status","VmRSS");free=memory_kib("/proc/meminfo","MemAvailable")
+            if bad.is_set() or now-heartbeat[0]>(10 if received[0] else 45):reason="Motor sem resposta.";break
+            if (rss is not None and rss>1280*1024) or (free is not None and free<512*1024):reason="Proteção de memória ativada.";break
+            if now-started>job["seconds"]+50:reason="Limite de sessão atingido.";break
+            if job.get("cancel") and now-job.get("cancel_at",now)>8:reason="Análise cancelada.";break
+    except Exception:reason="Falha no motor Live."
+    finally:
+        if proc is not None:
+            kill()
+            try:proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:pass
+        if reader is not None:reader.join(timeout=3)
+        if proc is not None and proc.stdout is not None:proc.stdout.close()
+        with LOCK:
+            if job["state"]=="running":
+                job["preview"]=None;cancelled=bool(job.get("cancel"))
+                finish(job,"cancelled" if cancelled else "complete" if code==0 and not reason else "error","Sessão parada." if cancelled else reason or ("Sessão terminada." if code==0 else "Falha no motor Live."))

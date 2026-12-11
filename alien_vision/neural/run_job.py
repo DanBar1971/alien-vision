@@ -33,7 +33,9 @@ def process(a):
     from detector import load_detector
     start=time.monotonic()
     detect, labels = load_detector(a.model, a.device, a.confidence)
+    initialization_ms=round((time.monotonic()-start)*1000,2)
     results=[]
+    repeated=[]
     def filtered(image,t,trackers=None,epoch=0):
         rows,ms=detect(image)
         rows=[r for r in rows if r["class"] in a.classes]
@@ -60,6 +62,10 @@ def process(a):
                 raise ValueError("Image too large")
             bgr=cv2.cvtColor(np.array(image.convert("RGB")),cv2.COLOR_RGB2BGR)
         filtered(bgr,0.)
+        if getattr(a,'benchmark',False):
+            for i in range(12):
+                _,ms=detect(bgr)
+                repeated.append(ms)
     else:
         def make_trackers():
             return {c:ByteTrackTracker(frame_rate=a.fps,track_activation_threshold=a.confidence) for c in a.classes}
@@ -93,9 +99,13 @@ def process(a):
                 filtered(frame.to_ndarray(format="bgr24"),t,trackers,epoch)
     if not results: raise ValueError("No decodable frames")
     ids={(r["class"],r["epoch"],r["track_id"]) for f in results for r in f["tracks"]}
+    times=repeated or [f['inference_ms'] for f in results[1:]]
     summary={"kind":a.kind,"model":a.model.stem,"device":a.device,"frames":len(results),
              "mean_inference_ms":round(sum(f["inference_ms"] for f in results)/len(results),2),
              "wall_seconds":round(time.monotonic()-start,2),"observed_tracks":len(ids),
+             "initialization_ms":initialization_ms,"first_inference_ms":results[0]["inference_ms"],
+             "steady_samples":len(times),"steady_p50_ms":round(float(np.percentile(times,50)),2) if times else None,
+             "steady_p95_ms":round(float(np.percentile(times,95)),2) if times else None,
              "note":"Experimental detections; not a measured precision or vehicle count."}
     a.output.write_text(json.dumps({"summary":summary,"frames":results},allow_nan=False),encoding="utf-8")
 
@@ -108,10 +118,15 @@ def main():
     p.add_argument("--device",choices=("CPU","GPU"),required=True)
     p.add_argument("--confidence",type=float,required=True)
     p.add_argument("--fps",type=int,required=True)
-    p.add_argument("--classes",nargs="+",choices=("person","vehicle","bike"),required=True)
+    p.add_argument("--classes",nargs="+",required=True)
+    p.add_argument("--benchmark",action="store_true")
     a=p.parse_args()
+    if a.benchmark and a.kind!="snapshot": p.error("Benchmark requires a snapshot")
     if not .1<=a.confidence<=.9 or not 2<=a.fps<=10:
         p.error("Outside bounds")
+    from coco_model import NAME,EXPOSED
+    allowed=set(EXPOSED if a.model.stem==NAME else ("person","vehicle","bike"))
+    if not a.classes or not set(a.classes)<=allowed or len(set(a.classes))!=len(a.classes):p.error("Unsupported classes")
     limits()
     process(a)
 

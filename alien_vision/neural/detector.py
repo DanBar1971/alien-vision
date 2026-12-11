@@ -10,6 +10,8 @@ def load_detector(model_path, device, confidence):
     import openvino as ov
     import supervision as sv
     model_path = Path(model_path)
+    from coco_model import NAME,load
+    if model_path.stem==NAME: return load(model_path,device,confidence)
     size, labels = MODELS[model_path.stem]
     weights = model_path.with_suffix(".bin")
     for spec in MANIFEST[model_path.stem]:
