@@ -1,0 +1,6 @@
+openvino==2025.4.1
+supervision==0.32.2
+trackers==2.7.1
+opencv-python==4.12.0.88
+av==15.1.0
+numpy==2.2.6

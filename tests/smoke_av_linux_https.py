@@ -3,6 +3,10 @@ import http.cookiejar
 import json
 import secrets
 import ssl
+import os
+import subprocess
+import tempfile
+import time
 import urllib.error
 import urllib.request
 
@@ -34,11 +38,54 @@ def check(label, actual, expected):
         raise SystemExit(f"{label}: HTTP {actual}, expected {expected}")
     print(f"PASS: {label} ({actual})")
 
+def neural_job_smoke(session):
+    # Synthetic local MP4 only. This exercises the actual authenticated HTTP
+    # broker, process isolation, real model, decoder, tracker and result lifecycle.
+    with tempfile.TemporaryDirectory() as work:
+        clip=os.path.join(work,"synthetic.mp4")
+        generator="""
+import sys,av,numpy as np
+with av.open(sys.argv[1],"w",format="mp4") as c:
+    s=c.add_stream("mpeg4",rate=10);s.width=320;s.height=240;s.pix_fmt="yuv420p"
+    for i in range(12):
+        f=av.VideoFrame.from_ndarray(np.full((240,320,3),i*10,dtype=np.uint8),format="rgb24")
+        for pkt in s.encode(f):c.mux(pkt)
+    for pkt in s.encode():c.mux(pkt)
+"""
+        subprocess.run(["python3","-c",generator,clip],env={**os.environ,"PYTHONPATH":"/opt/av-neural/deps"},check=True,timeout=30)
+        with open(clip,"rb") as f: data=f.read()
+        endpoint="alien-vision/neural/run?camera=&model=person-vehicle-bike-detection-2001&device=CPU&kind=video&confidence=.45&fps=5&classes=vehicle"
+        req=urllib.request.Request(HTTPS+endpoint,data=data,method="POST",headers={"Content-Type":"video/mp4","X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})
+        with session.open(req,timeout=20) as response:
+            check("Neural video accepted",response.status,(202,))
+            job_id=json.load(response)["id"]
+        deadline=time.monotonic()+70
+        while time.monotonic()<deadline:
+            code,raw=request(session,HTTPS,"alien-vision/neural")
+            check("Neural job status",code,(200,))
+            job=json.loads(raw)["job"]
+            assert job["id"]==job_id
+            if job["state"]=="complete":
+                code,raw=request(session,HTTPS,"alien-vision/neural?result=true")
+                check("Neural result",code,(200,))
+                result=json.loads(raw)["job"]["result"]
+                assert result["summary"]["frames"]>=4
+                assert result["summary"]["device"]=="CPU"
+                print("PASS: real local Neural model, authenticated synthetic video pipeline")
+                return
+            if job["state"] in ("error","cancelled"):
+                raise SystemExit("Neural job failed: "+job["message"])
+            time.sleep(1)
+        raise SystemExit("Neural job timeout")
+
 anonymous = client()
-for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates", "ha-link", "lights", "patrol"):
+for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "plates", "ha-link", "lights", "patrol"):
     endpoint = "alien-vision/" + path
     check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
     check("internal HTTP denied " + path, request(anonymous, HTTP, endpoint)[0], (403,))
+for path in ("neural/run","neural/cancel"):
+    check("anonymous Neural write denied "+path, request(anonymous, HTTPS, "alien-vision/"+path,"POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
+    check("internal Neural write denied "+path, request(anonymous, HTTP, "alien-vision/"+path,"POST",{},{"X-CSRF-Token":"1"})[0],(403,))
 check("spoofed role denied", request(anonymous, HTTPS, "alien-vision/ptz",
       headers={"Remote-Role":"admin", "Remote-User":"admin"})[0], (401, 403))
 for endpoint in ("alien-vision/device-settings?camera=missing&section=image","alien-vision/ha-camera-controls?camera=missing"):
@@ -67,7 +114,7 @@ for role in ("admin", "viewer"):
     check("login isolated " + role, request(session, HTTPS, "login", "POST",
           {"user":username,"password":password}, {"X-CSRF-Token":"1"})[0], (200,))
     expected = (200,) if role == "admin" else (401, 403)
-    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates", "ha-link", "lights", "patrol"):
+    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "plates", "ha-link", "lights", "patrol"):
         check(role + " " + path, request(session, HTTPS, "alien-vision/" + path)[0], expected)
     for endpoint in ("alien-vision/device-settings?camera=missing&section=image","alien-vision/ha-camera-controls?camera=missing"):
         check(role + " device controls scope",request(session, HTTPS, endpoint)[0],(400,) if role=="admin" else (401,403))
@@ -78,6 +125,11 @@ for role in ("admin", "viewer"):
     check(role + " invalid Tapo native rejected", request(session, HTTPS, "alien-vision/tapo-native", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo enrollment rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo/add", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     if role == "admin":
+        code,raw=request(session,HTTPS,"alien-vision/neural")
+        check("Neural runtime available",code,(200,))
+        assert json.loads(raw)["available"] is True
+        neural_job_smoke(session)
+        check("invalid Neural input rejected",request(session,HTTPS,"alien-vision/neural/run?camera=missing&model=invalid&device=CPU&kind=snapshot&confidence=.45&fps=5&classes=vehicle","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,))
         check("HA link rejects invalid address", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"connect","value":{"host":"127.0.0.1","port":8123,"tls":False,"token":"not-a-real-credential","allow_http":True}}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))
         check("HA link CSRF denied", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"camera","value":{}}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))
         check("invalid patrol camera rejected", request(session, HTTPS, "alien-vision/patrol", "POST", {"camera":"missing","enabled":True}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))

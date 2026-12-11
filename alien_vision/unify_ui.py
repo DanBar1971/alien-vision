@@ -6,7 +6,7 @@ import sys
 ROOT=Path("/opt/frigate/web")
 VERSION="0167"
 PAGES=("import","migration","monitor","performance","agents","cameras","history",
-       "settings","plates","objects","scanner","audio","sd","update")
+       "settings","plates","objects","scanner","audio","sd","update","neural")
 
 def theme_html(text):
     text=re.sub(r'<link\b[^>]*\bhref=["\']\./assets/av-theme-\d+\.css["\'][^>]*>',"",text,flags=re.I)

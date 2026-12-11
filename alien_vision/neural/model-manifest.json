@@ -1,0 +1,44 @@
+{
+  "person-vehicle-bike-detection-2001": [
+    {
+      "file": "person-vehicle-bike-detection-2001.xml",
+      "size": 254841,
+      "sha384": "58c0fe03a1157fbfb07c2d2cab870182e0d93a61198550c217bd53635dc5a2b1d79f3e1cfb74eee40c905c33d4bfadf1",
+      "url": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/person-vehicle-bike-detection-2001/FP16/person-vehicle-bike-detection-2001.xml"
+    },
+    {
+      "file": "person-vehicle-bike-detection-2001.bin",
+      "size": 3642626,
+      "sha384": "f956376ed8b29edfd61670fa8f1db7a8aa31eae98b6f83426dbabb05ee3e07bed6de625085df96ac0c51864815a447de",
+      "url": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/person-vehicle-bike-detection-2001/FP16/person-vehicle-bike-detection-2001.bin"
+    }
+  ],
+  "person-vehicle-bike-detection-2002": [
+    {
+      "file": "person-vehicle-bike-detection-2002.xml",
+      "size": 254351,
+      "sha384": "f9f35961bc5cffbb0d663bfc1e8b02efab0fbc4c9270578dad2bedac2634bd33428acde64f2e080347c2417948a690ee",
+      "url": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/person-vehicle-bike-detection-2002/FP16/person-vehicle-bike-detection-2002.xml"
+    },
+    {
+      "file": "person-vehicle-bike-detection-2002.bin",
+      "size": 3691778,
+      "sha384": "5f76bab11f3fd97d4313fa6e9d9f1fce0fc669aacfba9e688161c90c89baeb5f9a89a9f68e4ace49c180af35133fbda3",
+      "url": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/person-vehicle-bike-detection-2002/FP16/person-vehicle-bike-detection-2002.bin"
+    }
+  ],
+  "person-vehicle-bike-detection-crossroad-0078": [
+    {
+      "file": "person-vehicle-bike-detection-crossroad-0078.xml",
+      "size": 526260,
+      "sha384": "7997f14109662b3d422ee5b9c7a812690eb00227b17e366ab6098fb5924a9a8c5077b326e3dcc3d2e2cbce91797bab4d",
+      "url": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/person-vehicle-bike-detection-crossroad-0078/FP16/person-vehicle-bike-detection-crossroad-0078.xml"
+    },
+    {
+      "file": "person-vehicle-bike-detection-crossroad-0078.bin",
+      "size": 2357042,
+      "sha384": "9fa3031c27af7e934a61ff02a01820d990b257a21ea0f9e195d79941fcbe97fac9c731bd404bd0c8dddfa4c1e1937cb4",
+      "url": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/person-vehicle-bike-detection-crossroad-0078/FP16/person-vehicle-bike-detection-crossroad-0078.bin"
+    }
+  ]
+}

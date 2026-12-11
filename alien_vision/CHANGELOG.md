@@ -1,3 +1,10 @@
+## 0.1.92 — NEURAL AWAKENING (Linux AMD64)
+ 
+- New authenticated ALIEN AI LAB: choose a configured camera and capture its current native frame, or select a local MP4 (24 MiB, first 30 seconds). Choose one of three pinned Intel FP16 detection models, CPU or compatible GPU, confidence, FPS and vehicle/person/bike classes. Draw detection boxes and temporary track IDs, compare inference timing and export JSON.
+- OpenVINO, Supervision and ByteTrack run in an isolated Python subprocess; verified model artifacts are provisioned during image build, not inference. One bounded job at a time; authenticated owner isolation, cancellation, memory/wall-time guard and disposable media. No cloud requests during analysis. No automatic detector activation, no replacement of the recording engine, no alteration of camera settings.
+- Experimental laboratory only: vehicle subclasses, animals, continuous RTSP detection, calibrated speed UI and optional RF-DETR/YOLOX/Roboflow Inference backends remain future milestones. No real-world accuracy or Dell GPU performance is claimed.
+- Signed sequential update from 0.1.91 through the existing ALIEN UPDATE CENTER; the usual isolated candidate build, HTTPS smoke, camera recovery and rollback checks remain mandatory.
+ 
 ## 0.1.91 — Docker layer budget recovery
 
 - Rebuild the same 0.1.90 application and MQTT retain changes with fewer Docker filesystem layers. The Dell overlay2 driver refused the 129-layer candidate; installed 0.1.89 remains intact. Preserve every original copy, patch, compile and image test in order using read-only BuildKit context batches. Both CI variants and the Dell preparation step reject candidates over 100 layers. Stable recovery update targets 0.1.89 directly; 0.1.90 is withdrawn from the stable channel without replacing its signed assets. No changes to recording data, configuration or MQTT interval.

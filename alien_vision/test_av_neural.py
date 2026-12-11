@@ -1,0 +1,40 @@
+"""Broker validation and job lifecycle without private media or model runtime."""
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import av_neural as n
+
+class BrokerTests(unittest.TestCase):
+    def setUp(self):
+        n.JOB=None
+    def tearDown(self):
+        if n.JOB and n.JOB.get("fd") is not None:
+            n.finish(n.JOB,"cancelled","cleanup")
+        n.JOB=None
+    def test_validate(self):
+        args=["cam",n.MODEL_NAMES[0],"CPU","snapshot",.45,5,["vehicle"],{"cam":1}]
+        n.validate(*args)
+        for i,v in [(0,"unknown"),(1,"../../tmp"),(2,"AUTO"),(3,"rtsp"),(4,float("nan")),(5,100),(6,["dog"]),(6,["vehicle","vehicle"])]:
+            copy=args.copy();copy[i]=v
+            with self.subTest(i=i,v=v), self.assertRaises(ValueError):n.validate(*copy)
+    def test_private_status_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder=Path(root)/"job";folder.mkdir();(folder/"input").write_bytes(b"test")
+            fd=os.open(Path(root)/"lock",os.O_CREAT|os.O_RDWR,0o600)
+            n.JOB={"id":"job","state":"running","owner":"alice","camera":"cam","model":n.MODEL_NAMES[0],"device":"CPU","kind":"snapshot","message":"running","folder":folder,"fd":fd,"proc":None}
+            self.assertIsNone(n.public("bob",{"cam":1})["job"])
+            self.assertTrue(n.public("bob",{"cam":1})["busy"])
+            with self.assertRaises(ValueError):n.cancel("bob")
+            n.cancel("alice")
+            self.assertFalse(folder.exists())
+            self.assertEqual(n.public("alice",{"cam":1})["job"]["state"],"cancelled")
+            self.assertIsNone(n.JOB["fd"])
+    def test_result_not_sent_by_default(self):
+        n.JOB={"id":"job","state":"complete","owner":"alice","camera":"cam","model":n.MODEL_NAMES[0],"device":"CPU","kind":"snapshot","message":"ok","finished":__import__("time").monotonic(),"result":{"summary":{"frames":1},"frames":[{}]}}
+        self.assertNotIn("result",n.public("alice",{})["job"])
+        self.assertIn("result",n.public("alice",{},True)["job"])
+        self.assertIsNone(n.public("bob",{},True)["job"])
+
+if __name__=="__main__":unittest.main()

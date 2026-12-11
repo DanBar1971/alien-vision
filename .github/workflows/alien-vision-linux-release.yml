@@ -89,6 +89,10 @@ jobs:
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plates.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_objects.py
       - run: python alien_vision/test_update_autocheck_browser.py
+      - run: python alien_vision/test_av_neural.py
+      - run: python -m unittest discover -s alien_vision/neural -p 'test_*.py'
+      - run: python alien_vision/test_neural_browser.py
+      - run: node --check alien_vision/av-sidebar.js
       - run: bash -n "scripts/upgrade-alien-vision-${AV_VERSION//./}.sh"
       - run: python tests/test_av_linux_parity.py
       - run: python tests/test_av_release_verification.py
@@ -134,7 +138,7 @@ jobs:
             sleep 2
           done
           if [[ "$healthy" != 1 ]]; then echo "Isolated candidate not healthy"; exit 1; fi
-          timeout 180 docker exec -i av-ci-smoke python3 - < tests/smoke_av_linux_https.py
+          timeout 300 docker exec -i av-ci-smoke python3 - < tests/smoke_av_linux_https.py
   publish:
     needs: [plan, checks]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/alien-vision-linux-release'
@@ -233,7 +237,7 @@ jobs:
           }
           find_draft > "$RUNNER_TEMP/av-target.json"
           if [[ $(jq length "$RUNNER_TEMP/av-target.json") == 0 ]]; then
-            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Install from ALIEN UPDATE CENTER."
+            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. 0.1.92 adds the opt-in ALIEN AI LAB: local snapshot/MP4 detection, no change to the recording engine. The AI Lab remains experimental; real-world detection accuracy and Dell GPU performance are not certified. Install from ALIEN UPDATE CENTER."
             # The draft can be briefly absent from the releases listing immediately
             # after creation. Retry lookup only; never recreate or overwrite assets.
             for attempt in $(seq 1 15); do
