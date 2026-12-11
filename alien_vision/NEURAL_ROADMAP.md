@@ -1,0 +1,18 @@
+# ALIEN VISION — NEURAL EVOLUTION
+Candidate 0.1.92-dev.1 | baseline signed Linux 0.1.91 | 2026-12-11
+
+Goal: independent local-first NVR; preserve user investment (camera profiles, PTZ, talk/listen, history, HA/MQTT, gateway, recordings). Never claim perfect recognition. Replace Frigate by verified subsystems, not a big-bang rewrite.
+
+## Releases and gates
+- 0.1.92: offline lab, benchmark baseline vs CPU/OpenVINO and candidate RF-DETR/YOLOX; secure authenticated AI Lab UI and local jobs. Add settings with one opt-in selected camera, classes, detection FPS, stop, resource budget. No production switch; initial code only in this candidate.
+- 0.1.93: independent one-camera worker using existing local go2rtc restream, latest-frame bounded queue, monotonic/source timestamp handling, per-class tracker, reconnect/backoff, watchdog. Compare detections without triggering automations; no camera credentials in logs. Process isolation and CPU/RAM caps.
+- 0.1.94: calibrated speed, direction and unique counts on authorized private fixed-camera zone. Reject PTZ/zoom change, low quality, gaps and invalid timestamps. Verify with independent reference. Local anonymized MQTT with separate namespace, opt-in, no retained identity/media.
+- 0.1.95: neural events API, overlay and review, manual correct/false-positive/missed labels and dataset export. Compare 100+ independently labeled vehicle passages including day/night; measure event-level precision/recall, speed MAE, inference percentiles, CPU/RAM, frame loss and NVR recording continuity. Target >=95% vehicle recall, >=98% precision, <=5 km/h speed MAE and 72h stability; not guarantees. Never tune on final holdout set.
+- 0.2.x: independent FFmpeg recording (copy main stream), SQLite event/index storage, playback, export and retention with protected recordings, disk quotas, health and HA adapters. Migrate one camera only after parallel regression and rollback tests; do not share live databases or media writes.
+- 0.3.x: remove Frigate runtime only after every required feature and all cameras are validated, preserved history is accessible, recovery and upgrade are tested. Keep upstream attribution and license notices for retained code. Maintain the existing user-facing URL and Update Center.
+
+## Update Center contract
+Read from actual .github/workflows/alien-vision-linux-release.yml and scripts/upgrade-alien-vision-0191.sh. The production branch remains untouched. Next signed release must use a version-specific installer with OLD=alien-vision-local:0.1.91, NEW=alien-vision-local:0.1.92, SOURCE pinned to the tested source commit (no later differences under alien_vision or tests). Update config.yaml only when the release candidate is ready. Ensure exact version checks and preserve Compose/volumes/credentials, backup cold config, build candidate with layer count <=100, run isolated HTTPS smoke and full regression; fail closed and rollback. Add neural unit/dependency and UI tests into production checks before signing. Publish the exact three existing assets: alien-vision-linux-manifest.json, alien-vision-linux-manifest.sig, alien-vision-linux-upgrade.sh. Sign via existing protected environment; never copy or expose signing key. Do not mark this candidate as stable; no manual ZIP or SSH for routine installation. No automatic live detector activation; user chooses camera after install.
+
+## Outstanding
+Actual Dell installed version and health, GPU support, model weights and licenses, dependency resolution, recorded authorized test clips, existing Frigate config/detection baseline, end-to-end live benchmarks. Code in neural/ is an offline prototype, not integrated in the installed application.
