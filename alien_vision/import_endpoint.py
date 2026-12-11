@@ -891,7 +891,7 @@ def alien_vision_neural_status(request: AVRequest, result: bool = False):
     return JSONResponse(content=av_neural.public(request.headers.get("remote-user"),request.app.frigate_config.cameras,result),headers={"Cache-Control":"no-store"})
 
 @router.post("/alien-vision/neural/run", dependencies=[Depends(require_role(["admin"]))])
-async def alien_vision_neural_run(request: AVRequest,camera: str,model: str,device: str,kind: str,confidence: float,fps: int,classes: str):
+async def alien_vision_neural_run(request: AVRequest,camera: str,model: str,device: str,kind: str,confidence: float,fps: int,classes: str,benchmark: bool = False):
     if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     job=None
@@ -901,7 +901,7 @@ async def alien_vision_neural_run(request: AVRequest,camera: str,model: str,devi
         length=int(request.headers.get("content-length","0"))
         if not 0<length<=limit or request.headers.get("content-type","").split(";")[0]!=("image/jpeg" if kind=="snapshot" else "video/mp4"):
             raise ValueError("Tipo ou tamanho de ficheiro inválido.")
-        job=av_neural.reserve(request.headers.get("remote-user"),camera,model,device,kind,confidence,fps,classes.split(","),request.app.frigate_config.cameras)
+        job=av_neural.reserve(request.headers.get("remote-user"),camera,model,device,kind,confidence,fps,classes.split(","),request.app.frigate_config.cameras,benchmark)
         async def receive():
             total=0
             with (job["folder"]/"input").open("xb") as f:
@@ -927,3 +927,17 @@ def alien_vision_neural_cancel(request: AVRequest):
     try: av_neural.cancel(request.headers.get("remote-user"))
     except ValueError as e: return JSONResponse(status_code=400,content={"message":str(e)})
     return JSONResponse(content={"accepted":True})
+
+@router.get("/alien-vision/neural/profile", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_neural_profile_get(request: AVRequest,camera: str):
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    try: return JSONResponse(content=av_neural.profile(camera,request.app.frigate_config.cameras),headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError,TypeError,KeyError): return JSONResponse(status_code=400,content={"message":"Perfil indisponível."})
+
+@router.put("/alien-vision/neural/profile", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_neural_profile_put(request: AVRequest,camera: str,body: dict = Body(...)):
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request) or request.headers.get("x-csrf-token")!="1":
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    try: return JSONResponse(content=av_neural.profile(camera,request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError,TypeError,KeyError): return JSONResponse(status_code=400,content={"message":"Perfil inválido ou indisponível."})

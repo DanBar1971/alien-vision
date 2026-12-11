@@ -20,6 +20,8 @@ MODEL_NAMES=("person-vehicle-bike-detection-2001","person-vehicle-bike-detection
 CLASSES=("person","vehicle","bike")
 MAX_BYTES={"snapshot":4*1024*1024,"video":24*1024*1024}
 TTL=900
+PROFILE_PATH=Path('/config/av-neural-profiles.json')
+
 
 def available():
     return (ROOT/"run_job.py").is_file() and (RUNTIME/"openvino").is_dir() and all((MODELS/(name+ext)).is_file() for name in MODEL_NAMES for ext in (".xml",".bin"))
@@ -53,7 +55,8 @@ def public(owner,cameras,include_result=False):
             result["busy"]=bool(JOB and JOB["state"] in ("uploading","running"))
         return result
 
-def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras):
+def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras,benchmark=False):
+    if benchmark and kind!='snapshot': raise ValueError('Benchmark requires a snapshot.')
     global JOB
     validate(camera,model,device,kind,confidence,fps,classes,cameras)
     if not owner: raise ValueError("Administrador autenticado necessário.")
@@ -80,7 +83,7 @@ def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras):
             raise
         JOB=dict(id=uuid.uuid4().hex,owner=owner,camera=camera,model=model,device=device,kind=kind,
                  confidence=confidence,fps=fps,classes=classes,state="uploading",message="A receber ficheiro.",
-                 folder=folder,fd=fd,proc=None,result=None)
+                 folder=folder,fd=fd,proc=None,result=None,benchmark=benchmark)
         return JOB
 
 def finish(job,state,message,result=None):
@@ -124,6 +127,7 @@ def worker(job):
                  "--input",str(job["folder"]/"input"),"--output",str(job["folder"]/"output.json"),
                  "--kind",job["kind"],"--device",job["device"],"--fps",str(job["fps"]),
                  "--confidence",str(job["confidence"]),"--classes",*job["classes"]]
+        if job.get("benchmark"): command.append("--benchmark")
         with LOCK:
             if job["state"]!="running": return
             proc=subprocess.Popen(command,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
@@ -162,3 +166,39 @@ def cancel(owner):
         else:
             try: os.killpg(JOB["proc"].pid,signal.SIGTERM)
             except ProcessLookupError: pass
+
+def default_profile():
+    return {"model":MODEL_NAMES[0],"device":"CPU","confidence":.45,"fps":5,"classes":["vehicle","person","bike"]}
+
+def read_profiles():
+    if not PROFILE_PATH.exists(): return {}
+    if PROFILE_PATH.is_symlink() or PROFILE_PATH.stat().st_size>262144:
+        raise ValueError("Invalid profile store")
+    data=json.loads(PROFILE_PATH.read_text())
+    if not isinstance(data,dict): raise ValueError("Invalid profile store")
+    return data
+
+def profile(camera,cameras,body=None):
+    if camera not in cameras: raise ValueError("Seleciona uma câmara existente.")
+    with LOCK:
+        data=read_profiles()
+        if body is None:
+            value=data.get(camera,default_profile())
+            validate(camera,value["model"],value["device"],"snapshot",value["confidence"],value["fps"],value["classes"],cameras)
+            return {"saved":camera in data,"profile":value}
+        if set(body)=={"reset"} and body["reset"] is True:
+            data.pop(camera,None)
+        else:
+            if set(body)!=set(default_profile()): raise ValueError("Perfil inválido.")
+            if type(body["fps"]) is not int or type(body["confidence"]) not in (int,float) or not isinstance(body["classes"],list) or not all(isinstance(c,str) for c in body["classes"]):
+                raise ValueError("Perfil inválido.")
+            validate(camera,body["model"],body["device"],"snapshot",body["confidence"],body["fps"],body["classes"],cameras)
+            data[camera]=body
+        fd,tmp=tempfile.mkstemp(prefix=".av-neural-",dir=PROFILE_PATH.parent)
+        try:
+            with os.fdopen(fd,"w") as f:
+                json.dump(data,f,allow_nan=False);f.flush();os.fsync(f.fileno())
+            os.replace(tmp,PROFILE_PATH)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+        return {"saved":camera in data,"profile":data.get(camera,default_profile())}

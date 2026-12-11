@@ -27,9 +27,11 @@ class WorkerTests(unittest.TestCase):
             for kind,path in (("snapshot",jpg),("video",video)):
                 with self.subTest(kind=kind):
                     process(SimpleNamespace(model=model,device="CPU",confidence=.45,classes=["vehicle","person","bike"],
-                                            kind=kind,input=path,output=out,fps=5))
+                                            kind=kind,input=path,output=out,fps=5,benchmark=kind=="snapshot"))
                     d=json.loads(out.read_text())
                     self.assertEqual(d["summary"]["kind"],kind)
+                    self.assertGreaterEqual(d["summary"]["initialization_ms"],0)
+                    if kind=="snapshot":self.assertEqual(d["summary"]["steady_samples"],12)
                     self.assertGreaterEqual(d["summary"]["frames"],1 if kind=="snapshot" else 4)
                     self.assertEqual(d["summary"]["frames"],len(d["frames"]))
                     self.assertTrue(all(f["inference_ms"]>=0 for f in d["frames"]))
