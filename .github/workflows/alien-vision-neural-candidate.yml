@@ -1,7 +1,7 @@
 name: ALIEN NEURAL candidate
 on:
   push:
-    branches: [alien-vision-0192-neural, alien-vision-0193-neural-live]
+    branches: [alien-vision-0192-neural, alien-vision-0193-neural-live, alien-vision-0194-field-reliability]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,6 +15,9 @@ jobs:
           python-version: "3.11"
       - run: python -m compileall -q alien_vision/neural
       - run: python alien_vision/test_av_neural.py
+      - run: python alien_vision/test_camera_profiles.py
+      - run: python alien_vision/test_face_hd_fallback.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_nexo_health.py
       - run: python -m unittest discover -s alien_vision/neural -p 'test_*.py'
   runtime:
     needs: unit
@@ -58,3 +61,4 @@ jobs:
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python alien_vision/test_neural_browser.py
+      - run: python alien_vision/test_unified_cameras_browser.py

@@ -30,7 +30,7 @@ with sync_playwright() as p:
             body=r.request.post_data_json;name=body["camera"];profiles[name]=body
         else:name=parse_qs(urlsplit(r.request.url).query)["camera"][0]
         row=profiles.get(name,{"brand":"auto","model":"","type":"auto","capabilities":{}})
-        r.fulfill(json={**row,"name":name,"detected_brand":"xiaomi" if name=="MiLab" else "tapo","detected_model":"","protocol":"xiaomi" if name=="MiLab" else "tapo","effective_type":row["type"],"detected_capabilities":{},"visible":{"move":row["type"]!="fixed"}})
+        r.fulfill(json={**row,"configured":name in profiles,"name":name,"detected_brand":"xiaomi" if name=="MiLab" else "tapo","detected_model":"","protocol":"xiaomi" if name=="MiLab" else "tapo","effective_type":row["type"],"detected_capabilities":{},"visible":{"move":row["type"]!="fixed"}})
     page.route("**/api/alien-vision/camera-profile*",camera_profile)
     page.goto("http://127.0.0.1/alien-vision-cameras.html")
     page.locator("#camera").select_option("lab")
@@ -82,11 +82,16 @@ with sync_playwright() as p:
     page.get_by_label("Fabricante",exact=True).select_option("xiaomi")
     page.get_by_label("Tipo físico",exact=True).select_option("fixed")
     page.get_by_label("Modelo",exact=True).fill("Mi Fixed")
+    page.get_by_label("Iluminação",exact=True).select_option("yes")
+    page.get_by_label("Zoom motorizado",exact=True).select_option("no")
     page.get_by_role("button",name="Guardar perfil da câmara").click()
     expect(page.get_by_text("Perfil guardado.",exact=False)).to_be_visible()
     assert profiles["MiLab"]["type"]=="fixed"
+    assert profiles["MiLab"]["capabilities"]=={"light":True,"zoom":False}
     page.get_by_role("button",name="Integrações",exact=True).click()
     expect(page.get_by_label("Tipo físico",exact=True)).to_have_value("fixed")
+    expect(page.get_by_label("Iluminação",exact=True)).to_have_value("yes")
+    expect(page.get_by_label("Zoom motorizado",exact=True)).to_have_value("no")
     page.get_by_role("button",name="Configuração física",exact=True).click()
     expect(page.get_by_label("Modelo",exact=True)).to_have_value("Mi Fixed")
     expect(page.get_by_text("Configuração física: xiaomi.",exact=False)).to_be_visible()
@@ -94,6 +99,21 @@ with sync_playwright() as p:
     expect(page.get_by_role("button",name="Atualizar parâmetros HA")).to_be_visible()
     page.get_by_role("button",name="PTZ e rondas",exact=True).click()
     expect(page.get_by_text("Câmara fixa: os controlos de movimento",exact=False)).to_be_visible()
+    model="person-vehicle-bike-detection-2001";pref={"model":model,"device":"CPU","confidence":.45,"fps":5,"classes":["person","vehicle"]}
+    def neural_profile(r):
+        if r.request.method=="PUT":pref.update(r.request.post_data_json)
+        r.fulfill(json={"saved":True,"profile":pref})
+    page.route("**/api/alien-vision/neural",lambda r:r.fulfill(json={"available":True,"models":[model],"model_classes":{model:["person","vehicle","bike"]}}))
+    page.route("**/api/alien-vision/neural/profile?*",neural_profile)
+    page.get_by_role("button",name="Neural IA").click()
+    expect(page.get_by_label("FPS Neural")).to_have_value("5")
+    page.get_by_label("FPS Neural").fill("7")
+    page.get_by_role("button",name="Guardar perfil Neural da câmara").click()
+    expect(page.get_by_text("Perfil Neural guardado e confirmado.")).to_be_visible()
+    assert pref["fps"]==7
+    page.get_by_role("button",name="Geral",exact=True).click()
+    page.get_by_role("button",name="Neural IA").click()
+    expect(page.get_by_label("FPS Neural")).to_have_value("7")
     page.get_by_role("button",name="+ Adicionar câmara").click()
     expect(page).to_have_url("http://127.0.0.1/alien-vision-scanner.html?from=cameras")
     assert not errors,errors

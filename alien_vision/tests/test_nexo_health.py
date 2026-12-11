@@ -18,6 +18,22 @@ class NexoHealthTests(unittest.TestCase):
         data=json.dumps(d,allow_nan=False)
         for word in ("secret","private","bad/path"):
             self.assertNotIn(word,data)
+    def test_gpu_and_neural(self):
+        import tempfile,time
+        self.assertEqual(n.gpu_metrics({"gpu_usages":{"intel-gpu":{"gpu":"37.2%","mem":"","url":"secret"}}}),{"intel-gpu":{"gpu_percent":37.2,"memory_percent":None,"temperature_c":None}})
+        with tempfile.TemporaryDirectory() as tmp,patch.object(n,"NEURAL",Path(tmp)/"live.json"):
+            row={"camera":"cam","model":"intel","device":"GPU","state":"complete","updated_at":time.time(),"metrics":{"actual_fps":5,"rss_mib":100,"objects":[{"private":"secret"}]},"target_fps":5}
+            n.NEURAL.write_text(json.dumps(row))
+            self.assertEqual(n.neural_metrics()["metrics"]["actual_fps"],5)
+            self.assertNotIn("secret",json.dumps(n.neural_metrics()))
+            row["updated_at"]-=200;n.NEURAL.write_text(json.dumps(row))
+            self.assertIsNone(n.neural_metrics())
+    def test_benchmark_whitelist(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp,patch.object(n,"BENCHMARK",Path(tmp)/"benchmark.json"):
+            n.BENCHMARK.write_text(json.dumps([{"camera":"cam","model":"intel","device":"GPU","state":"error","timestamp":123,"error_code":"model_init","metrics":{"steady_p50_ms":None,"private":"secret"}}]))
+            self.assertEqual(n.benchmark_metrics()[0]["error_code"],"model_init")
+            self.assertNotIn("secret",json.dumps(n.benchmark_metrics()))
     def test_disabled_no_publish(self):
         e=MagicMock()
         e.config.mqtt.enabled=True

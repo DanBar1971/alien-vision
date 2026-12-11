@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--bg:#0b1520;--card:#122433;--ink:#e7f2f7;--muted:#a9bfcc;--line:#294353}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1280px;margin:auto;padding:16px 16px 90px}h1{font-size:23px;margin:0 0 12px}h2{font-size:18px;margin:0 0 8px}section{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card);margin-bottom:12px}.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:16px;align-items:start}label{display:block;font-weight:600}select,button,a.action{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;max-width:100%;text-decoration:none}button{cursor:pointer}button:disabled{opacity:.5}#camera{width:100%;margin:6px 0}.preview{aspect-ratio:16/9;background:#080b0f;display:grid;place-items:center;overflow:hidden;border-radius:8px}.preview img{width:100%;height:100%;object-fit:contain;grid-area:1/1}.preview span{grid-area:1/1;padding:8px;text-align:center}.tabs,.links{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tabs button[aria-selected=true]{outline:2px solid #4c9bd9;background:#21405a;color:#fff}.muted{color:var(--muted)}iframe{width:100%;border:0;display:block;min-height:320px}.av-direct{display:grid;gap:12px;padding:12px 0}.av-direct label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:500}.av-direct input[type=number]{width:120px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}.av-label-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.av-direct input[type=checkbox]{width:18px;height:18px}.av-direct details{padding:10px;border:1px solid var(--line);border-radius:8px}#content{padding:8px;overflow:hidden}#native-links a{display:inline-block}#native-frame{height: min(760px,85vh);min-height:500px;background:var(--bg)}#native-panel{margin:8px 0;padding:0;border:0}#native-frame{height:740px;min-height:500px}#native-title{display:block;margin:4px 0}#native-frame[aria-busy=true]{visibility:hidden}#native-links .action[aria-current=page]{outline:2px solid #4c9bd9}#preview-status{font-size:12px;margin:4px 0}#pending-nav{border:1px solid #c69b42;background:var(--card);border-radius:8px;padding:12px;margin:8px 0}#pending-nav p{margin:0 0 8px}#pending-nav button{margin:3px}#native-links a{white-space:normal}#module{max-width:100%}[hidden]{display:none!important}@media(max-width:650px){main{padding:10px 8px 90px}.head{grid-template-columns:1fr}.preview{max-width:300px;width:100%;margin:auto}.tabs button{flex:1 1 43%;padding:8px 5px}#content{padding:2px}}
 </style></head><body><main><h1>CONFIGURAÇÃO DAS CÂMARAS</h1><p class="muted">ALIEN CAMERA MANAGER — todas as definições da câmara selecionada.</p><button id="close-hub" hidden>Voltar ao vídeo</button><section class="head"><div><label for="camera">Câmara a configurar</label><select id="camera" disabled></select><p id="camera-status" role="status">A consultar câmaras…</p><div class="links"><button id="add-camera">+ Adicionar câmara</button><button id="manage-list">Gerir lista</button><button id="refresh">Atualizar lista</button><button id="preview-toggle" disabled>Pausar imagem</button><a id="open-live" class="action" target="_blank" rel="noopener" hidden>Abrir vídeo / PTZ</a></div><p class="muted">Escolhe uma câmara. Podes consultar e mudar de separador livremente; só é necessário guardar quando alterares uma definição.</p></div><div><div class="preview"><span id="preview-empty">Sem imagem</span><img id="preview" alt="Pré-visualização da câmara" hidden></div><p id="preview-status" class="muted" role="status">Imagem atualizada uma vez por segundo, sem áudio.</p></div></section><div id="pending-nav" role="status" hidden><p id="pending-text"></p><button id="pending-stay" type="button">Continuar a editar</button><button id="pending-discard" type="button">Descartar alterações e continuar</button></div><nav id="tabs" class="tabs" aria-label="Configuração da câmara"></nav><section id="content"><h2 id="heading">Geral</h2><p id="note" role="status"></p><div id="native-links" class="links"></div><div id="native-panel" hidden><strong id="native-title" class="muted"></strong><button id="native-close" hidden>Voltar</button><a id="native-full" hidden class="action" target="_blank" rel="noopener">Abrir formulário</a><p id="native-loading" role="status">A carregar definições…</p><iframe id="native-frame" title="Configuração da câmara"></iframe></div><div id="overview"></div><iframe id="module" title="Configuração da câmara selecionada" hidden></iframe></section></main><script>
 (()=>{"use strict";const avStandalone = false; const $=id=>document.getElementById(id),cam=$("camera"),frame=$("module"),image=$("preview");let camera="",tab="general",paused=false,timer=null,generation=0,observer=null,loadToken=0,rows=[];
-const tabs=[["general","Geral"],["video","Vídeo e qualidade"],["controls","Botões e proporção"],["ptz","PTZ e rondas"],["objects","Deteção de objetos"],["recognition","Reconhecimento facial"],["plates","Matrículas"],["record","Gravações"],["audio","Áudio"],["notifications","Notificações"],["integrations","Integrações"],["device","Configuração física"],["hardware","Hardware e capacidades"],["test","Diagnóstico"],...(!avStandalone?[["history","Histórico de vídeo"]]:[])];
+const tabs=[["general","Geral"],["video","Vídeo e qualidade"],["controls","Botões e proporção"],["ptz","PTZ e rondas"],["objects","Deteção de objetos"],...(avStandalone?[["neural","Neural IA"]]:[]),["recognition","Reconhecimento facial"],["plates","Matrículas"],["record","Gravações"],["audio","Áudio"],["notifications","Notificações"],["integrations","Integrações"],["device","Configuração física"],["hardware","Hardware e capacidades"],["test","Diagnóstico"],...(!avStandalone?[["history","Histórico de vídeo"]]:[])];
 const native={
 general:[["Data e hora no vídeo","cameraTimestampStyle"],["Vista geral","cameraBirdseye"]],
 video:[["Streams e qualidade","cameraFfmpeg"],["Vídeo em direto","cameraLivePlayback"]],
@@ -130,6 +130,7 @@ function nativeLink(label,href){const a=document.createElement("a");a.className=
 function show(){editorEpoch++;if(directCleanup)directCleanup();directCleanup=null;directState=null;profileState=null;hideNotice();delete frame.dataset.restore;closeNative();for(const b of $("tabs").querySelectorAll("button"))b.setAttribute("aria-selected",String(b.dataset.tab===tab));$("heading").textContent=tabs.find(x=>x[0]===tab)[1]+" — "+camera;$("note").textContent="";$("overview").replaceChildren();$("native-links").replaceChildren();frame.hidden=true;frame.removeAttribute("src");if(observer)observer.disconnect();if(!camera)return;
 if(avStandalone&&["general","integrations","device","hardware"].includes(tab))void physicalProfile(editorEpoch);
 if(["general","notifications","integrations"].includes(tab)){void directBasic(tab,editorEpoch);if(tab==="integrations")showFrame("./alien-vision-ha.html",{embedded:1,camera,view:"camera"});return;}
+if(avStandalone&&tab==="neural"){void directNeuralProfile(editorEpoch);return;}
 if(avStandalone&&["objects","recognition","plates"].includes(tab)){void directEditor(tab,editorEpoch);return;}
 if(avStandalone&&tab==="audio"){void directAudio(editorEpoch);return;}
 if(tab==="device"){void deviceSettings(editorEpoch);return;}
@@ -172,7 +173,7 @@ async function physicalProfile(epoch){
   directNode("h4","Capacidades individuais",panel);
   directNode("p","Automático usa informação detetada ou conserva os controlos de câmaras ainda não classificadas com protocolo de controlo. Disponível indica uma capacidade declarada; não comprova o funcionamento físico. Uma câmara fixa não apresenta movimentos, presets ou rondas; luz e áudio são independentes.",panel).className="muted";
   const inputs={};for(const [k,label] of Object.entries(labels))inputs[k]=select(label,{auto:"Automático",yes:"Disponível",no:"Não disponível"},data.capabilities[k]===true?"yes":data.capabilities[k]===false?"no":"auto");
-  const save=directNode("button","Guardar perfil da câmara",panel);save.type="button";
+  const save=directNode("button","Guardar perfil da câmara",panel);save.type="button";panel.insertBefore(save,brand.closest("label"));
   const value=()=>({camera:name,brand:brand.value,model:model.value.trim(),type:type.value,capabilities:Object.fromEntries(Object.entries(inputs).filter(([,i])=>i.value!=="auto").map(([k,i])=>[k,i.value==="yes"]))});
   let baseline=JSON.stringify(value());
   function report(){
@@ -185,11 +186,14 @@ async function physicalProfile(epoch){
     }
   }
   function refresh(){state.dirty=JSON.stringify(value())!==baseline;save.disabled=state.busy||!state.dirty;for(const i of [brand,type,model,...Object.values(inputs)])i.disabled=state.busy;}
-  for(const i of [brand,type,model,...Object.values(inputs)])i.addEventListener("input",refresh);
-  report();refresh();status.textContent="Perfil partilhado entre Geral, Integrações, Configuração física e vídeo em direto.";
+  for(const i of [brand,type,model,...Object.values(inputs)]){i.addEventListener("input",refresh);i.addEventListener("change",refresh);}
+  report();refresh();status.textContent=(data.configured?"Perfil guardado recuperado · ":"Perfil ainda não guardado · ")+Object.keys(data.capabilities||{}).length+" capacidades manuais. Perfil partilhado entre Geral, Integrações, Configuração física e vídeo em direto.";
   save.onclick=async()=>{if(!current()||state.busy)return;state.busy=true;refresh();try{
-    data=await directRequest("alien-vision/camera-profile","PUT",value());if(!current())return;
-    baseline=JSON.stringify(value());report();status.textContent="Perfil guardado. Os controlos serão ajustados ao abrir novamente o vídeo.";
+    const sent=value();await directRequest("alien-vision/camera-profile","PUT",sent);if(!current())return;
+    data=await directRequest("alien-vision/camera-profile?camera="+encodeURIComponent(name));if(!current())return;
+    const caps=data.capabilities||{},keys=Object.keys(sent.capabilities);
+    if(!data.configured||data.brand!==sent.brand||data.type!==sent.type||data.model!==sent.model||Object.keys(caps).length!==keys.length||keys.some(k=>caps[k]!==sent.capabilities[k]))throw Error("O servidor não confirmou o perfil gravado. Não foi marcado como guardado.");
+    baseline=JSON.stringify(value());report();status.textContent="Perfil guardado. Confirmado por leitura · "+keys.length+" capacidades manuais.";
    }catch(e){if(current())status.textContent=e.message;}finally{state.busy=false;refresh();}};
  }catch(e){if(current())status.textContent="Perfil indisponível: "+e.message;}
 }
@@ -492,6 +496,42 @@ async function directBasic(kind,epoch){
   };
  }catch(e){if(current())status.textContent=e.message;}
 }
+async function directNeuralProfile(epoch){
+ const name=camera,root=$("overview"),state={dirty:false,busy:true};directState=state;
+ const current=()=>epoch===editorEpoch&&name===camera&&tab==="neural";
+ const status=directNode("p","A consultar perfil Neural…",root);status.setAttribute("role","status");
+ try{
+  const catalog=await directRequest("alien-vision/neural"),endpoint="alien-vision/neural/profile?camera="+encodeURIComponent(name),saved=await directRequest(endpoint);
+  if(!current())return;
+  if(!catalog.available)throw Error("Motor Neural indisponível.");
+  directNode("p","Preferências partilhadas com ALIEN AI LAB. Guardar não altera os detetores Frigate nem inicia a análise Live.",root);
+  const form=directNode("div","",root);form.className="av-direct";
+  const makeSelect=(title,choices)=>{const label=directNode("label",title,form),el=document.createElement("select");el.setAttribute("aria-label",title);for(const [v,t] of choices)el.add(new Option(t,v));label.append(el);return el;};
+  const model=makeSelect("Modelo Neural",catalog.models.map(m=>[m,m==="ssd-mobilenet-v1-coco"?"SSD MobileNet · COCO":m.replace("person-vehicle-bike-detection-","Intel ")]));
+  const device=makeSelect("Dispositivo Neural",[["CPU","CPU"],["GPU","GPU"]]);
+  const number=(title,min,max)=>{const label=directNode("label",title,form),el=document.createElement("input");el.type="number";el.min=min;el.max=max;el.step=1;el.required=true;el.setAttribute("aria-label",title);label.append(el);return el;};
+  const confidence=number("Confiança mínima (%)",10,90),fps=number("FPS Neural",2,10);
+  const grid=directNode("div","",form);grid.className="av-label-grid";
+  const names={person:"Pessoas",vehicle:"Veículos (genérico)",bike:"Bicicletas",car:"Carros",motorcycle:"Motas",bus:"Autocarros",truck:"Camiões",bird:"Pássaros",cat:"Gatos",dog:"Cães",horse:"Cavalos",sheep:"Ovelhas",cow:"Vacas",umbrella:"Guarda-chuvas",backpack:"Mochilas",suitcase:"Malas",boat:"Barcos",train:"Comboios"};
+  const allowed=()=>catalog.model_classes?.[model.value]||["person","vehicle","bike"];
+  const classes=()=>[...grid.querySelectorAll("input:checked")].map(e=>e.value).sort();
+  function rebuild(wanted){grid.replaceChildren();for(const k of allowed()){const l=directNode("label","",grid),el=document.createElement("input");el.type="checkbox";el.value=k;el.checked=wanted.includes(k);el.onchange=refresh;l.append(el,document.createTextNode(names[k]||k));}}
+  const submit=directNode("button","Guardar perfil Neural da câmara",form),reset=directNode("button","Restaurar perfil Neural",form);
+  let baseline="";
+  const value=()=>({model:model.value,device:device.value,confidence:Number(confidence.value)/100,fps:Number(fps.value),classes:classes()});
+  const valid=()=>confidence.checkValidity()&&fps.checkValidity()&&classes().length>0;
+  function refresh(){state.dirty=JSON.stringify(value())!==baseline;submit.disabled=state.busy||!state.dirty||!valid();reset.disabled=state.busy;for(const e of [model,device,confidence,fps,...grid.querySelectorAll("input")])e.disabled=state.busy;}
+  function apply(p){model.value=p.model;device.value=p.device;confidence.value=Math.round(p.confidence*100);fps.value=p.fps;rebuild(p.classes);baseline=JSON.stringify(value());}
+  for(const el of [device,confidence,fps]){el.oninput=refresh;el.onchange=refresh;}
+  model.onchange=()=>{const old=classes();rebuild(old.filter(k=>allowed().includes(k)));refresh();};
+  async function saveProfile(restore){if(!current()||state.busy)return;state.busy=true;refresh();try{const sent=value();await directRequest(endpoint,"PUT",restore?{reset:true}:sent);const back=await directRequest(endpoint);if(!current())return;const p=back.profile;if(!restore&&(!back.saved||JSON.stringify({...p,classes:[...p.classes].sort()})!==JSON.stringify(sent))){ // order-independent field comparison
+    if(!back.saved||p.model!==sent.model||p.device!==sent.device||p.confidence!==sent.confidence||p.fps!==sent.fps||JSON.stringify([...p.classes].sort())!==JSON.stringify(sent.classes))throw Error("Perfil Neural não confirmado pelo servidor.");
+   }apply(p);status.textContent=back.saved?"Perfil Neural guardado e confirmado.":"Valores padrão recuperados.";}catch(e){if(current())status.textContent=e.message;}finally{state.busy=false;if(current())refresh();}}
+  submit.onclick=()=>saveProfile(false);reset.onclick=()=>saveProfile(true);
+  const lab=directNode("button","Abrir ALIEN AI LAB desta câmara",form);lab.onclick=()=>requestLeave(()=>{window.top.location.href=url("./alien-vision-neural.html",{camera:name});});
+  apply(saved.profile);state.busy=false;refresh();status.textContent=saved.saved?"Perfil Neural guardado recuperado.":"Valores padrão — ainda não guardados.";
+ }catch(e){if(current()){state.busy=false;status.textContent=e.message;}}
+}
 async function directEditor(kind,epoch){
  const name=camera,root=$("overview"),status=directNode("p","A consultar definições…",root);
  status.setAttribute("role","status");directAdvanced(kind);
@@ -537,9 +577,10 @@ async function directEditor(kind,epoch){
      $("note").textContent="Ativação, área facial e qualidade de imagem diretamente nesta página.";
      const global=!!cfg.face_recognition?.enabled,enabled=addInput("Ativar reconhecimento facial nesta câmara",c.face_recognition.enabled);
      if(!global){enabled.disabled=true;directNode("p","Motor facial global desativado. Ativa-o nas definições globais antes de configurar esta câmara.",form).className="muted";}
+     if(c.detect?.enabled===false||Array.isArray(c.objects?.track)&&!c.objects.track.includes("person"))directNode("p","Atenção: a deteção de pessoas é necessária para o motor facial. Verifica a deteção de objetos nesta câmara.",form).className="muted";
      const area=addInput("Área facial mínima (px²)",c.face_recognition.min_area,"number",1,10000000);
      const l=directNode("label","Origem da imagem ",form),source=document.createElement("select");
-     for(const [key,label] of [["detect","Económica — stream de deteção"],["hd","HD experimental — stream principal"]]){const opt=new Option(label,key);opt.disabled=key==="hd"&&!hd.hd_available;source.append(opt);}
+     for(const [key,label] of [["detect","Económica — stream de deteção"],["hd","HD preferencial — fallback económico"]]){const opt=new Option(label,key);opt.disabled=key==="hd"&&!hd.hd_available;source.append(opt);}
      source.value=hd.source;l.append(source);fields.push(source);
      const side=addInput("Dimensão mínima do recorte HD (px)",hd.min_side,"number",32,256),sharp=addInput("Nitidez mínima HD",hd.min_sharpness,"number",0,500);
      conditional=()=>{const active=global&&enabled.checked;source.disabled=!active;side.disabled=sharp.disabled=!active||source.value!=="hd";};
@@ -547,9 +588,9 @@ async function directEditor(kind,epoch){
      hdInitial={name,source:hd.source,min_side:hd.min_side,min_sharpness:hd.min_sharpness};
      extras=()=>({name,source:source.value,min_side:valueOf(side),min_sharpness:valueOf(sharp)});
      const diagnostics=directNode("details","",form);directNode("summary","Diagnóstico do motor HD",diagnostics);
-     const diag=hd.diagnostics||{};directNode("p",diag.last_reason?("Último estado: "+diag.last_reason+" · "+new Date(diag.last_at*1000).toLocaleString("pt-PT")):"Ainda sem atividade HD registada.",diagnostics);
-     for(const [k,v] of Object.entries(diag.counts||{}))directNode("p",k+": "+v,diagnostics);
-     directNode("p","O motor HD continua experimental. O modo económico mantém o funcionamento original.",form).className="muted";
+     const diag=hd.diagnostics||{};
+     let latestDiag=diag;const diagRows=directNode("div","",diagnostics);function renderDiag(d){latestDiag=d;diagRows.replaceChildren();directNode("p",d.last_reason?"Último estado: "+d.last_reason+" · "+new Date(d.last_at*1000).toLocaleString("pt-PT"):"Ainda sem atividade HD registada.",diagRows);for(const [k,v] of Object.entries(d.counts||{}))directNode("p",k+": "+v,diagRows);}renderDiag(diag);const refreshDiag=directNode("button","Atualizar diagnóstico HD",diagnostics);refreshDiag.type="button";refreshDiag.onclick=async()=>{try{const next=await directRequest("alien-vision/face-hd");if(current())renderDiag(next.cameras?.find(x=>x.name===name)?.diagnostics||{});}catch(e){if(current())diagRows.textContent=e.message;}};const exportDiag=directNode("button","Exportar diagnóstico HD JSON",diagnostics);exportDiag.type="button";exportDiag.onclick=()=>{const a=document.createElement("a"),u=URL.createObjectURL(new Blob([JSON.stringify({schema:"alien.vision.face.diagnostic.v1",camera:name,global_enabled:global,camera_enabled:enabled.checked,settings:hdInitial,diagnostics:latestDiag},null,2)],{type:"application/json"}));a.href=u;a.download="alien-face-diagnostic.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+     directNode("p","HD preferencial: se a captura HD, correspondência ou qualidade falhar, tenta a deteção económica sem reduzir os limiares originais. O diagnóstico indica qual o caminho utilizado.",form).className="muted";
    }else{
      if(!c.lpr)throw Error("Configuração de matrículas indisponível.");
      $("note").textContent="Reconhecimento local de matrículas nesta câmara.";

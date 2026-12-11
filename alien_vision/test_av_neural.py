@@ -33,6 +33,39 @@ class BrokerTests(unittest.TestCase):
         body={"action":"start","camera":"cam","stream":"unrelated","seconds":60,"confirmed":True,**n.default_profile()}
         with self.assertRaises(ValueError):n.start_live("alice",cfg,body)
         self.assertIsNone(n.live_status("alice",cfg,"cam")["job"])
+    def test_live_report_persists_without_media(self):
+        import time,json
+        with tempfile.TemporaryDirectory() as d,patch.object(n,"REPORT_PATH",Path(d)/"reports.json"),patch.object(n,"TELEMETRY_PATH",Path(d)/"telemetry.json"):
+            job={"id":"test","camera":"cam","owner":"alice","model":n.MODEL_NAMES[0],"device":"CPU","kind":"live","state":"complete","started_at":time.time()-60,"seconds":60,"fps":5,"confidence":.45,"classes":["vehicle"],"metrics":{"frames":250,"actual_fps":4.9,"objects":[{"box":[1,2,3,4]}],"rss_mib":200,"nan":float("nan")},"samples":[{"timestamp":1,"frames":250}],"max_objects":{"vehicle":2},"preview":{"jpeg":"secret"}}
+            n.record_live(job,final=True)
+            rows=n.saved_reports("alice","cam")
+            self.assertEqual(len(rows),1)
+            self.assertEqual(rows[0]["metrics"]["frames"],250)
+            self.assertEqual(rows[0]["max_objects_in_frame"],{"vehicle":2})
+            self.assertEqual(n.saved_reports("bob","cam"),[])
+            self.assertEqual(n.saved_reports("alice","other"),[])
+            for forbidden in ("jpeg","secret","box","alice"):
+                self.assertNotIn(forbidden,n.REPORT_PATH.read_text())
+            self.assertNotIn("samples",json.loads(n.TELEMETRY_PATH.read_text()))
+            from types import SimpleNamespace as NS
+            cfg=NS(cameras={},go2rtc=NS(model_dump=lambda:{}))
+            self.assertNotIn("samples",n.live_status("alice",cfg,"cam")["reports"][0])
+            self.assertEqual(n.live_status("alice",cfg,"cam","test")["report_data"]["samples"],job["samples"])
+            self.assertNotIn("report_data",n.live_status("bob",cfg,"cam","test"))
+    def test_benchmark_metrics_persist_success_and_failure(self):
+        import json
+        with tempfile.TemporaryDirectory() as d,patch.object(n,"BENCHMARK_PATH",Path(d)/"bench.json"):
+            j={"camera":"cam","model":n.MODEL_NAMES[0],"device":"CPU","state":"complete","result":{"summary":{"steady_p50_ms":10.2,"frames":1,"private":"secret"},"frames":[{"box":[1,2,3,4]}]}}
+            n.record_benchmark(j)
+            n.record_benchmark({**j,"device":"GPU","state":"error","error_code":"model_init","result":None})
+            rows=json.loads(n.BENCHMARK_PATH.read_text())
+            self.assertEqual(len(rows),2)
+            self.assertEqual(rows[0]["metrics"]["steady_p50_ms"],10.2)
+            self.assertEqual(rows[1]["error_code"],"model_init")
+            self.assertNotIn("secret",n.BENCHMARK_PATH.read_text())
+            self.assertNotIn("box",n.BENCHMARK_PATH.read_text())
+            n.record_benchmark(j)
+            self.assertEqual(len(json.loads(n.BENCHMARK_PATH.read_text())),2)
     def test_validate(self):
         args=["cam",n.MODEL_NAMES[0],"CPU","snapshot",.45,5,["vehicle"],{"cam":1}]
         n.validate(*args)
