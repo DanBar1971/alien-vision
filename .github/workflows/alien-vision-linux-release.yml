@@ -96,6 +96,15 @@ jobs:
       - run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=1 -t alien-vision-ci:${AV_VERSION} alien_vision
       - name: Build HAOS variant from the same source
         run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=0 -t alien-vision-ha-ci:${AV_VERSION} alien_vision
+      - name: Enforce Docker filesystem layer budget (both variants)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for image in "alien-vision-ci:$AV_VERSION" "alien-vision-ha-ci:$AV_VERSION"; do
+            count=$(docker image inspect "$image" --format '{{len .RootFS.Layers}}')
+            echo "$image: $count filesystem layers (maximum 100)"
+            [[ "$count" =~ ^[0-9]+$ && "$count" -le 100 ]]
+          done
       - name: Isolated HTTPS runtime smoke
         shell: bash
         run: |
@@ -163,6 +172,11 @@ jobs:
           def version(tag):
               return tuple(map(int,tag.removeprefix("av-linux-v").split(".")))
           stable=[version(r["tag_name"]) for r in releases if not r["draft"] and not r["prerelease"] and re.fullmatch(r"av-linux-v[0-9]+\.[0-9]+\.[0-9]+",r["tag_name"])]
+          # One-time recovery of the verified failed overlay2 release. It remains immutable.
+          if os.environ["AV_VERSION"]=="0.1.91" and os.environ["AV_PREVIOUS"]=="0.1.89":
+              failed=[r for r in releases if r["tag_name"]=="av-linux-v0.1.90"]
+              assert len(failed)==1 and failed[0]["id"]==477804260 and failed[0]["target_commitish"]=="4690f7267517f45db0b3f846fa4de3fb4a9ce325" and not failed[0]["draft"]
+              stable=[v for v in stable if v!=(0,1,90)]
           assert max(stable)==version("av-linux-v"+os.environ["AV_PREVIOUS"]), "Predecessor is not the latest stable Linux release"
           target=[r for r in releases if r["tag_name"]=="av-linux-v"+os.environ["AV_VERSION"]]
           assert len(target)<=1 and all(r["draft"] and not r["prerelease"] for r in target), "Target stable release already exists"
@@ -254,6 +268,16 @@ jobs:
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > "$downloaded/$f"
             cmp "$RELEASE_DIR/$f" "$downloaded/$f"
           done
+          # Withdraw only the exact known unusable 0.1.90 release AFTER the replacement
+          # assets have passed all tests and byte verification. No tag or asset changes.
+          if [[ "$AV_VERSION" == 0.1.91 && "$AV_PREVIOUS" == 0.1.89 ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/477804260" > "$RUNNER_TEMP/av-withdraw.json"
+            jq -e '.tag_name=="av-linux-v0.1.90" and .target_commitish=="4690f7267517f45db0b3f846fa4de3fb4a9ce325" and .draft==false' "$RUNNER_TEMP/av-withdraw.json" >/dev/null
+            if jq -e '.prerelease==false' "$RUNNER_TEMP/av-withdraw.json" >/dev/null; then
+              jq '{prerelease:true,body:(.body+"\n\nWITHDRAWN FROM STABLE: overlay2 layer limit on Dell. Use signed 0.1.91 recovery from 0.1.89. Assets unchanged.")}' "$RUNNER_TEMP/av-withdraw.json" > "$RUNNER_TEMP/av-withdraw-patch.json"
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/477804260" --input "$RUNNER_TEMP/av-withdraw-patch.json" | jq -e '.prerelease==true and .tag_name=="av-linux-v0.1.90"' >/dev/null
+            fi
+          fi
           # Publish by numeric ID after exact digest and byte verification.
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false > "$RUNNER_TEMP/av-published.json"
           jq -e --arg tag "$tag" '.draft == false and .prerelease == false and .tag_name == $tag' "$RUNNER_TEMP/av-published.json" >/dev/null

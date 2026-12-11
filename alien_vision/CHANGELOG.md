@@ -1,3 +1,7 @@
+## 0.1.91 — Docker layer budget recovery
+
+- Rebuild the same 0.1.90 application and MQTT retain changes with fewer Docker filesystem layers. The Dell overlay2 driver refused the 129-layer candidate; installed 0.1.89 remains intact. Preserve every original copy, patch, compile and image test in order using read-only BuildKit context batches. Both CI variants and the Dell preparation step reject candidates over 100 layers. Stable recovery update targets 0.1.89 directly; 0.1.90 is withdrawn from the stable channel without replacing its signed assets. No changes to recording data, configuration or MQTT interval.
+
 ## 0.1.90 — MQTT retained statistics
 
 - Retain only the existing Frigate `stats` message, so new HIVE DIRECT subscribers immediately receive the last published statistics. Other topics keep their previous retention behavior. Consumer must validate timestamp; retained data is not proof of liveness. Existing MQTT prefix, interval, credentials and camera configuration remain unchanged. Set `mqtt.stats_interval: 15` in the existing configuration if desired; no automatic configuration overwrite.

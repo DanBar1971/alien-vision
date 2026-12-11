@@ -77,6 +77,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(updates.select_release(releases, "0.1.70")["version"], "0.1.71")
         self.assertEqual(updates.select_release(releases, "0.1.71")["status"], "no_candidate_in_checked_releases")
 
+    def test_recovery_skips_withdrawn_090(self):
+        releases=[self.release("0.1.90",prerelease=True),self.release("0.1.91")]
+        self.assertEqual(updates.select_release(releases,"0.1.89")["version"],"0.1.91")
+
     def test_reject_draft_prerelease_missing_assets_and_other_channel(self):
         good=self.release("0.1.66")
         for patch in ({"draft":True}, {"prerelease":True}, {"assets":[]}, {"tag_name":"v9.0.0"}):
