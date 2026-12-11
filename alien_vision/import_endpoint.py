@@ -958,3 +958,28 @@ def alien_vision_neural_live_control(request: AVRequest,body: dict=Body(...)):
         return JSONResponse(content=av_neural.start_live(owner,request.app.frigate_config,body),status_code=202)
     except (ValueError,TypeError,KeyError,OSError,RuntimeError) as e:
         return JSONResponse(status_code=409 if isinstance(e,RuntimeError) else 400,content={"message":str(e) if isinstance(e,ValueError) else "Motor ocupado ou indisponível."})
+
+@router.post("/alien-vision/face-lab", dependencies=[Depends(require_role(["admin"]))])
+async def alien_vision_face_lab(request: AVRequest):
+    from frigate.api import av_face_lab
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request) or request.headers.get("x-csrf-token")!="1":
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    config=request.app.frigate_config
+    if not config.face_recognition.enabled:
+        return JSONResponse(status_code=400,content={"message":"Reconhecimento facial global desativado."})
+    try:
+        kind=request.headers.get("content-type","").split(";")[0]
+        length=int(request.headers.get("content-length","0"))
+        if kind not in av_face_lab.FORMATS or not 0<length<=av_face_lab.MAX_BYTES:raise ValueError("Formato ou tamanho inválido (máximo 24 MiB).")
+        async def receive():
+            data=bytearray()
+            async for chunk in request.stream():
+                if len(data)+len(chunk)>length:raise ValueError("Ficheiro demasiado grande.")
+                data.extend(chunk)
+            if len(data)!=length:raise ValueError("Ficheiro incompleto.")
+            return bytes(data)
+        data=await av_neural_asyncio.wait_for(receive(),timeout=30)
+        report=await av_neural_asyncio.to_thread(av_face_lab.analyze,data,kind,config.ffmpeg.ffmpeg_path)
+        return JSONResponse(content=report,headers={"Cache-Control":"no-store"})
+    except (ValueError,RuntimeError,OSError,av_neural_asyncio.TimeoutError) as e:
+        return JSONResponse(status_code=409 if isinstance(e,RuntimeError) else 400,content={"message":str(e) if isinstance(e,(ValueError,RuntimeError)) else "Teste facial indisponível."})

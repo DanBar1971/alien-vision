@@ -29,7 +29,7 @@ class NexoHealthTests(unittest.TestCase):
             row["updated_at"]-=200;n.NEURAL.write_text(json.dumps(row))
             self.assertIsNone(n.neural_metrics())
     def test_intel_gpu_without_camera_hwaccel(self):
-        import sys
+        import os,sys
         from types import SimpleNamespace as NS,ModuleType
         from unittest.mock import Mock
         services=ModuleType("frigate.util.services")
