@@ -30,7 +30,7 @@ async function api(suffix="",opts={}){
  const d=await r.json();if(!r.ok)throw Error(d.message||"Pedido recusado.");return d;
 }
 function options(el,values,label){
- const old=el.value;el.replaceChildren();for(const v of values)el.add(new Option(label?label(v):v,v));if(values.includes(old))el.value=old;
+ if(JSON.stringify([...el.options].map(o=>o.value))===JSON.stringify(values))return;const old=el.value;el.replaceChildren();for(const v of values)el.add(new Option(label?label(v):v,v));if(values.includes(old))el.value=old;
 }
 function clearReport(){report=null;$("stats").textContent="Sem resultados.";$("objects").replaceChildren();$("overlay").hidden=true;}
 function showSource(blob,type,camera){
