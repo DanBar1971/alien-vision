@@ -24,6 +24,15 @@ class BrokerTests(unittest.TestCase):
             with self.assertRaises(ValueError):n.profile("a",cams,{**p,"autostart":True})
             with self.assertRaises(ValueError):n.profile("missing",cams,p)
             self.assertFalse(n.profile("a",cams,{"reset":True})["saved"])
+    def test_camera_streams(self):
+        from types import SimpleNamespace as NS
+        cfg=NS(cameras={"cam":NS(live=NS(streams={"Sub":"cam_sub","Bad":"../bad","Other":"not_allowed"}))},
+               go2rtc=NS(model_dump=lambda:{"streams":{"cam":["rtsp://local"],"cam_sub":"rtsp://local/sub","not_allowed":"exec:test","unrelated":"rtsp://local/other"}}))
+        self.assertEqual(n.camera_streams(cfg,"cam"),["cam","cam_sub"])
+        self.assertEqual(n.camera_streams(cfg,"unknown"),[])
+        body={"action":"start","camera":"cam","stream":"unrelated","seconds":60,"confirmed":True,**n.default_profile()}
+        with self.assertRaises(ValueError):n.start_live("alice",cfg,body)
+        self.assertIsNone(n.live_status("alice",cfg,"cam")["job"])
     def test_validate(self):
         args=["cam",n.MODEL_NAMES[0],"CPU","snapshot",.45,5,["vehicle"],{"cam":1}]
         n.validate(*args)

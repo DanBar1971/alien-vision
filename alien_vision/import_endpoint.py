@@ -941,3 +941,20 @@ def alien_vision_neural_profile_put(request: AVRequest,camera: str,body: dict = 
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try: return JSONResponse(content=av_neural.profile(camera,request.app.frigate_config.cameras,body),headers={"Cache-Control":"no-store"})
     except (ValueError,OSError,TypeError,KeyError): return JSONResponse(status_code=400,content={"message":"Perfil inválido ou indisponível."})
+
+@router.get("/alien-vision/neural/live", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_neural_live_status(request: AVRequest,camera: str=""):
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    return JSONResponse(content=av_neural.live_status(request.headers.get("remote-user"),request.app.frigate_config,camera),headers={"Cache-Control":"no-store"})
+
+@router.post("/alien-vision/neural/live", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_neural_live_control(request: AVRequest,body: dict=Body(...)):
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request) or request.headers.get("x-csrf-token")!="1":
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    try:
+        owner=request.headers.get("remote-user")
+        if body=={"action":"stop"}:av_neural.stop_live(owner);return JSONResponse(content={"accepted":True})
+        return JSONResponse(content=av_neural.start_live(owner,request.app.frigate_config,body),status_code=202)
+    except (ValueError,TypeError,KeyError,OSError,RuntimeError) as e:
+        return JSONResponse(status_code=409 if isinstance(e,RuntimeError) else 400,content={"message":str(e) if isinstance(e,ValueError) else "Motor ocupado ou indisponível."})

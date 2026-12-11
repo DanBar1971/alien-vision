@@ -4,7 +4,7 @@
 :root{color-scheme:dark;--bg:#000;--card:#1f1f1f;--ink:#fff;--muted:#aaa;--line:#525252;--cyan:#4c69f5}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{padding:24px;max-width:1200px;margin:auto}section{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:16px;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}label{display:flex;flex-direction:column;gap:4px;flex:1;min-width:145px}button,input,select{font:inherit;border:1px solid var(--line);background:#262626;color:var(--ink);padding:9px;border-radius:6px}button{cursor:pointer}button:disabled{opacity:.45}small,.muted{color:var(--muted)}h1,h2{margin:0 0 12px}h2{font-size:18px}.primary{background:var(--cyan);color:white}.preview{position:relative;display:inline-block;max-width:100%;line-height:0}img,video{max-width:100%;max-height:520px;display:block}canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#stats{white-space:pre-wrap}[hidden]{display:none!important}.classes label{display:inline-flex;flex-direction:row;align-items:center;min-width:0}#status{min-height:1.5em}
 label.track-choice{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-width:0;flex:none;margin:12px 0}input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;padding:0;accent-color:#69dca0}.classes{align-items:center}.classes label{flex:none;padding:4px 12px 4px 0}table{width:100%;border-collapse:collapse;line-height:1.6}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.table-scroll{overflow:auto}.preview{max-width:100%;line-height:0}img,video{max-height: min(680px,75vh);max-width:100%;width:auto}.primary{background:#245d42;color:white}#profile-status{color:var(--muted)}
 </style></head><body><main>
-<header><small>ALIEN VISION · NEURAL AWAKENING</small><h1>ALIEN AI LAB</h1><p>Motor local experimental independente. Uma análise de cada vez; não modifica gravações nem deteções existentes.</p></header>
+<header><small>ALIEN VISION · NEURAL LIVE</small><h1>ALIEN AI LAB</h1><p>Motor local experimental independente. Uma análise de cada vez; não modifica gravações nem deteções existentes.</p></header>
 <section><h2>1 · Fonte e modelo</h2><div class="row"><label>Câmara<select id="camera"></select></label><label>Modelo<select id="model"></select></label><label>Dispositivo<select id="device"><option>CPU</option><option>GPU</option></select></label><label>Confiança mínima<input type="number" id="confidence" min="10" max="90" value="45"></label><label>FPS de teste<input type="number" id="fps" min="2" max="10" value="5"></label></div>
 <div class="row classes"><label><input type="checkbox" value="vehicle" checked>Veículos</label><label><input type="checkbox" value="person" checked>Pessoas</label><label><input type="checkbox" value="bike" checked>Bicicletas</label></div>
 <p class="muted">Os modelos Intel detetam veículos genéricos, pessoas e bicicletas. Seleciona SSD MobileNet COCO para carros, motas, cães, gatos e outras classes. GPU sujeita a compatibilidade. Guardar um perfil não ativa deteção contínua.</p>
@@ -12,13 +12,13 @@ label.track-choice{display:flex;flex-direction:row;align-items:center;justify-co
 <p id="source">Nenhuma fonte selecionada.</p></section>
 <section><h2>2 · Executar análise</h2><div class="row"><button id="run" class="primary" disabled>Analisar</button><button id="stop" disabled>Cancelar análise</button><button id="refresh">Atualizar estado</button><button id="benchmark" disabled>Benchmark CPU/GPU (todos os modelos)</button><button id="download" disabled>Exportar relatório JSON</button></div><p id="status" role="status">A consultar motor…</p><p class="muted">Vídeos: primeiros 30 segundos, máximo 300 frames. Processamento no VISION; ficheiro temporário eliminado após conclusão. Não enviar vídeo a serviços externos.</p></section>
 <section><h2>3 · Resultado</h2><div class="preview"><img id="image" alt="Imagem selecionada" hidden><video id="video" controls playsinline hidden></video><canvas id="overlay" hidden></canvas></div><p id="stats">Sem resultados.</p><div id="objects"></div><label class="track-choice"><input id="tracks" type="checkbox" disabled> Mostrar IDs de seguimento (vídeo)</label><h2>Comparação nesta sessão</h2><div class="table-scroll"><table><thead><tr><th>Modelo</th><th>Dispositivo</th><th>Frames</th><th>1ª (ms)</th><th>Inicialização (ms)</th><th>P50 contínuo (ms)</th><th>P95 (ms)</th></tr></thead><tbody id="comparison"></tbody></table></div><p class="muted">Comparação de latência, não de precisão. Usa a mesma fonte e confiança para comparar.</p><p class="muted">As caixas são deteções candidatas. Os IDs são temporários; o número de trajetórias não equivale a uma contagem validada de veículos. Medição calibrada de velocidade fica para a fase seguinte.</p></section>
-</main><script>
+<section><h2>4 · NEURAL LIVE</h2><p>Deteção contínua experimental numa câmara. Usa as definições da secção 1.</p><div class="row"><label>Stream associado<select id="live-stream"></select></label><label>Duração<select id="live-seconds"><option value="60">1 minuto</option><option value="300">5 minutos</option><option value="1800">30 minutos</option></select></label><button id="live-start" disabled>Iniciar NEURAL LIVE</button><button id="live-stop" disabled>Parar NEURAL LIVE</button></div><p id="live-status" role="status">Seleciona uma câmara.</p><div class="preview"><img id="live-preview" hidden alt="Frame analisado"><canvas id="live-overlay" hidden></canvas></div><div id="live-metrics" class="row"></div><p class="muted">Pré-visualização do frame analisado, até 2 imagens/s. Sessão limitada; sem arranque automático, gravação adicional ou alteração do Frigate.</p></section></main><script>
 "use strict";
 const $=id=>document.getElementById(id);
-let available=false,job=null,busy=false,source=null,sourceCamera="",kind="",url="",report=null,submitting=false,polling=false,history=[],benchRunning=false,benchCancelled=false,profileEpoch=0,catalog={};
+let available=false,job=null,busy=false,source=null,sourceCamera="",kind="",url="",report=null,submitting=false,polling=false,history=[],benchRunning=false,benchCancelled=false,profileEpoch=0,catalog={},live=null,liveAvailable=false,livePolling=false,liveAction=false;
 function status(s){$("status").textContent=s;}
 function state(){
- const running=busy||submitting||benchRunning||["uploading","running"].includes(job?.state);
+ const running=busy||submitting||benchRunning||liveAction||live?.state==='running'||["uploading","running"].includes(job?.state);
  $("capture").disabled=!available||running||!$("camera").value;
  $("run").disabled=!available||running||!source;
  $("stop").disabled=job?.state!=="running"||submitting;
@@ -28,6 +28,10 @@ function state(){
  $("reset-profile").disabled=running||!$("camera").value;
  $("benchmark").disabled=!available||running||!source||kind!=="snapshot";
  if(benchRunning)$("stop").disabled=false;
+ if(job?.kind==="live")$("stop").disabled=true;
+ $("live-start").disabled=!liveAvailable||running||!$("live-stream").value||!selectedClasses().length;
+ $("live-stop").disabled=live?.state!=="running"||liveAction;
+ $("live-stream").disabled=running;$("live-seconds").disabled=running;
  for(const id of ["camera","model","device","confidence","fps","file"])$(id).disabled=running;
  for(const e of document.querySelectorAll(".classes input"))e.disabled=running;
 }
@@ -90,7 +94,7 @@ async function refresh(){
 }
 let activeId="";
 $("capture").onclick=async()=>{if(!$("camera").value)return;submitting=true;state();try{const camera=$("camera").value;const sr=await fetch("./api/stats",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8000)});if(!sr.ok)throw Error("Estado da câmara indisponível.");const stats=await sr.json();if(!(stats.cameras?.[camera]?.camera_fps>=1))throw Error("Câmara sem frames ativos.");const r=await fetch("./api/"+encodeURIComponent(camera)+"/latest.jpg?bbox=0&timestamp=0&quality=85",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(12000)});if(!r.ok||r.headers.get("X-Frigate-Offline")==="true")throw Error("Câmara indisponível.");const b=await r.blob();if(!b.type.startsWith("image/jpeg")||b.size>4*1024*1024)throw Error("Imagem inválida.");showSource(b,"snapshot",camera);}catch(e){status(e.message);}finally{submitting=false;state();}};
-$("camera").onchange=()=>{profile();if(kind==="snapshot"&&sourceCamera!==$("camera").value){source=null;clearReport();$("image").hidden=true;$("source").textContent="Captura uma nova imagem.";state();}};
+$("camera").onchange=()=>{profile();refreshLive();if(kind==="snapshot"&&sourceCamera!==$("camera").value){source=null;clearReport();$("image").hidden=true;$("source").textContent="Captura uma nova imagem.";state();}};
 $("file").onchange=()=>{const f=$("file").files[0];if(!f)return;if(!/\.mp4$/i.test(f.name)||!f.size||f.size>24*1024*1024){status("Usa MP4 até 24 MiB.");return;}showSource(f,"video","");};
 $("run").onclick=async()=>{if(!source)return;const classes=[...document.querySelectorAll(".classes input:checked")].map(e=>e.value);if(!classes.length){status("Seleciona pelo menos uma classe.");return;}clearReport();activeId="";submitting=true;state();try{const p=new URLSearchParams({camera:kind==="snapshot"?sourceCamera:"",model:$("model").value,device:$("device").value,kind,confidence:Number($("confidence").value)/100,fps:$("fps").value,classes:classes.join(",")});const d=await api("/run?"+p,{method:"POST",headers:{"X-CSRF-Token":"1","Content-Type":kind==="snapshot"?"image/jpeg":"video/mp4"},body:source});activeId=d.id;status("Análise aceite.");}catch(e){status(e.message);}finally{submitting=false;await refresh();}};
 $("stop").onclick=async()=>{benchCancelled=true;try{await api("/cancel",{method:"POST",headers:{"X-CSRF-Token":"1"}});}catch(e){status(e.message);}await refresh();};
@@ -120,9 +124,31 @@ $("benchmark").onclick=async()=>{
   }
  }finally{benchRunning=false;state();}
 };
-$("refresh").onclick=refresh;
+$("refresh").onclick=()=>{refresh();refreshLive();};
+let livePacket=null;
+function hideLive(){livePacket=null;$("live-preview").hidden=true;$("live-overlay").hidden=true;}
+$("live-preview").onload=()=>{const im=$("live-preview"),c=$("live-overlay");if(!livePacket||!im.naturalWidth)return;c.width=im.naturalWidth;c.height=im.naturalHeight;c.hidden=false;const ctx=c.getContext("2d");ctx.strokeStyle="#31e68c";ctx.fillStyle="#31e68c";ctx.lineWidth=2;ctx.font="bold 13px system-ui";for(const o of livePacket.objects){const [x1,y1,x2,y2]=o.box;const x=x1*c.width,y=y1*c.height;ctx.strokeRect(x,y,(x2-x1)*c.width,(y2-y1)*c.height);ctx.fillText((classNames[o.class]||o.class)+" "+Math.round(o.confidence*100)+"%",x,Math.max(14,y-4));}};
+async function refreshLive(){
+ if(livePolling)return;livePolling=true;const camera=$("camera").value;
+ try{const d=await api("/live?camera="+encodeURIComponent(camera));if(camera!==$("camera").value)return;
+ liveAvailable=d.available;live=d.job;options($("live-stream"),d.streams,v=>v);
+ const m=live?.metrics||{};$("live-metrics").replaceChildren();
+ for(const [k,v] of [["FPS reais",m.actual_fps],["Frames",m.frames],["Descartados",m.dropped],["Reconexões",m.reconnects],["Inicialização ms",m.initialization_ms],["1ª inferência ms",m.first_inference_ms],["P50 ms",m.steady_p50_ms],["P95 ms",m.steady_p95_ms],["CPU processo %",m.worker_cpu_percent],["RAM processo MiB",m.rss_mib],["RAM livre MiB",m.available_ram_mib],["Objetos",m.objects?.length]]){const el=document.createElement("span");el.textContent=k+": "+(v??"—");$("live-metrics").append(el);}
+ $("live-status").textContent=live?.state==="running"?(live.camera+" · "+modelLabel(live.model)+" · "+live.device+" · "+({streaming:"Em direto",connecting:"A ligar",reconnecting:"A restabelecer",waiting:"À espera de frames",stale:"Frames atrasados"}[m.state]||"A iniciar")):live?.message||(!camera?"Seleciona uma câmara.":d.streams.length?"Motor pronto.":"Sem stream go2rtc associado.");
+ if(live?.state==="running"&&live.preview?.jpeg&&/^[A-Za-z0-9+/=]+$/.test(live.preview.jpeg)){livePacket=live.preview;$("live-preview").hidden=false;$("live-overlay").hidden=true;$("live-preview").src="data:image/jpeg;base64,"+livePacket.jpeg;}else hideLive();
+ }catch(e){liveAvailable=false;hideLive();$("live-status").textContent="Estado Live indisponível.";}finally{livePolling=false;state();}
+}
+$("live-stream").onchange=state;document.querySelector(".classes").addEventListener("change",state);
+async function liveControl(action){
+ if(liveAction)return;liveAction=true;state();
+ try{const body=action==="start"?{action,camera:$("camera").value,stream:$("live-stream").value,seconds:Number($("live-seconds").value),confirmed:true,...currentProfile()}:{action};
+ await api("/live",{method:"POST",headers:{"X-CSRF-Token":"1","Content-Type":"application/json"},body:JSON.stringify(body)});
+ }catch(e){$("live-status").textContent=e.message;return;}finally{liveAction=false;state();}
+ await refresh();await refreshLive();
+}
+$("live-start").onclick=()=>liveControl("start");$("live-stop").onclick=()=>liveControl("stop");
 $("download").onclick=()=>{if(!report)return;const a=document.createElement("a");const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));a.href=u;a.download="alien-neural-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $("tracks").onchange=render;$("image").onload=render;$("video").ontimeupdate=render;$("video").onseeked=render;$("video").onloadedmetadata=render;
 window.avNavigationState=()=>({busy:benchRunning||submitting||job?.state==="running"||job?.state==="uploading",dirty:[]});
-refresh();setInterval(()=>{if(!submitting)refresh();},2000);
+refresh();refreshLive();setInterval(()=>{if(!submitting)refresh();},2000);setInterval(()=>{if(!liveAction)refreshLive();},1000);
 </script></body></html>
