@@ -111,3 +111,5 @@ Candidate CI passed on 2dd523e28604a5acec26b69f43348f74fc05f1fd, including real 
 - Fix HD-only early return by keeping original economic recognition as fallback when no verified HD crop. Preserve all original recognition thresholds and per-camera enablement; HD diagnostics refresh, real recognition not yet verified.
 - Verify camera profile writes by rereading, display saved/manual count, retain existing settings. Need field reproduction of missing capabilities and camera-specific Neural editor next. No private images stored in repo.
 - Speed tracker remains next roadmap objective after reliable tracking and calibration; no fabricated speed from FPS, PTZ invalidates calibration. RF-DETR remains pending. Candidate not released.
+
+0.1.94-dev.2 adds dedicated Neural IA camera editor with server readback (shared with Lab), profile capability readback test, report persistence/owner filtering tests, safe MQTT payload test, HD fallback control-flow check, and browser regression coverage. Candidate validation pending. Physical capability declarations and per-browser button visibility are distinct; never silently infer hardware capabilities from button preferences.

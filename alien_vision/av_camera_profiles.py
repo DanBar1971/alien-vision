@@ -151,4 +151,6 @@ def save(config,body,owner=None):
             os.replace(tmp,PATH)
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
-        return public(config,name,data,owner)
+        persisted=read()
+        if persisted.get(name)!=data[name]:raise ValueError("Não foi possível confirmar o perfil gravado.")
+        return public(config,name,persisted,owner)

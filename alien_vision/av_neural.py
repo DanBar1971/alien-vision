@@ -246,14 +246,14 @@ def live_status(owner,config,camera):
     with LOCK:
         clean_expired()
         result={"available":available() and (ROOT/"live_worker.py").is_file(),"streams":camera_streams(config,camera),"job":None}
-        if JOB and JOB.get("kind")=="live" and JOB["owner"]==owner:
+        if JOB and JOB.get("kind")=="live" and JOB["owner"]==owner and (JOB["camera"]==camera or JOB["state"]=="running"):
             result["job"]={k:JOB[k] for k in ("id","state","camera","model","device","message","stream")}
             result["job"]["metrics"]=JOB.get("metrics",{}) if JOB["state"]=="running" else numeric_metrics(JOB.get("metrics",{}))
-            result["job"]["report"]=live_report(JOB)
+            result["job"]["report"]=JOB.get("final_report") or live_report(JOB)
             if JOB["state"]=="running":
                 packet=JOB.get("preview")
                 if packet and 0<=time.monotonic()-packet["preview_received"]<=2.5:result["job"]["preview"]=packet
-        result["reports"]=saved_reports(owner,camera)
+        result["reports"]=saved_reports(owner,camera) if camera else []
         return result
 
 def start_live(owner,config,body):
@@ -301,7 +301,8 @@ def live_worker(job):
                     if isinstance(image,str) and len(image)<=270000 and type(t) in (int,float) and 0<=now-t<=2.5:
                         job["preview"]={"jpeg":image,"preview_received":t,"objects":value.get("objects",[]),"tracks":value.get("tracks",[])}
                     elif value["state"]!="streaming":job["preview"]=None
-                    job["metrics"]={**value,"rss_mib":round((memory_kib(f"/proc/{proc.pid}/status","VmRSS") or 0)/1024,1),"available_ram_mib":round((memory_kib("/proc/meminfo","MemAvailable") or 0)/1024,1)}
+                    rss=memory_kib(f"/proc/{proc.pid}/status","VmRSS");free=memory_kib("/proc/meminfo","MemAvailable")
+                    job["metrics"]={**numeric_metrics(job.get("metrics",{})),**value,"rss_mib":round(rss/1024,1) if rss is not None else None,"available_ram_mib":round(free/1024,1) if free is not None else None}
                     job["message"]="Análise Live experimental."
                     counts=Counter(x.get("class") for x in value.get("objects",[]) if isinstance(x,dict) and x.get("class") in model_catalog().get(job["model"],[]))
                     for k,v in counts.items():job["max_objects"][k]=max(v,job["max_objects"].get(k,0))
@@ -391,6 +392,7 @@ def live_report(job):
 def record_live(job,final=False):
     # No images, credentials, bounding boxes, face identities or individual track IDs on disk/MQTT.
     report=live_report(job)
+    if final:job["final_report"]=report
     try:
         atomic_json(TELEMETRY_PATH,{k:v for k,v in report.items() if k not in ("samples","id")})
     except (OSError,ValueError):pass

@@ -21,14 +21,15 @@ def patch(s):
                 diagnostic(camera, "fallback_detect")
         else:
             face_frame = None
-        if face_frame is not None:
+        av_hd_used = face_frame is not None
+        if av_hd_used:
             diagnostic(camera, "hd_used")
         elif self.requires_face_detection:
 """)
     replace("        res = self.recognizer.classify(face_frame)\n\n        if not res:\n", """        res = self.recognizer.classify(face_frame)
 
         if av_settings["source"] == "hd":
-            diagnostic(camera, "classified" if res else "classifier_no_result")
+            diagnostic(camera, ("hd_" if av_hd_used else "fallback_") + ("classified" if res else "classifier_no_result"))
         if not res:
 """)
     # Preserve the legacy detection mode, including its original thresholds.
