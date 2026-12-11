@@ -92,7 +92,7 @@ def neural_metrics():
         age=time.time()-d["updated_at"]
         if not 0<=age<=120:return None
         # Source is an atomic local file written by the Neural broker. Re-whitelist at MQTT boundary.
-        keys=("frames","actual_fps","dropped","received_frames","reconnects","initialization_ms","first_inference_ms","inference_ms","steady_p50_ms","steady_p95_ms","worker_cpu_percent","rss_mib","peak_rss_mib","available_ram_mib","objects_count","tracks_count")
+        keys=("frames","actual_fps","dropped","received_frames","reconnects","decoder_errors","stall_count","stall_seconds","seconds_since_frame","session_fps","stale_frames","initialization_ms","first_inference_ms","inference_ms","steady_p50_ms","steady_p95_ms","worker_cpu_percent","rss_mib","peak_rss_mib","available_ram_mib","objects_count","tracks_count")
         if not all(isinstance(d.get(k),str) and NAME.fullmatch(d[k]) for k in ("camera","model","device","state")):return None
         return {"camera":d["camera"],"model":d["model"],"device":d["device"],"state":d["state"],"sample_timestamp":d["updated_at"],"metrics":fields(d.get("metrics"),keys),"target_fps":numeric(d.get("target_fps"))}
     except (OSError,ValueError,TypeError,KeyError,AttributeError):return None

@@ -86,5 +86,11 @@ with sync_playwright() as p:
     expect(page.locator("#run")).to_be_disabled()
     page.get_by_role("button",name="Capturar imagem da câmara").click()
     expect(page.locator("#status")).to_contain_text("sem frames ativos")
+    page.route("**/api/alien-vision/face-lab",lambda r:r.fulfill(json={"schema":"alien.vision.face.lab.v1","samples_tested":1,"samples_available":1,"elapsed_seconds":.5,"results":[{"sample":1,"state":"no_face","duration_ms":50}]}))
+    page.locator("#face-file").set_input_files({"name":"test.jpg","mimeType":"image/jpeg","buffer":jpeg})
+    page.locator("#face-run").click()
+    expect(page.locator("#face-results")).to_contain_text("Sem rosto detetado")
+    with page.expect_download() as downloaded:page.locator("#face-export").click()
+    assert json.loads(Path(downloaded.value.path()).read_text())["results"][0]["state"]=="no_face"
     assert not errors,errors
     browser.close()

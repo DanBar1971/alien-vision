@@ -147,6 +147,8 @@ def neural_live_smoke(session):
     check("Neural profile reset",request(session,HTTPS,profile,"PUT",{"reset":True},headers)[0],(200,))
 
 anonymous = client()
+check("anonymous Face Lab denied",request(anonymous, HTTPS, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
+check("internal Face Lab denied",request(anonymous, HTTP, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1"})[0],(403,))
 for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "neural/live", "plates", "ha-link", "lights", "patrol"):
     endpoint = "alien-vision/" + path
     check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
@@ -192,6 +194,7 @@ for role in ("admin", "viewer"):
     check(role + " invalid vendor native rejected", request(session, HTTPS, "alien-vision/vendor-native", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo native rejected", request(session, HTTPS, "alien-vision/tapo-native", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo enrollment rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo/add", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
+    check(role+" Face Lab rejects invalid/disabled request",request(session, HTTPS, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,) if role=="admin" else (401,403))
     if role == "admin":
         code,raw=request(session,HTTPS,"alien-vision/neural")
         check("Neural runtime available",code,(200,))

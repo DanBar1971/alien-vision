@@ -23,9 +23,9 @@ def sample_media(data,kind,ffmpeg):
         root=Path(directory);src=root/("input."+FORMATS[kind]);src.write_bytes(data)
         photo=kind.startswith("image/")
         # 6 frames from the first 15 seconds, preserve aspect ratio and up to 1920px.
-        filters="scale=1920:1920:force_original_aspect_ratio=decrease"
+        filters="scale=w=\'min(iw,1920)\':h=\'min(ih,1920)\':force_original_aspect_ratio=decrease"
         if not photo:filters="fps=2/5,"+filters
-        command=[str(ffmpeg),"-nostdin","-hide_banner","-loglevel","error","-threads","1","-protocol_whitelist","file,pipe","-format_whitelist","mov,mpeg,mpegts,jpeg_pipe,png_pipe,image2","-i",str(src),"-map","0:v:0","-an","-sn","-dn","-t","15","-vf",filters,"-filter_threads","1","-frames:v",str(1 if photo else MAX_SAMPLES),"-threads","1","-c:v","mjpeg","-q:v","2",str(root/"frame-%02d.jpg")]
+        command=[str(ffmpeg),"-nostdin","-hide_banner","-loglevel","error","-threads","1","-max_pixels","12000000","-protocol_whitelist","file,pipe","-format_whitelist","mov,mpeg,mpegts,jpeg_pipe,png_pipe,image2","-i",str(src),"-map","0:v:0","-an","-sn","-dn","-t","15","-vf",filters,"-filter_threads","1","-frames:v",str(1 if photo else MAX_SAMPLES),"-threads","1","-c:v","mjpeg","-q:v","2",str(root/"frame-%02d.jpg")]
         try:subprocess.run(command,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=18,check=True)
         except (OSError,subprocess.SubprocessError):raise ValueError("Não foi possível descodificar o ficheiro.")
         frames=[]
