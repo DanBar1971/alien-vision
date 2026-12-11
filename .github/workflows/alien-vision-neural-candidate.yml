@@ -1,0 +1,49 @@
+name: ALIEN NEURAL candidate
+on:
+  push:
+    branches: [alien-vision-0192-neural]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m compileall -q alien_vision/neural
+      - run: python -m unittest discover -s alien_vision/neural -p 'test_*.py'
+  runtime:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r alien_vision/neural/requirements.txt
+      - run: pip check
+      - name: Validate OpenVINO CPU and tracker API with synthetic detections
+        run: |
+          python - <<'PY'
+          import numpy as np
+          import openvino as ov
+          import supervision as sv
+          from trackers import ByteTrackTracker
+          import av, cv2
+          runtime = ov.Core()
+          assert "CPU" in runtime.available_devices
+          p = ov.opset13.parameter([1,3,384,384], np.float32)
+          model = runtime.compile_model(ov.Model([ov.opset13.relu(p)], [p]), "CPU")
+          out = model([np.zeros((1,3,384,384),dtype=np.float32)])
+          assert out[model.output(0)].shape == (1,3,384,384)
+          tr = ByteTrackTracker()
+          for _ in range(5):
+              result = tr.update(sv.Detections(xyxy=np.array([[10,10,40,40]],dtype=np.float32), confidence=np.array([.95],dtype=np.float32), class_id=np.array([0])))
+          assert result.tracker_id is not None and any(result.tracker_id >= 0)
+          print("Synthetic CPU / tracker API smoke passed; no real model or camera tested")
+          PY
+      - run: python alien_vision/neural/lab.py --help
