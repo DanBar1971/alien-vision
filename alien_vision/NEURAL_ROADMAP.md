@@ -36,7 +36,7 @@ The user approved a modular, local-first approach using Roboflow open-source com
  
 ### Current verified status
 - [0.1.92 release](https://github.com/DanBar1971/alien-vision/releases/tag/av-linux-v0.1.92) published 2026-12-11 10:53 UTC; signed production workflow [48767216836](https://github.com/DanBar1971/alien-vision/actions/runs/48767216836) passed. Both image builds, isolated HTTPS authenticated synthetic video job and signature passed. Each image had 22 filesystem layers in PR validation.
-- 0.1.92 provides manual local camera snapshot / MP4 analysis, three Intel models, OpenVINO, Supervision and ByteTrack. Dell installation and accuracy validation are not yet confirmed. The user reports updating.
+- 0.1.92 provides manual local camera snapshot / MP4 analysis, three Intel models, OpenVINO, Supervision and ByteTrack. The user confirmed the AI LAB is accessible on the installed Dell and completed all six CPU/GPU snapshot analyses. Real-world accuracy and sustained video performance are not yet validated.
 - 0.1.93 development starts from the signed 0.1.92 release merge (5a7e912d22734d09620c762393d0e8c068d09852). Production remains 0.1.92.
  
 ## Update Center contract
@@ -62,6 +62,24 @@ Objective: independent streaming detector, one selected camera, while retaining 
 6. CI: synthetic producer overflow, timestamp jumps, stale frames, class filters, reconnect/backoff, stop, owner isolation, job lock contention, real model on local RTSP fixture, authenticated HTTPS API and browser tests. Build both images, <=100 layers, signed sequential installer. Test isolated with no external network.
 7. Dell acceptance: test one authorized fixed camera, 30 min baseline comparison then 72 h stability; measure CPU/RAM, actual FPS, recording continuity, missed detections and false positives with labeled ground truth. If overloaded, lower FPS/choose lighter model or stop. No performance guarantee.
  
+### Dell field benchmark — 2026-12-11, 0.1.92
+User-reported screenshots from the same outdoor camera snapshot, confidence 45%, vehicle/person enabled, one frame per run. All six analyses completed. No footage, camera identifiers, or images are included in this repository.
+
+| Model | CPU inference ms | GPU inference ms | CPU wall s | GPU wall s |
+|---|---:|---:|---:|---:|
+| Intel 2001 | 24.33 | 283.87 | 0.41 | 4.16 |
+| Intel 2002 | 50.13 | 313.23 | 0.37 | 4.22 |
+| Intel Crossroad 0078 | 92.95 | 342.03 | 0.62 | 4.69 |
+
+These are single-frame cold-job measurements, not sustained FPS or precision. All returned no visible detection boxes in the supplied scene; zero temporary tracks is expected for snapshot mode and is not an accuracy metric. GPU runtime works, but first inference was slower. Default to Intel 2001 / CPU / 5 FPS for the initial live test; keep other devices and models selectable. Benchmark repeated frames after warm-up, record first-frame and steady-state p50/p95 separately, actual end-to-end FPS, CPU/RSS and dropped frames. Use the same authorized clip containing vehicles for all models, with independent labels; never choose based on latency alone. Compare CPU/GPU under existing recording load.
+ 
+### UI feedback from installed 0.1.92
+- Provide explicit save/restore camera-specific model, device, confidence, FPS and classes; persist preferences only, never automatically start a worker.
+- Fix misaligned track-ID checkbox; only enable for video/live results.
+- Make the capture/analyze workflow explicit, distinguish refresh status from analysis, and show zero detections explicitly. Improve preview size and comparison table readability.
+- Consider a sequential benchmark action across models and devices using identical input, with cancel/resource guard and warm-up separated from measurement. No concurrent inference jobs by default.
+- First 0.1.93 candidate workflow [48769558765](https://github.com/DanBar1971/alien-vision/actions/runs/48769558765) passed; live RTSP runtime and integrated service still untested.
+
 ### Initial development scope
 The first commit adds the streaming primitives and bounded developer worker plus deterministic tests. It does NOT integrate a start/stop service or change the installed app, enable cameras, or publish a release. The worker is an engineering prototype, not a production daemon; API, UI, authenticated ownership, shared job lock, hard watchdog and RTSP fixture tests are remaining release gates.
  
@@ -72,4 +90,4 @@ The first commit adds the streaming primitives and bounded developer worker plus
 - 0.3.x INDEPENDENCE: retire Frigate only after verified feature parity and rollback.
  
 ## Outstanding
-Confirm installed 0.1.92 health, actual Dell model latency/GPU support, real authorized test clips and baseline; 0.1.93 full broker/UI/live tests and signed release are not complete.
+Confirm NVR recording continuity, steady-state Dell latency and accuracy with real authorized test clips and baseline; 0.1.93 full broker/UI/live tests and signed release are not complete.
