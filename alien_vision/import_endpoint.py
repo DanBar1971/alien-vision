@@ -879,3 +879,51 @@ def alien_vision_ha_camera_controls_put(request: AVRequest, body: dict = Body(..
         else:raise ValueError("Operação inválida.")
         return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
     except (ValueError,OSError,TypeError,KeyError) as err:return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Controlos HA indisponíveis."})
+
+# Neural AI Lab: standalone Linux only, authenticated administrator, bounded upload.
+import asyncio as av_neural_asyncio
+from frigate.api import av_neural
+
+@router.get("/alien-vision/neural", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_neural_status(request: AVRequest):
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    return JSONResponse(content=av_neural.public(request.headers.get("remote-user"),request.app.frigate_config.cameras),headers={"Cache-Control":"no-store"})
+
+@router.post("/alien-vision/neural/run", dependencies=[Depends(require_role(["admin"]))])
+async def alien_vision_neural_run(request: AVRequest,camera: str,model: str,device: str,kind: str,confidence: float,fps: int,classes: str):
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    job=None
+    try:
+        if request.headers.get("x-csrf-token")!="1": raise ValueError("CSRF inválido.")
+        limit=av_neural.MAX_BYTES.get(kind,0)
+        length=int(request.headers.get("content-length","0"))
+        if not 0<length<=limit or request.headers.get("content-type","").split(";")[0]!=("image/jpeg" if kind=="snapshot" else "video/mp4"):
+            raise ValueError("Tipo ou tamanho de ficheiro inválido.")
+        job=av_neural.reserve(request.headers.get("remote-user"),camera,model,device,kind,confidence,fps,classes.split(","),request.app.frigate_config.cameras)
+        async def receive():
+            total=0
+            with (job["folder"]/"input").open("xb") as f:
+                async for chunk in request.stream():
+                    total+=len(chunk)
+                    if total>length: raise ValueError("Ficheiro demasiado grande.")
+                    f.write(chunk)
+            if total!=length: raise ValueError("Ficheiro incompleto.")
+        await av_neural_asyncio.wait_for(receive(),timeout=30)
+        av_neural.start(job)
+        return JSONResponse(content={"id":job["id"],"state":"running"},status_code=202)
+    except (ValueError,TypeError,RuntimeError,OSError,av_neural_asyncio.TimeoutError) as e:
+        if job is not None: av_neural.finish(job,"error","Pedido interrompido.")
+        return JSONResponse(status_code=409 if isinstance(e,(RuntimeError,BlockingIOError)) else 400,content={"message":"Pedido recusado. Confirma os parâmetros, o motor e se existe outra análise."})
+    except BaseException:
+        if job is not None: av_neural.finish(job,"error","Pedido interrompido.")
+        raise
+
+@router.post("/alien-vision/neural/cancel", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_neural_cancel(request: AVRequest):
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request) or request.headers.get("x-csrf-token")!="1":
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    try: av_neural.cancel(request.headers.get("remote-user"))
+    except ValueError as e: return JSONResponse(status_code=400,content={"message":str(e)})
+    return JSONResponse(content={"accepted":True})

@@ -7,7 +7,7 @@ anchor = "        location /api/ {"
 if s.count(anchor) != 1:
     raise SystemExit("Unexpected upstream nginx config; refusing patch")
 standalone = os.environ.get("ALIEN_VISION_STANDALONE") == "1"
-standalone_allowed = {"ha-camera-controls","device-settings","ha-link","lights","patrol","face-hd","update","ptz","camera-manager","camera-manager/probe","camera-manager/reboot","audio/library","audio/preview","audio/native","audio/native-stop","agents","agents/test","agents/dispatch","agents/dispatch-camera","objects","plates","camera-scanner","camera-scanner/preview","stream-probe","camera-lab/probe","camera-lab/streams","camera-lab/stream","camera-lab/tapo","camera-lab/tapo/add","tapo-native","camera-profile","vendor-native"}
+standalone_allowed = {"neural","neural/run","neural/cancel","ha-camera-controls","device-settings","ha-link","lights","patrol","face-hd","update","ptz","camera-manager","camera-manager/probe","camera-manager/reboot","audio/library","audio/preview","audio/native","audio/native-stop","agents","agents/test","agents/dispatch","agents/dispatch-camera","objects","plates","camera-scanner","camera-scanner/preview","stream-probe","camera-lab/probe","camera-lab/streams","camera-lab/stream","camera-lab/tapo","camera-lab/tapo/add","tapo-native","camera-profile","vendor-native"}
 location = """        location = /api/alien-vision/import {
             allow 172.30.32.2;
             deny all;
@@ -20,7 +20,7 @@ location = """        location = /api/alien-vision/import {
 """
 endpoints = (("migration/export", "4k"), ("migration/preview", "12m"), ("health", "4k"), ("archive", "4k"), ("agents", "8k"), ("agents/test", "720k"), ("agents/dispatch", "8k"), ("agents/dispatch-camera", "4k"), ("ptz", "16k"), ("plates", "8k"), ("lights", "16k"), ("ha-link", "32k"), ("device-settings", "8k"), ("ha-camera-controls", "8k"), ("objects", "740k"), ("patrol", "16k"), ("osd", "4k"), ("camera-manager", "4k"), ("camera-manager/probe", "4k"), ("camera-manager/title", "4k"), ("camera-scanner", "4k"), ("camera-scanner/preview", "8k"), ("audio", "8k"), ("audio/status", "4k"), ("audio/playback-status", "4k"), ("audio/native", "4k"), ("audio/native-stop", "4k"), ("audio/announce", "4k"), ("audio/voices", "4k"), ("audio/voice-save", "4k"), ("audio/alarm", "4k"), ("audio/command", "4k"), ("audio/listen", "4k"), ("audio/live", "4k"), ("audio/stt", "4k"), ("audio/talk", "256k"), ("sd-index", "4k"), ("sd-download", "4k"), ("sd-storage", "4k"), ("history-preview", "4k"), ("history-index", "4k"), ("history-segment", "4k"), ("audio/preview", "4k"), ("stream-probe", "4k"), ("audio/library", "8m"))
 if standalone:
-    endpoints += (("camera-manager/reboot", "4k"), ("face-hd", "16k"), ("update", "4k"), ("camera-lab/probe", "4k"), ("camera-lab/streams", "4k"), ("camera-lab/stream", "4k"), ("camera-lab/tapo", "4k"), ("camera-lab/tapo/add", "4k"), ("tapo-native", "4k"), ("camera-profile", "4k"), ("vendor-native", "8k"))
+    endpoints += (("neural","4k"), ("neural/run","24m"), ("neural/cancel","4k"), ("camera-manager/reboot", "4k"), ("face-hd", "16k"), ("update", "4k"), ("camera-lab/probe", "4k"), ("camera-lab/streams", "4k"), ("camera-lab/stream", "4k"), ("camera-lab/tapo", "4k"), ("camera-lab/tapo/add", "4k"), ("tapo-native", "4k"), ("camera-profile", "4k"), ("vendor-native", "8k"))
     location = "        location = /api/alien-vision/import { return 403; }\n        location ^~ /api/alien-vision/ { return 403; }\n"
 for endpoint, limit in endpoints:
     # Supervisor direct internal proxy may read health, never write archive.

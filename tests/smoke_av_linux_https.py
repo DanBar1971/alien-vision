@@ -35,7 +35,7 @@ def check(label, actual, expected):
     print(f"PASS: {label} ({actual})")
 
 anonymous = client()
-for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates", "ha-link", "lights", "patrol"):
+for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "plates", "ha-link", "lights", "patrol"):
     endpoint = "alien-vision/" + path
     check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
     check("internal HTTP denied " + path, request(anonymous, HTTP, endpoint)[0], (403,))
@@ -67,7 +67,7 @@ for role in ("admin", "viewer"):
     check("login isolated " + role, request(session, HTTPS, "login", "POST",
           {"user":username,"password":password}, {"X-CSRF-Token":"1"})[0], (200,))
     expected = (200,) if role == "admin" else (401, 403)
-    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "plates", "ha-link", "lights", "patrol"):
+    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "plates", "ha-link", "lights", "patrol"):
         check(role + " " + path, request(session, HTTPS, "alien-vision/" + path)[0], expected)
     for endpoint in ("alien-vision/device-settings?camera=missing&section=image","alien-vision/ha-camera-controls?camera=missing"):
         check(role + " device controls scope",request(session, HTTPS, endpoint)[0],(400,) if role=="admin" else (401,403))

@@ -47,9 +47,9 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( python3 /tmp/patch_osd_startup.py && rm /tmp/patch_osd_startup.py && python3 -m py_compile /opt/frigate/frigate/api/av_osd_stream.py /usr/local/go2rtc/create_config.py ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-ha.html' '/opt/frigate/web/alien-vision-ha.html' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-sensor-osd.js' '/opt/frigate/web/assets/av-sensor-osd-0179.js' ) \
-    && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_objects.py' '/opt/frigate/frigate/api/av_objects.py' ) \
+    && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_objects.py' '/av-build-context/av_neural.py' '/opt/frigate/frigate/api/' ) \
     && ( mkdir -p '/opt/frigate/frigate/api/' && cp -a --no-preserve=ownership '/av-build-context/av_patrol.py' '/av-build-context/av_local_patrol.py' '/opt/frigate/frigate/api/' ) \
-    && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-objects.html' '/opt/frigate/web/alien-vision-objects.html' ) \
+    && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-objects.html' '/av-build-context/alien-vision-neural.html' '/opt/frigate/web/' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-plates.html' '/opt/frigate/web/alien-vision-plates.html' ) \
     && ( mkdir -p '/opt/frigate/frigate/ptz' && cp -a --no-preserve=ownership '/av-build-context/av_ptz.py' '/opt/frigate/frigate/ptz/av_ptz.py' ) \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/patch_ptz.py' '/tmp/patch_ptz.py' ) \
@@ -157,4 +157,12 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( PYTHONPATH=/opt/frigate python3 /tmp/test_tapo_enroll_image.py && rm /tmp/test_tapo_enroll_image.py ) \
     && ( mkdir -p '/tmp/' && cp -a --no-preserve=ownership '/av-build-context/patch_mqtt_stats_retain.py' '/av-build-context/test_mqtt_stats_retain.py' '/tmp/' ) \
     && ( python3 /tmp/test_mqtt_stats_retain.py && python3 /tmp/patch_mqtt_stats_retain.py  && python3 -m py_compile /opt/frigate/frigate/comms/dispatcher.py  && rm /tmp/patch_mqtt_stats_retain.py /tmp/test_mqtt_stats_retain.py )
+# Optional isolated Linux AMD64 Neural runtime; no changes to upstream Python packages.
+RUN --mount=type=bind,source=.,target=/av-build-context \
+    if [ "$AV_STANDALONE" = 1 ] && [ "$BUILD_ARCH" = amd64 ]; then \
+        mkdir -p /opt/av-neural && cp -a /av-build-context/neural/. /opt/av-neural/ && \
+        python3 -m pip install --no-cache-dir --target /opt/av-neural/deps -r /opt/av-neural/requirements.txt && \
+        python3 /opt/av-neural/provision.py /opt/av-neural/models && \
+        PYTHONPATH=/opt/av-neural/deps python3 -m unittest discover -s /opt/av-neural -p 'test_*.py'; \
+    fi
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]
