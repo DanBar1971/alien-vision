@@ -60,7 +60,12 @@ def process(a):
     import supervision as sv
     from trackers import ByteTrackTracker
     from detector import load_detector
+    init=time.monotonic()
     detect,_=load_detector(a.model,a.device,a.confidence)
+    initialization_ms=round((time.monotonic()-init)*1000,2)
+    from collections import deque
+    latency=deque(maxlen=150);recent=deque(maxlen=150);first_ms=None
+    cpu_start=time.process_time();wall_start=time.monotonic()
     stop=threading.Event()
     for sig in (signal.SIGTERM,signal.SIGINT):
         signal.signal(sig,lambda *_:stop.set())
@@ -102,8 +107,13 @@ def process(a):
                         if int(tid)>=0: tracks.append({"class":label,"track_id":int(tid),"epoch":clock.epoch,"box":list(map(float,box/np.array([image.shape[1],image.shape[0],image.shape[1],image.shape[0]])))})
             processed+=1
             last_report=time.monotonic()
+            if first_ms is None:first_ms=ms
+            else:latency.append(ms)
+            recent.append(last_report)
+            while recent and last_report-recent[0]>10:recent.popleft()
+            measured_fps=round((len(recent)-1)/max(.001,recent[-1]-recent[0]),2) if len(recent)>1 else None
             fresh=last_report-sample.received<=clock.max_age
-            print(json.dumps({"state":"streaming" if fresh else "stale","source_pts_s":sample.pts,"epoch":clock.epoch,"inference_ms":ms,"frames":processed,"actual_fps":round(processed/max(.001,last_report-started),2),"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":rows if fresh else [],"tracks":tracks if fresh else []},allow_nan=False),flush=True)
+            print(json.dumps({"state":"streaming" if fresh else "stale","source_pts_s":sample.pts,"epoch":clock.epoch,"inference_ms":ms,"frames":processed,"actual_fps":measured_fps,"initialization_ms":initialization_ms,"first_inference_ms":first_ms,"steady_p50_ms":round(float(np.percentile(latency,50)),2) if latency else None,"steady_p95_ms":round(float(np.percentile(latency,95)),2) if latency else None,"worker_cpu_percent":round(100*(time.process_time()-cpu_start)/max(.001,last_report-wall_start),1),"peak_rss_mib":round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1),"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":rows if fresh else [],"tracks":tracks if fresh else []},allow_nan=False),flush=True)
     finally:
         stop.set();mailbox.close();worker.join(timeout=6)
         if worker.is_alive(): raise RuntimeError("Decoder did not stop")
@@ -116,10 +126,13 @@ def main():
     p.add_argument("--confidence",type=float,default=.45)
     p.add_argument("--fps",type=int,default=5)
     p.add_argument("--seconds",type=int,default=60)
-    p.add_argument("--classes",nargs="+",choices=("vehicle","person","bike"),default=["vehicle","person","bike"])
+    p.add_argument("--classes",nargs="+",default=["vehicle","person","bike"])
     a=p.parse_args()
     stream_url(a.stream)
-    if a.model.stem not in MODELS or a.model.suffix!=".xml" or not .1<=a.confidence<=.9 or not 2<=a.fps<=10 or not 1<=a.seconds<=120:
+    from coco_model import NAME,EXPOSED
+    allowed=set(EXPOSED if a.model.stem==NAME else ("vehicle","person","bike"))
+    valid_model=(a.model.stem in MODELS and a.model.suffix==".xml") or (a.model.stem==NAME and a.model.suffix==".onnx")
+    if not valid_model or not set(a.classes)<=allowed or not a.classes or len(set(a.classes))!=len(a.classes) or not .1<=a.confidence<=.9 or not 2<=a.fps<=10 or not 1<=a.seconds<=120:
         p.error("Outside prototype limits")
     setup();signal.alarm(a.seconds+45)
     process(a)

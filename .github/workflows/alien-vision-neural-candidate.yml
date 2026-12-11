@@ -50,6 +50,7 @@ jobs:
       - run: python alien_vision/neural/lab.py --help
       - run: python alien_vision/neural/live_worker.py --help
       - run: python alien_vision/neural/provision.py "$RUNNER_TEMP/av-models"
+      - run: python alien_vision/neural/coco_model.py "$RUNNER_TEMP/av-models"
       - name: Real IR model smoke (synthetic pixels only)
         run: AV_NEURAL_TEST_MODELS="$RUNNER_TEMP/av-models" python -m unittest discover -s alien_vision/neural -p 'test_*.py'
       - run: node --check alien_vision/av-sidebar.js

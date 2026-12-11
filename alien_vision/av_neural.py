@@ -18,6 +18,16 @@ LOCK=threading.RLock()
 JOB=None
 MODEL_NAMES=("person-vehicle-bike-detection-2001","person-vehicle-bike-detection-2002","person-vehicle-bike-detection-crossroad-0078")
 CLASSES=("person","vehicle","bike")
+COCO_MODEL="ssd-mobilenet-v1-coco"
+COCO_CLASSES=("person","bike","car","motorcycle","bus","truck","bird","cat","dog","horse","sheep","cow","umbrella","backpack","suitcase","boat","train")
+
+def model_catalog():
+    models={name:list(CLASSES) for name in MODEL_NAMES}
+    if (MODELS/(COCO_MODEL+".onnx")).is_file():models[COCO_MODEL]=list(COCO_CLASSES)
+    return models
+
+def model_path(name):
+    return MODELS/(name+(".onnx" if name==COCO_MODEL else ".xml"))
 MAX_BYTES={"snapshot":4*1024*1024,"video":24*1024*1024}
 TTL=900
 PROFILE_PATH=Path('/config/av-neural-profiles.json')
@@ -27,13 +37,13 @@ def available():
     return (ROOT/"run_job.py").is_file() and (RUNTIME/"openvino").is_dir() and all((MODELS/(name+ext)).is_file() for name in MODEL_NAMES for ext in (".xml",".bin"))
 
 def validate(camera,model,device,kind,confidence,fps,classes,cameras):
-    if kind not in MAX_BYTES or model not in MODEL_NAMES or device not in ("CPU","GPU"):
+    if kind not in MAX_BYTES or model not in model_catalog() or device not in ("CPU","GPU"):
         raise ValueError("Modelo, dispositivo ou tipo inválido.")
     if camera not in cameras and not (kind=="video" and camera==""):
         raise ValueError("Seleciona uma câmara existente.")
     if not .1<=confidence<=.9 or not 2<=fps<=10:
         raise ValueError("Parâmetros fora dos limites.")
-    if not classes or len(set(classes))!=len(classes) or any(c not in CLASSES for c in classes):
+    if not classes or len(set(classes))!=len(classes) or any(c not in model_catalog()[model] for c in classes):
         raise ValueError("Classes inválidas.")
 
 def clean_expired():
@@ -44,7 +54,7 @@ def clean_expired():
 def public(owner,cameras,include_result=False):
     with LOCK:
         clean_expired()
-        result={"available":available(),"models":list(MODEL_NAMES),"cameras":sorted(cameras),"classes":list(CLASSES),"max_video_mib":24}
+        result={"available":available(),"models":list(model_catalog()),"model_classes":model_catalog(),"cameras":sorted(cameras),"classes":list(CLASSES),"max_video_mib":24}
         if JOB and JOB["owner"]==owner:
             result["job"]={k:JOB[k] for k in ("id","state","camera","model","kind","device","message")}
             if JOB["state"]=="complete":
@@ -123,7 +133,7 @@ def worker(job):
         env={**os.environ,"PYTHONPATH":str(RUNTIME),"PYTHONNOUSERSITE":"1",
              "HOME":str(job["folder"]),"XDG_CACHE_HOME":str(job["folder"]),
              "OMP_NUM_THREADS":"2","OPENBLAS_NUM_THREADS":"2","MPLBACKEND":"Agg"}
-        command=["python3","-B",str(ROOT/"run_job.py"),"--model",str(MODELS/(job["model"]+".xml")),
+        command=["python3","-B",str(ROOT/"run_job.py"),"--model",str(model_path(job["model"])),
                  "--input",str(job["folder"]/"input"),"--output",str(job["folder"]/"output.json"),
                  "--kind",job["kind"],"--device",job["device"],"--fps",str(job["fps"]),
                  "--confidence",str(job["confidence"]),"--classes",*job["classes"]]

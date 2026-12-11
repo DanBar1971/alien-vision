@@ -118,12 +118,15 @@ def main():
     p.add_argument("--device",choices=("CPU","GPU"),required=True)
     p.add_argument("--confidence",type=float,required=True)
     p.add_argument("--fps",type=int,required=True)
-    p.add_argument("--classes",nargs="+",choices=("person","vehicle","bike"),required=True)
+    p.add_argument("--classes",nargs="+",required=True)
     p.add_argument("--benchmark",action="store_true")
     a=p.parse_args()
     if a.benchmark and a.kind!="snapshot": p.error("Benchmark requires a snapshot")
     if not .1<=a.confidence<=.9 or not 2<=a.fps<=10:
         p.error("Outside bounds")
+    from coco_model import NAME,EXPOSED
+    allowed=set(EXPOSED if a.model.stem==NAME else ("person","vehicle","bike"))
+    if not a.classes or not set(a.classes)<=allowed or len(set(a.classes))!=len(a.classes):p.error("Unsupported classes")
     limits()
     process(a)
 

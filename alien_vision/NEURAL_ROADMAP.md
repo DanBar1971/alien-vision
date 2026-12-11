@@ -1,5 +1,5 @@
 # ALIEN VISION — NEURAL EVOLUTION
-Candidate 0.1.93-dev.1 | baseline signed Linux 0.1.92 | 2026-12-11
+Candidate 0.1.93-dev.2 | baseline signed Linux 0.1.92 | 2026-12-11
 
 Goal: independent local-first NVR; preserve user investment (camera profiles, PTZ, talk/listen, history, HA/MQTT, gateway, recordings). Never claim perfect recognition. Replace Frigate by verified subsystems, not a big-bang rewrite.
 
@@ -91,3 +91,9 @@ The first commit adds the streaming primitives and bounded developer worker plus
  
 ## Outstanding
 Confirm NVR recording continuity, steady-state Dell latency and accuracy with real authorized test clips and baseline; 0.1.93 full broker/UI/live tests and signed release are not complete.
+
+## 0.1.93-dev.2 changes requested by user
+- Implemented persistent validated camera preferences in /config/av-neural-profiles.json; save/reset are administrator-only and do not start a worker. Improved checkbox alignment, explicit zero-result message, larger preview and comparison table.
+- Implemented sequential CPU/GPU benchmark on the same captured image: initialization, first inference and 12 subsequent samples (median/p95), one process/model at a time; cancellable. Not an accuracy or sustained stream benchmark.
+- Added candidate SSD MobileNet V1 COCO ONNX adapter via OpenVINO with pinned size/hash from ONNX Model Zoo, class-aware selection (17 exposed categories including car, motorcycle, bicycle, dog, cat, bird, truck, bus). Existing Intel models retain their 3 native categories. CPU/GPU compatibility and real model tests are required before promotion; no fake classes.
+- Live worker keeps one compiled detector in memory for the session; now reports measured rolling FPS, first/steady inference, initialization, process CPU average, peak RSS and dropped frames. Continuous authenticated broker, preview matching and live UI remain to implement; no release or production change yet.

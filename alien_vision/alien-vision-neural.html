@@ -7,7 +7,7 @@ label.track-choice{display:flex;flex-direction:row;align-items:center;justify-co
 <header><small>ALIEN VISION · NEURAL AWAKENING</small><h1>ALIEN AI LAB</h1><p>Motor local experimental independente. Uma análise de cada vez; não modifica gravações nem deteções existentes.</p></header>
 <section><h2>1 · Fonte e modelo</h2><div class="row"><label>Câmara<select id="camera"></select></label><label>Modelo<select id="model"></select></label><label>Dispositivo<select id="device"><option>CPU</option><option>GPU</option></select></label><label>Confiança mínima<input type="number" id="confidence" min="10" max="90" value="45"></label><label>FPS de teste<input type="number" id="fps" min="2" max="10" value="5"></label></div>
 <div class="row classes"><label><input type="checkbox" value="vehicle" checked>Veículos</label><label><input type="checkbox" value="person" checked>Pessoas</label><label><input type="checkbox" value="bike" checked>Bicicletas</label></div>
-<p class="muted">Os modelos Intel desta versão não distinguem carros de camiões, nem detetam animais. GPU sujeita a compatibilidade. O seletor não ativa análise contínua.</p>
+<p class="muted">Os modelos Intel detetam veículos genéricos, pessoas e bicicletas. Seleciona SSD MobileNet COCO para carros, motas, cães, gatos e outras classes. GPU sujeita a compatibilidade. Guardar um perfil não ativa deteção contínua.</p>
 <div class="row"><button id="save-profile">Guardar configuração da câmara</button><button id="reset-profile">Restaurar valores padrão</button><span id="profile-status" role="status">Seleciona uma câmara.</span></div><p class="muted">Guardar não inicia deteção contínua.</p><div class="row"><button id="capture" disabled>Capturar imagem da câmara</button><label>Vídeo MP4 local (até 24 MiB)<input id="file" type="file" accept="video/mp4,.mp4"></label></div>
 <p id="source">Nenhuma fonte selecionada.</p></section>
 <section><h2>2 · Executar análise</h2><div class="row"><button id="run" class="primary" disabled>Analisar</button><button id="stop" disabled>Cancelar análise</button><button id="refresh">Atualizar estado</button><button id="benchmark" disabled>Benchmark CPU/GPU (todos os modelos)</button><button id="download" disabled>Exportar relatório JSON</button></div><p id="status" role="status">A consultar motor…</p><p class="muted">Vídeos: primeiros 30 segundos, máximo 300 frames. Processamento no VISION; ficheiro temporário eliminado após conclusão. Não enviar vídeo a serviços externos.</p></section>
@@ -15,7 +15,7 @@ label.track-choice{display:flex;flex-direction:row;align-items:center;justify-co
 </main><script>
 "use strict";
 const $=id=>document.getElementById(id);
-let available=false,job=null,busy=false,source=null,sourceCamera="",kind="",url="",report=null,submitting=false,polling=false,history=[],benchRunning=false,benchCancelled=false,profileEpoch=0;
+let available=false,job=null,busy=false,source=null,sourceCamera="",kind="",url="",report=null,submitting=false,polling=false,history=[],benchRunning=false,benchCancelled=false,profileEpoch=0,catalog={};
 function status(s){$("status").textContent=s;}
 function state(){
  const running=busy||submitting||benchRunning||["uploading","running"].includes(job?.state);
@@ -38,9 +38,21 @@ async function api(suffix="",opts={}){
 function options(el,values,label){
  if(JSON.stringify([...el.options].map(o=>o.value))===JSON.stringify(values))return;const old=el.value;el.replaceChildren();for(const v of values)el.add(new Option(label?label(v):v,v));if(values.includes(old))el.value=old;
 }
+const classNames={vehicle:"Veículos (genérico)",person:"Pessoas",bike:"Bicicletas",car:"Carros",motorcycle:"Motas",bus:"Autocarros",truck:"Camiões",bird:"Pássaros",cat:"Gatos",dog:"Cães",horse:"Cavalos",sheep:"Ovelhas",cow:"Vacas",umbrella:"Guarda-chuvas",backpack:"Mochilas",suitcase:"Malas",boat:"Barcos",train:"Comboios"};
+function modelLabel(v){return v==="ssd-mobilenet-v1-coco"?"SSD MobileNet · COCO":v.replace("person-vehicle-bike-detection-","Intel ");}
+function supported(model){return catalog[model]||["vehicle","person","bike"];}
+function rebuildClasses(wanted){
+ const container=document.querySelector(".classes"),allowed=supported($("model").value);
+ const values=new Set(wanted||selectedClasses());
+ if(values.has("vehicle")&&!allowed.includes("vehicle"))for(const c of ["car","motorcycle","bus","truck"])values.add(c);
+ if(allowed.includes("vehicle")&&["car","motorcycle","bus","truck"].some(c=>values.has(c)))values.add("vehicle");
+ if(JSON.stringify([...container.querySelectorAll("input")].map(e=>e.value))!==JSON.stringify(allowed)){container.replaceChildren();for(const c of allowed){const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.value=c;l.append(i,document.createTextNode(classNames[c]||c));container.append(l);}}
+ for(const e of container.querySelectorAll("input"))e.checked=values.has(e.value);
+}
+$("model").onchange=()=>{rebuildClasses();$("profile-status").textContent="Alterações por guardar.";};
 function selectedClasses(){return [...document.querySelectorAll(".classes input:checked")].map(e=>e.value)}
 function currentProfile(){return {model:$("model").value,device:$("device").value,confidence:Number($("confidence").value)/100,fps:Number($("fps").value),classes:selectedClasses()};}
-function applyProfile(p){$("model").value=p.model;$("device").value=p.device;$("confidence").value=Math.round(p.confidence*100);$("fps").value=p.fps;for(const e of document.querySelectorAll(".classes input"))e.checked=p.classes.includes(e.value);}
+function applyProfile(p){$("model").value=p.model;$("device").value=p.device;$("confidence").value=Math.round(p.confidence*100);$("fps").value=p.fps;rebuildClasses(p.classes);}
 async function profile(action){const camera=$("camera").value;if(!camera)return;const epoch=++profileEpoch;try{const d=await api("/profile?camera="+encodeURIComponent(camera),action?{method:"PUT",headers:{"X-CSRF-Token":"1","Content-Type":"application/json"},body:JSON.stringify(action==="reset"?{reset:true}:currentProfile())}:{});if(epoch!==profileEpoch||camera!==$("camera").value)return;applyProfile(d.profile);$("profile-status").textContent=d.saved?"Configuração guardada.":"Valores padrão (não guardados).";}catch(e){if(epoch===profileEpoch)$("profile-status").textContent=e.message;}finally{state();}}
 $("save-profile").onclick=()=>profile("save");$("reset-profile").onclick=()=>profile("reset");
 function clearReport(){report=null;$("stats").textContent="Sem resultados.";$("objects").replaceChildren();$("overlay").hidden=true;}
@@ -66,14 +78,14 @@ function render(){
  const fs=Math.max(12,Math.round(w/65));ctx.font="bold "+fs+"px system-ui";ctx.lineWidth=Math.max(2,w/500);
  const shown=$("tracks").checked&&kind==="video"?frame.tracks:frame.objects;
  if(!shown.length)$("objects").textContent="Nenhum objeto detetado.";
- for(const o of shown){const [x1,y1,x2,y2]=o.box;const x=x1*w,y=y1*h;ctx.strokeStyle=colors[o.class]||"#fff";ctx.strokeRect(x,y,(x2-x1)*w,(y2-y1)*h);const text=(names[o.class]||o.class)+(o.track_id===undefined?" "+Math.round(o.confidence*100)+"%":" #"+o.epoch+":"+o.track_id);ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(x,Math.max(0,y-fs-6),ctx.measureText(text).width+8,fs+6);ctx.fillStyle="#000";ctx.fillText(text,x+4,Math.max(fs,y-4));const p=document.createElement("div");p.textContent=text;$("objects").append(p);}
+ for(const o of shown){const [x1,y1,x2,y2]=o.box;const x=x1*w,y=y1*h;ctx.strokeStyle=colors[o.class]||"#fff";ctx.strokeRect(x,y,(x2-x1)*w,(y2-y1)*h);const text=(names[o.class]||classNames[o.class]||o.class)+(o.track_id===undefined?" "+Math.round(o.confidence*100)+"%":" #"+o.epoch+":"+o.track_id);ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(x,Math.max(0,y-fs-6),ctx.measureText(text).width+8,fs+6);ctx.fillStyle="#000";ctx.fillText(text,x+4,Math.max(fs,y-4));const p=document.createElement("div");p.textContent=text;$("objects").append(p);}
 }
 async function refresh(){
  if(polling)return;polling=true;
  try{const d=await api();available=d.available;busy=!!d.busy;
- options($("camera"),["",...d.cameras],v=>v||"Selecionar câmara");options($("model"),d.models,v=>v.replace("person-vehicle-bike-detection-","Intel "));
+ options($("camera"),["",...d.cameras],v=>v||"Selecionar câmara");catalog=d.model_classes||Object.fromEntries(d.models.map(m=>[m,["vehicle","person","bike"]]));options($("model"),d.models,modelLabel);if(JSON.stringify([...document.querySelectorAll(".classes input")].map(e=>e.value))!==JSON.stringify(supported($("model").value)))rebuildClasses();
  job=d.job;status(!available?"Motor não disponível neste sistema.":busy?"Outra análise está em curso.":job?.message||"Motor disponível.");
- if(job?.state==="complete"&&job.id===activeId&&!report){const full=await api("?result=true");if(full.job?.id===activeId&&full.job.result){report=full.job.result;const s=report.summary;$("stats").textContent=s.frames+" frames · "+s.mean_inference_ms+" ms/inferência · "+s.wall_seconds+" s totais · "+s.observed_tracks+" trajetórias temporárias";history.push(s);if(history.length>12)history.shift();$("comparison").replaceChildren();for(const item of history){const tr=document.createElement("tr");for(const v of [item.model.replace("person-vehicle-bike-detection-","Intel "),item.device,item.frames,item.first_inference_ms??item.mean_inference_ms,item.initialization_ms??"—",item.steady_p50_ms??"—",item.steady_p95_ms??"—"]){const td=document.createElement("td");td.textContent=v;tr.append(td);}$("comparison").append(tr);}render();}}
+ if(job?.state==="complete"&&job.id===activeId&&!report){const full=await api("?result=true");if(full.job?.id===activeId&&full.job.result){report=full.job.result;const s=report.summary;$("stats").textContent=s.frames+" frames · "+s.mean_inference_ms+" ms/inferência · "+s.wall_seconds+" s totais · "+s.observed_tracks+" trajetórias temporárias";history.push(s);if(history.length>12)history.shift();$("comparison").replaceChildren();for(const item of history){const tr=document.createElement("tr");for(const v of [modelLabel(item.model),item.device,item.frames,item.first_inference_ms??item.mean_inference_ms,item.initialization_ms??"—",item.steady_p50_ms??"—",item.steady_p95_ms??"—"]){const td=document.createElement("td");td.textContent=v;tr.append(td);}$("comparison").append(tr);}render();}}
  }catch(e){status(e.message);available=false;}finally{polling=false;state();}
 }
 let activeId="";
@@ -89,7 +101,7 @@ $("benchmark").onclick=async()=>{
  try{
   for(const model of models)for(const device of ["CPU","GPU"]){
    if(benchCancelled)return;
-   const classes=p0.classes;if(!classes.length)throw Error("Seleciona classes.");
+   const classes=supported(model);
    clearReport();activeId="";
    const p=new URLSearchParams({camera:sourceCamera,model,device,kind:"snapshot",confidence:p0.confidence,fps:p0.fps,classes:classes.join(","),benchmark:"true"});
    try{
