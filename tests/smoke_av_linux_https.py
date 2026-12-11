@@ -38,6 +38,27 @@ def check(label, actual, expected):
         raise SystemExit(f"{label}: HTTP {actual}, expected {expected}")
     print(f"PASS: {label} ({actual})")
 
+def face_lab_media_smoke():
+    from pathlib import Path
+    from frigate.api.av_face_lab import sample_media, analyze
+    ffmpeg=subprocess.check_output(["python3","/usr/local/ffmpeg/get_ffmpeg_path.py"],text=True).strip()
+    with tempfile.TemporaryDirectory() as work:
+        for ext,kind,codec in [("jpg","image/jpeg","mjpeg"),("png","image/png","png"),("mp4","video/mp4","mpeg4"),("mpg","video/mpeg","mpeg2video"),("ts","video/mp2t","mpeg2video")]:
+            path=Path(work)/("synthetic."+ext)
+            cmd=[ffmpeg,"-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x240:rate=25","-threads","1","-c:v",codec]
+            cmd+=["-frames:v","1"] if kind.startswith("image/") else ["-t","6"]
+            subprocess.run(cmd+[str(path)],check=True,timeout=20)
+            data=path.read_bytes()
+            rows=sample_media(data,kind,ffmpeg)
+            assert 1<=len(rows)<=6 and all(x.startswith(bytes((255,216))) for x in rows)
+            if not kind.startswith("image/"):assert len(rows)>=2
+            # The disposable container has no face library. Exercise media and
+            # diagnostic contract using a mock no-face response, not identity inference.
+            report=analyze(data,kind,ffmpeg,lambda _:{"success":False,"message":"No face was detected."})
+            assert report["samples_tested"]==len(rows)
+            assert all(x["state"]=="no_face" for x in report["results"])
+            print("PASS: Face Lab real "+ext+" decoding and diagnostic contract (mock face engine)")
+
 def neural_job_smoke(session):
     # Synthetic local MP4 only. This exercises the actual authenticated HTTP
     # broker, process isolation, real model, decoder, tracker and result lifecycle.
@@ -201,6 +222,7 @@ for role in ("admin", "viewer"):
         assert json.loads(raw)["available"] is True
         neural_job_smoke(session)
         neural_live_smoke(session)
+        face_lab_media_smoke()
         check("invalid Neural input rejected",request(session,HTTPS,"alien-vision/neural/run?camera=missing&model=invalid&device=CPU&kind=snapshot&confidence=.45&fps=5&classes=vehicle","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,))
         check("HA link rejects invalid address", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"connect","value":{"host":"127.0.0.1","port":8123,"tls":False,"token":"not-a-real-credential","allow_http":True}}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))
         check("HA link CSRF denied", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"camera","value":{}}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))

@@ -28,6 +28,6 @@ class FaceLabTests(unittest.TestCase):
                     subprocess.run(cmd+[str(path)],check=True,timeout=20)
                     rows=sample_media(path.read_bytes(),kind,ffmpeg)
                     self.assertTrue(1<=len(rows)<=6)
-                    self.assertTrue(all(x.startswith(b"\\xff\\xd8") for x in rows))
+                    self.assertTrue(all(x.startswith(bytes((255,216))) for x in rows))
                     if not kind.startswith("image/"):self.assertGreaterEqual(len(rows),2)
 if __name__=="__main__":unittest.main()
