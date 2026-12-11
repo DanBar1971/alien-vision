@@ -131,7 +131,9 @@ def neural_live_smoke(session):
                 job=json.loads(raw)["job"]
                 if job["state"]=="cancelled":
                     assert "preview" not in job
-                    print("PASS: Live stopped, preview cleared");break
+                    assert job["metrics"]["frames"]>=3 and job["report"]["metrics"]["frames"]>=3
+                    data=json.loads(raw);assert data["reports"][0]["id"]==job["id"] and "jpeg" not in json.dumps(data["reports"])
+                    print("PASS: Live stopped, preview cleared; metrics and aggregate report retained");break
                 time.sleep(.5)
             else:raise SystemExit("Live stop timed out")
         finally:

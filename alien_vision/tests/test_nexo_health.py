@@ -28,6 +28,12 @@ class NexoHealthTests(unittest.TestCase):
             self.assertNotIn("secret",json.dumps(n.neural_metrics()))
             row["updated_at"]-=200;n.NEURAL.write_text(json.dumps(row))
             self.assertIsNone(n.neural_metrics())
+    def test_benchmark_whitelist(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp,patch.object(n,"BENCHMARK",Path(tmp)/"benchmark.json"):
+            n.BENCHMARK.write_text(json.dumps([{"camera":"cam","model":"intel","device":"GPU","state":"error","timestamp":123,"error_code":"model_init","metrics":{"steady_p50_ms":None,"private":"secret"}}]))
+            self.assertEqual(n.benchmark_metrics()[0]["error_code"],"model_init")
+            self.assertNotIn("secret",json.dumps(n.benchmark_metrics()))
     def test_disabled_no_publish(self):
         e=MagicMock()
         e.config.mqtt.enabled=True

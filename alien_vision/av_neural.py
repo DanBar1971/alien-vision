@@ -36,6 +36,8 @@ TTL=900
 PROFILE_PATH=Path('/config/av-neural-profiles.json')
 REPORT_PATH=Path('/config/av-neural-reports.json')
 TELEMETRY_PATH=Path('/tmp/av-neural-telemetry.json')
+BENCHMARK_PATH=Path('/config/av-neural-benchmarks.json')
+BENCHMARK_KEYS=('frames','initialization_ms','first_inference_ms','mean_inference_ms','steady_samples','steady_p50_ms','steady_p95_ms','wall_seconds')
 METRIC_KEYS=('frames','actual_fps','dropped','reconnects','initialization_ms','first_inference_ms','inference_ms','steady_p50_ms','steady_p95_ms','worker_cpu_percent','rss_mib','peak_rss_mib','available_ram_mib','received_frames','objects_count','tracks_count')
 
 
@@ -113,6 +115,8 @@ def finish(job,state,message,result=None):
         job.update(state=state,message=message,result=result,proc=None,finished=time.monotonic())
         if job.get("kind")=="live":
             record_live(job,final=True)
+        elif job.get("benchmark") and job.get("camera"):
+            record_benchmark(job)
 
 def memory_kib(path,key):
     try:
@@ -402,3 +406,18 @@ def record_live(job,final=False):
             rows.append({"owner":owner_key(job["owner"]),"report":report})
             atomic_json(REPORT_PATH,rows[-20:])
         except (OSError,ValueError):job["message"]+=" Relatório persistente indisponível."
+
+def record_benchmark(job):
+    try:
+        try:
+            if BENCHMARK_PATH.is_symlink() or BENCHMARK_PATH.stat().st_size>262144:raise ValueError("Invalid benchmark store")
+            rows=json.loads(BENCHMARK_PATH.read_text())
+            if not isinstance(rows,list):rows=[]
+        except FileNotFoundError:rows=[]
+        report={"camera":job["camera"],"model":job["model"],"device":job["device"],"state":job["state"],"timestamp":time.time(),"error_code":job.get("error_code")}
+        summary=(job.get("result") or {}).get("summary",{})
+        report["metrics"]={k:v for k in BENCHMARK_KEYS if type(v:=summary.get(k)) in (int,float) and math.isfinite(v) and v>=0}
+        key=lambda r:(r.get("camera"),r.get("model"),r.get("device"))
+        rows=[r for r in rows if isinstance(r,dict) and key(r)!=key(report)]+[report]
+        atomic_json(BENCHMARK_PATH,rows[-64:])
+    except (OSError,ValueError,TypeError):pass

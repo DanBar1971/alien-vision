@@ -47,6 +47,20 @@ class BrokerTests(unittest.TestCase):
             for forbidden in ("jpeg","secret","box","alice"):
                 self.assertNotIn(forbidden,n.REPORT_PATH.read_text())
             self.assertNotIn("samples",json.loads(n.TELEMETRY_PATH.read_text()))
+    def test_benchmark_metrics_persist_success_and_failure(self):
+        import json
+        with tempfile.TemporaryDirectory() as d,patch.object(n,"BENCHMARK_PATH",Path(d)/"bench.json"):
+            j={"camera":"cam","model":n.MODEL_NAMES[0],"device":"CPU","state":"complete","result":{"summary":{"steady_p50_ms":10.2,"frames":1,"private":"secret"},"frames":[{"box":[1,2,3,4]}]}}
+            n.record_benchmark(j)
+            n.record_benchmark({**j,"device":"GPU","state":"error","error_code":"model_init","result":None})
+            rows=json.loads(n.BENCHMARK_PATH.read_text())
+            self.assertEqual(len(rows),2)
+            self.assertEqual(rows[0]["metrics"]["steady_p50_ms"],10.2)
+            self.assertEqual(rows[1]["error_code"],"model_init")
+            self.assertNotIn("secret",n.BENCHMARK_PATH.read_text())
+            self.assertNotIn("box",n.BENCHMARK_PATH.read_text())
+            n.record_benchmark(j)
+            self.assertEqual(len(json.loads(n.BENCHMARK_PATH.read_text())),2)
     def test_validate(self):
         args=["cam",n.MODEL_NAMES[0],"CPU","snapshot",.45,5,["vehicle"],{"cam":1}]
         n.validate(*args)

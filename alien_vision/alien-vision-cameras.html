@@ -173,7 +173,7 @@ async function physicalProfile(epoch){
   directNode("h4","Capacidades individuais",panel);
   directNode("p","Automático usa informação detetada ou conserva os controlos de câmaras ainda não classificadas com protocolo de controlo. Disponível indica uma capacidade declarada; não comprova o funcionamento físico. Uma câmara fixa não apresenta movimentos, presets ou rondas; luz e áudio são independentes.",panel).className="muted";
   const inputs={};for(const [k,label] of Object.entries(labels))inputs[k]=select(label,{auto:"Automático",yes:"Disponível",no:"Não disponível"},data.capabilities[k]===true?"yes":data.capabilities[k]===false?"no":"auto");
-  const save=directNode("button","Guardar perfil da câmara",panel);save.type="button";
+  const save=directNode("button","Guardar perfil da câmara",panel);save.type="button";panel.insertBefore(save,brand.closest("label"));
   const value=()=>({camera:name,brand:brand.value,model:model.value.trim(),type:type.value,capabilities:Object.fromEntries(Object.entries(inputs).filter(([,i])=>i.value!=="auto").map(([k,i])=>[k,i.value==="yes"]))});
   let baseline=JSON.stringify(value());
   function report(){
@@ -577,6 +577,7 @@ async function directEditor(kind,epoch){
      $("note").textContent="Ativação, área facial e qualidade de imagem diretamente nesta página.";
      const global=!!cfg.face_recognition?.enabled,enabled=addInput("Ativar reconhecimento facial nesta câmara",c.face_recognition.enabled);
      if(!global){enabled.disabled=true;directNode("p","Motor facial global desativado. Ativa-o nas definições globais antes de configurar esta câmara.",form).className="muted";}
+     if(c.detect?.enabled===false||Array.isArray(c.objects?.track)&&!c.objects.track.includes("person"))directNode("p","Atenção: a deteção de pessoas é necessária para o motor facial. Verifica a deteção de objetos nesta câmara.",form).className="muted";
      const area=addInput("Área facial mínima (px²)",c.face_recognition.min_area,"number",1,10000000);
      const l=directNode("label","Origem da imagem ",form),source=document.createElement("select");
      for(const [key,label] of [["detect","Económica — stream de deteção"],["hd","HD preferencial — fallback económico"]]){const opt=new Option(label,key);opt.disabled=key==="hd"&&!hd.hd_available;source.append(opt);}
@@ -588,7 +589,7 @@ async function directEditor(kind,epoch){
      extras=()=>({name,source:source.value,min_side:valueOf(side),min_sharpness:valueOf(sharp)});
      const diagnostics=directNode("details","",form);directNode("summary","Diagnóstico do motor HD",diagnostics);
      const diag=hd.diagnostics||{};
-     const diagRows=directNode("div","",diagnostics);function renderDiag(d){diagRows.replaceChildren();directNode("p",d.last_reason?"Último estado: "+d.last_reason+" · "+new Date(d.last_at*1000).toLocaleString("pt-PT"):"Ainda sem atividade HD registada.",diagRows);for(const [k,v] of Object.entries(d.counts||{}))directNode("p",k+": "+v,diagRows);}renderDiag(diag);const refreshDiag=directNode("button","Atualizar diagnóstico HD",diagnostics);refreshDiag.type="button";refreshDiag.onclick=async()=>{try{const next=await directRequest("alien-vision/face-hd");if(current())renderDiag(next.cameras?.find(x=>x.name===name)?.diagnostics||{});}catch(e){if(current())diagRows.textContent=e.message;}};
+     let latestDiag=diag;const diagRows=directNode("div","",diagnostics);function renderDiag(d){latestDiag=d;diagRows.replaceChildren();directNode("p",d.last_reason?"Último estado: "+d.last_reason+" · "+new Date(d.last_at*1000).toLocaleString("pt-PT"):"Ainda sem atividade HD registada.",diagRows);for(const [k,v] of Object.entries(d.counts||{}))directNode("p",k+": "+v,diagRows);}renderDiag(diag);const refreshDiag=directNode("button","Atualizar diagnóstico HD",diagnostics);refreshDiag.type="button";refreshDiag.onclick=async()=>{try{const next=await directRequest("alien-vision/face-hd");if(current())renderDiag(next.cameras?.find(x=>x.name===name)?.diagnostics||{});}catch(e){if(current())diagRows.textContent=e.message;}};const exportDiag=directNode("button","Exportar diagnóstico HD JSON",diagnostics);exportDiag.type="button";exportDiag.onclick=()=>{const a=document.createElement("a"),u=URL.createObjectURL(new Blob([JSON.stringify({schema:"alien.vision.face.diagnostic.v1",camera:name,global_enabled:global,camera_enabled:enabled.checked,settings:hdInitial,diagnostics:latestDiag},null,2)],{type:"application/json"}));a.href=u;a.download="alien-face-diagnostic.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
      directNode("p","HD preferencial: se a captura HD, correspondência ou qualidade falhar, tenta a deteção económica sem reduzir os limiares originais. O diagnóstico indica qual o caminho utilizado.",form).className="muted";
    }else{
      if(!c.lpr)throw Error("Configuração de matrículas indisponível.");

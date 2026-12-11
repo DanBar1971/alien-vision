@@ -7,6 +7,7 @@ from pathlib import Path
 
 OPTIONS = Path("/data/options.json")
 NEURAL = Path("/tmp/av-neural-telemetry.json")
+BENCHMARK = Path("/config/av-neural-benchmarks.json")
 NAME = re.compile(r"[A-Za-z0-9_-]{1,100}")
 CAM = ("camera_fps", "process_fps", "skipped_fps", "detection_fps",
        "ffmpeg_cpu", "expected_fps", "stalls_last_hour", "reconnects_last_hour")
@@ -40,7 +41,9 @@ def gpu_metrics(stats):
             except ValueError:return None
         return numeric(v)
     out={}
-    for k,v in list((stats.get("gpu_usages") or {}).items())[:16]:
+    raw=stats.get("gpu_usages")
+    if not isinstance(raw,dict):return out
+    for k,v in list(raw.items())[:16]:
         if not isinstance(k,str) or not re.fullmatch(r"[A-Za-z0-9_. -]{1,100}",k) or not isinstance(v,dict):continue
         out[k]={"gpu_percent":pct(v.get("gpu")),"memory_percent":pct(v.get("mem")),"temperature_c":pct(v.get("temperature"))}
     return out
@@ -57,6 +60,22 @@ def neural_metrics():
         if not all(isinstance(d.get(k),str) and NAME.fullmatch(d[k]) for k in ("camera","model","device","state")):return None
         return {"camera":d["camera"],"model":d["model"],"device":d["device"],"state":d["state"],"sample_timestamp":d["updated_at"],"metrics":fields(d.get("metrics"),keys),"target_fps":numeric(d.get("target_fps"))}
     except (OSError,ValueError,TypeError,KeyError,AttributeError):return None
+
+def benchmark_metrics():
+    try:
+        if BENCHMARK.stat().st_size>262144:return []
+        data=json.loads(BENCHMARK.read_text())
+        if not isinstance(data,list):return []
+        keys=("frames","initialization_ms","first_inference_ms","mean_inference_ms","steady_samples","steady_p50_ms","steady_p95_ms","wall_seconds")
+        out=[]
+        for r in data[-32:]:
+            if not isinstance(r,dict) or not all(isinstance(r.get(k),str) and NAME.fullmatch(r[k]) for k in ("camera","model","device","state")):continue
+            if r["device"] not in ("CPU","GPU") or r["state"] not in ("complete","error","cancelled"):continue
+            code=r.get("error_code")
+            if code not in ("model_init","inference","media","no_frames","runtime","memory_limit","timeout","watchdog","worker_killed"):code=None
+            out.append({**{k:r[k] for k in ("camera","model","device","state")},"timestamp":numeric(r.get("timestamp")),"metrics":fields(r.get("metrics"),keys),"error_code":code})
+        return out
+    except (OSError,ValueError,TypeError):return []
 
 def envelope(health, interval):
     schedule = health.get("schedule") or {}
@@ -93,6 +112,7 @@ def publish_health(emitter, stats):
         return
     data["gpu"]=gpu_metrics(stats)
     data["neural"]=neural_metrics()
+    data["neural_benchmarks"]=benchmark_metrics()
     if enabled():emitter.requestor.send_data("nexo/health", json.dumps(data, allow_nan=False, separators=(",", ":")))
     if os.environ.get("ALIEN_VISION_STANDALONE")=="1":
-        emitter.requestor.send_data("alien/telemetry",json.dumps({"schema":"alien.vision.telemetry.v1","version":data["version"],"sample_timestamp":data["sample_timestamp"],"system":data["system"],"gpu":data["gpu"],"neural":data["neural"],"cameras":data["cameras"],"detectors":data["detectors"],"storage":data["storage"],"database_bytes":data["database_bytes"]},allow_nan=False,separators=(",",":")))
+        emitter.requestor.send_data("alien/telemetry",json.dumps({"schema":"alien.vision.telemetry.v1","version":data["version"],"sample_timestamp":data["sample_timestamp"],"system":data["system"],"gpu":data["gpu"],"neural":data["neural"],"neural_benchmarks":data["neural_benchmarks"],"uptime":data["uptime"],"interval":data["interval"],"nas":data["nas"],"cameras":data["cameras"],"detectors":data["detectors"],"storage":data["storage"],"database_bytes":data["database_bytes"]},allow_nan=False,separators=(",",":")))
