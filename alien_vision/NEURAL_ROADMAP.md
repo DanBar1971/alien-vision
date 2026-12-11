@@ -1,5 +1,5 @@
 # ALIEN VISION — NEURAL EVOLUTION
-Candidate 0.1.92-rc.1 | baseline signed Linux 0.1.91 | 2026-12-11
+Candidate 0.1.93-dev.1 | baseline signed Linux 0.1.92 | 2026-12-11
 
 Goal: independent local-first NVR; preserve user investment (camera profiles, PTZ, talk/listen, history, HA/MQTT, gateway, recordings). Never claim perfect recognition. Replace Frigate by verified subsystems, not a big-bang rewrite.
 
@@ -35,13 +35,13 @@ The user approved a modular, local-first approach using Roboflow open-source com
 - Preserve go2rtc as shared stream distribution during migration; no duplicate camera connections unless explicitly required and measured. Keep signed Update Center and rollback unchanged.
  
 ### Current verified status
-- Candidate source commit baa1d449d5b7fe9bcb12fa9bf514a25c8ee8f7a6: [GitHub Actions run 48760332060](https://github.com/DanBar1971/alien-vision/actions/runs/48760332060) completed successfully.
-- Candidate workflow covers unit tests, Python compilation, dependency installation/check and synthetic OpenVINO CPU + ByteTrack API smoke; this is not inference accuracy, a Dell benchmark, or full NVR regression.
-- Remaining for 0.1.92: actual model provisioning/inference with verified hashes and labels, offline authorized clip benchmark and annotated results, authenticated AI Lab page/job API, model/device and camera selector, cancellation and bounded resources, integration and regression tests, signed sequential installer and production release. The released version remains 0.1.91 until all relevant gates pass.
+- [0.1.92 release](https://github.com/DanBar1971/alien-vision/releases/tag/av-linux-v0.1.92) published 2026-12-11 10:53 UTC; signed production workflow [48767216836](https://github.com/DanBar1971/alien-vision/actions/runs/48767216836) passed. Both image builds, isolated HTTPS authenticated synthetic video job and signature passed. Each image had 22 filesystem layers in PR validation.
+- 0.1.92 provides manual local camera snapshot / MP4 analysis, three Intel models, OpenVINO, Supervision and ByteTrack. Dell installation and accuracy validation are not yet confirmed. The user reports updating.
+- 0.1.93 development starts from the signed 0.1.92 release merge (5a7e912d22734d09620c762393d0e8c068d09852). Production remains 0.1.92.
  
 ## Update Center contract
-Read from actual .github/workflows/alien-vision-linux-release.yml and scripts/upgrade-alien-vision-0191.sh. The production branch remains untouched. Next signed release must use a version-specific installer with OLD=alien-vision-local:0.1.91, NEW=alien-vision-local:0.1.92, SOURCE pinned to the tested source commit (no later differences under alien_vision or tests). The release-candidate config.yaml is now 0.1.92; release remains conditional on all automated gates and signed publication. The Dell installer prepare stage runs real local-model checks in the isolated candidate before apply, and post-install benchmark uses authorized real footage. The experimental Lab is never automatically activated. Ensure exact version checks and preserve Compose/volumes/credentials, backup cold config, build candidate with layer count <=100, run isolated HTTPS smoke and full regression; fail closed and rollback. Add neural unit/dependency and UI tests into production checks before signing. Publish the exact three existing assets: alien-vision-linux-manifest.json, alien-vision-linux-manifest.sig, alien-vision-linux-upgrade.sh. Sign via existing protected environment; never copy or expose signing key. Do not mark this candidate as stable; no manual ZIP or SSH for routine installation. No automatic live detector activation; user chooses camera after install.
-
+Keep the signed sequential Linux update and existing controller. Read actual .github/workflows/alien-vision-linux-release.yml and scripts/upgrade-alien-vision-0192.sh. For 0.1.93, use OLD=alien-vision-local:0.1.92, NEW=alien-vision-local:0.1.93, SOURCE pinned to the tested source commit (no later differences under alien_vision or tests). Change config.yaml only when a release candidate is prepared. Preserve Compose, volumes, credentials, previous recordings, backup, <=100 filesystem layers, isolated HTTPS smoke, camera recovery and rollback. Publish existing manifest, signature and installer only via protected workflow. No SSH or alternate updater in routine use. Never auto-enable Neural Live after installation or on restart without a separately validated persistent-mode design.
+ 
 ## Integrated candidate 0.1.92-dev.2
 - Added authenticated standalone AMD64 AI LAB, selected-camera snapshot and 24 MiB local MP4 (first 30 s, up to 300 frames), class selection, CPU/GPU selection, confidence, overlays and JSON reports. Existing go2rtc/Frigate capture is unchanged. This is on-demand, not live replacement.
 - Provision pinned Intel FP16 artifacts from official manifests; verify sizes and SHA-384, package original license, isolate dependencies, no cloud calls during inference.
@@ -49,5 +49,27 @@ Read from actual .github/workflows/alien-vision-linux-release.yml and scripts/up
 - New CI includes real-model synthetic media smoke, browser UI mock, broker validation and full authenticated image smoke to be exercised by release workflow. The actual Dell workload and real footage accuracy remain unvalidated.
 - Speed/continuous RTSP and RF-DETR/YOLOX/Inference adapters remain on the roadmap. Scope of first installable release is opt-in laboratory, never an automatic replacement of existing detections.
  
+## 0.1.93 — NEURAL LIVE (implementation plan)
+ 
+Objective: independent streaming detector, one selected camera, while retaining Frigate as baseline/recording engine. Continue manual AI LAB from 0.1.92 without regression.
+ 
+### Milestones and acceptance gates
+1. Stream inventory: map configured camera name to its configured go2rtc live.streams aliases or same-name stream; server-side allowlist, fixed loopback RTSP endpoint, no client URL or camera credentials. User picks one stream; no automatic camera changes.
+2. Stream worker: separate process, one decoder thread, latest-frame mailbox (capacity one, overwrite old frames), target FPS 2–10 (default 5), CPU OpenVINO first, optional GPU only when supported. Use source PTS + monotonic receive time, new track epoch on reconnect/discontinuity, suppress stale results, never derive speed from nominal FPS. Exponential capped reconnect; watchdog kills an unresponsive process; no direct connection to a camera.
+3. Tracking: existing three Intel FP16 models; class filters, normalized detections, ByteTrack IDs per class and epoch, configurable confirmation policy evaluated against short vehicle passages. No automatic actions or MQTT event emission. Track counts are not verified vehicle counts.
+4. Broker: admin-only start/status/stop; shared exclusive lock with AI LAB; bounded CPU threads and RSS guard, lease/heartbeat, explicit stop and cleanup. No unlimited retries on resource or inference failure. Runtime off at boot, no persistent footage, no raw RTSP URLs in API/logs. Stop on low RAM, heartbeat loss or lease expiry. No external API or credentials.
+5. UI: Neural Live inside AI LAB (camera/stream, CPU/GPU, model, FPS, confidence, classes, start/stop, preview, overlays, track IDs, state, actual FPS, inference ms, dropped frames and reconnects). Use a frame matched to detection results; do not overlay stale boxes over an asynchronous stream. Compare against Frigate without changing its configuration.
+6. CI: synthetic producer overflow, timestamp jumps, stale frames, class filters, reconnect/backoff, stop, owner isolation, job lock contention, real model on local RTSP fixture, authenticated HTTPS API and browser tests. Build both images, <=100 layers, signed sequential installer. Test isolated with no external network.
+7. Dell acceptance: test one authorized fixed camera, 30 min baseline comparison then 72 h stability; measure CPU/RAM, actual FPS, recording continuity, missed detections and false positives with labeled ground truth. If overloaded, lower FPS/choose lighter model or stop. No performance guarantee.
+ 
+### Initial development scope
+The first commit adds the streaming primitives and bounded developer worker plus deterministic tests. It does NOT integrate a start/stop service or change the installed app, enable cameras, or publish a release. The worker is an engineering prototype, not a production daemon; API, UI, authenticated ownership, shared job lock, hard watchdog and RTSP fixture tests are remaining release gates.
+ 
+### After 0.1.93
+- 0.1.94 SPEED TRACKER: fixed private authorized zone, four-point metric calibration, source timestamp validation, direction and line-crossing counts, independent speed reference. Disable on PTZ/zoom or stale tracks.
+- 0.1.95 NEURAL LEARNING: events and review, false positive/missed detection annotation, RF-DETR/YOLOX/optional Roboflow Inference comparison, local dataset export and MQTT Discovery with explicit enablement.
+- 0.2.x ALIEN NVR: independent recordings, index/history, playback, retention, storage and HA adapters; migrate one camera after regression.
+- 0.3.x INDEPENDENCE: retire Frigate only after verified feature parity and rollback.
+ 
 ## Outstanding
-Actual Dell installed version and health, GPU support, model weights and licenses, dependency resolution, recorded authorized test clips, existing Frigate config/detection baseline, end-to-end live benchmarks. The candidate contains integrated code; the installed stable version remains unchanged until signed publication.
+Confirm installed 0.1.92 health, actual Dell model latency/GPU support, real authorized test clips and baseline; 0.1.93 full broker/UI/live tests and signed release are not complete.
