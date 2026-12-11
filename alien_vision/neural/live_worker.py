@@ -78,7 +78,7 @@ def process(a):
         return {c:ByteTrackTracker(frame_rate=a.fps,track_activation_threshold=a.confidence) for c in a.classes}
     tr=trackers()
     worker=threading.Thread(target=decode,args=(stream_url(a.stream),mailbox,stop,stats),daemon=True)
-    started=time.monotonic();last=0.;last_report=0.;processed=0;last_preview=0.
+    started=time.monotonic();last=0.;last_report=0.;processed=0;last_preview=0.;last_fresh=started
     worker.start()
     try:
         while not stop.is_set() and time.monotonic()-started<a.seconds:
@@ -87,6 +87,8 @@ def process(a):
                 stop.wait(min(.1,1/a.fps-(now-last)));continue
             sample=mailbox.get(.25)
             now=time.monotonic()
+            if now-last_fresh>35:
+                raise RuntimeError("No fresh stream frames for 35 seconds")
             if sample is None:
                 if now-last_report>=1:
                     print(json.dumps({"state":stats["state"] if stats["state"]!="streaming" else "waiting","actual_fps":0,"frames":processed,"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":[],"tracks":[]}),flush=True)
@@ -116,6 +118,7 @@ def process(a):
             measured_fps=round((len(recent)-1)/max(.001,recent[-1]-recent[0]),2) if len(recent)>1 else None
             fresh=last_report-sample.received<=clock.max_age
             result={"state":"streaming" if fresh else "stale","source_pts_s":sample.pts,"epoch":clock.epoch,"inference_ms":ms,"frames":processed,"actual_fps":measured_fps,"initialization_ms":initialization_ms,"first_inference_ms":first_ms,"steady_p50_ms":round(float(np.percentile(latency,50)),2) if latency else None,"steady_p95_ms":round(float(np.percentile(latency,95)),2) if latency else None,"worker_cpu_percent":round(100*(time.process_time()-cpu_start)/max(.001,last_report-wall_start),1),"peak_rss_mib":round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1),"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":rows if fresh else [],"tracks":tracks if fresh else []}
+            if fresh:last_fresh=last_report
             if fresh and last_report-last_preview>=.5:
                 h,w=image.shape[:2];scale=min(1.,720/max(w,h))
                 preview=cv2.resize(image,(max(1,round(w*scale)),max(1,round(h*scale))))
@@ -125,6 +128,7 @@ def process(a):
                     result["preview_received"]=sample.received
                     last_preview=last_report
             print(json.dumps(result,allow_nan=False,separators=(",",":")),flush=True)
+        if processed==0 and not stop.is_set():raise RuntimeError("No decoded frames")
     finally:
         stop.set();mailbox.close();worker.join(timeout=6)
         if worker.is_alive(): raise RuntimeError("Decoder did not stop")

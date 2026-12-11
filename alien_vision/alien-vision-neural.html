@@ -15,10 +15,10 @@ label.track-choice{display:flex;flex-direction:row;align-items:center;justify-co
 <section><h2>4 · NEURAL LIVE</h2><p>Deteção contínua experimental numa câmara. Usa as definições da secção 1.</p><div class="row"><label>Stream associado<select id="live-stream"></select></label><label>Duração<select id="live-seconds"><option value="60">1 minuto</option><option value="300">5 minutos</option><option value="1800">30 minutos</option></select></label><button id="live-start" disabled>Iniciar NEURAL LIVE</button><button id="live-stop" disabled>Parar NEURAL LIVE</button></div><p id="live-status" role="status">Seleciona uma câmara.</p><div class="preview"><img id="live-preview" hidden alt="Frame analisado"><canvas id="live-overlay" hidden></canvas></div><div id="live-metrics" class="row"></div><p class="muted">Pré-visualização do frame analisado, até 2 imagens/s. Sessão limitada; sem arranque automático, gravação adicional ou alteração do Frigate.</p></section></main><script>
 "use strict";
 const $=id=>document.getElementById(id);
-let available=false,job=null,busy=false,source=null,sourceCamera="",kind="",url="",report=null,submitting=false,polling=false,history=[],benchRunning=false,benchCancelled=false,profileEpoch=0,catalog={},live=null,liveAvailable=false,livePolling=false,liveAction=false;
+let available=false,job=null,busy=false,source=null,sourceCamera="",kind="",url="",report=null,submitting=false,polling=false,history=[],benchRunning=false,benchCancelled=false,profileEpoch=0,profilePending=false,catalog={},live=null,liveAvailable=false,livePolling=false,liveAction=false;
 function status(s){$("status").textContent=s;}
 function state(){
- const running=busy||submitting||benchRunning||liveAction||live?.state==='running'||["uploading","running"].includes(job?.state);
+ const running=busy||submitting||benchRunning||profilePending||liveAction||live?.state==='running'||["uploading","running"].includes(job?.state);
  $("capture").disabled=!available||running||!$("camera").value;
  $("run").disabled=!available||running||!source;
  $("stop").disabled=job?.state!=="running"||submitting;
@@ -57,7 +57,7 @@ $("model").onchange=()=>{rebuildClasses();$("profile-status").textContent="Alter
 function selectedClasses(){return [...document.querySelectorAll(".classes input:checked")].map(e=>e.value)}
 function currentProfile(){return {model:$("model").value,device:$("device").value,confidence:Number($("confidence").value)/100,fps:Number($("fps").value),classes:selectedClasses()};}
 function applyProfile(p){$("model").value=p.model;$("device").value=p.device;$("confidence").value=Math.round(p.confidence*100);$("fps").value=p.fps;rebuildClasses(p.classes);}
-async function profile(action){const camera=$("camera").value;if(!camera)return;const epoch=++profileEpoch;try{const d=await api("/profile?camera="+encodeURIComponent(camera),action?{method:"PUT",headers:{"X-CSRF-Token":"1","Content-Type":"application/json"},body:JSON.stringify(action==="reset"?{reset:true}:currentProfile())}:{});if(epoch!==profileEpoch||camera!==$("camera").value)return;applyProfile(d.profile);$("profile-status").textContent=d.saved?"Configuração guardada.":"Valores padrão (não guardados).";}catch(e){if(epoch===profileEpoch)$("profile-status").textContent=e.message;}finally{state();}}
+async function profile(action){const camera=$("camera").value;if(!camera)return;const epoch=++profileEpoch;profilePending=true;state();try{const d=await api("/profile?camera="+encodeURIComponent(camera),action?{method:"PUT",headers:{"X-CSRF-Token":"1","Content-Type":"application/json"},body:JSON.stringify(action==="reset"?{reset:true}:currentProfile())}:{});if(epoch!==profileEpoch||camera!==$("camera").value)return;applyProfile(d.profile);$("profile-status").textContent=d.saved?"Configuração guardada.":"Valores padrão (não guardados).";}catch(e){if(epoch===profileEpoch)$("profile-status").textContent=e.message;}finally{if(epoch===profileEpoch)profilePending=false;state();}}
 $("save-profile").onclick=()=>profile("save");$("reset-profile").onclick=()=>profile("reset");
 function clearReport(){report=null;$("stats").textContent="Sem resultados.";$("objects").replaceChildren();$("overlay").hidden=true;}
 function showSource(blob,type,camera){
@@ -126,7 +126,7 @@ $("benchmark").onclick=async()=>{
 };
 $("refresh").onclick=()=>{refresh();refreshLive();};
 let livePacket=null;
-function hideLive(){livePacket=null;$("live-preview").hidden=true;$("live-overlay").hidden=true;}
+function hideLive(){livePacket=null;$("live-preview").removeAttribute("src");$("live-preview").hidden=true;$("live-overlay").hidden=true;}
 $("live-preview").onload=()=>{const im=$("live-preview"),c=$("live-overlay");if(!livePacket||!im.naturalWidth)return;c.width=im.naturalWidth;c.height=im.naturalHeight;c.hidden=false;const ctx=c.getContext("2d");ctx.strokeStyle="#31e68c";ctx.fillStyle="#31e68c";ctx.lineWidth=2;ctx.font="bold 13px system-ui";for(const o of livePacket.objects){const [x1,y1,x2,y2]=o.box;const x=x1*c.width,y=y1*c.height;ctx.strokeRect(x,y,(x2-x1)*c.width,(y2-y1)*c.height);ctx.fillText((classNames[o.class]||o.class)+" "+Math.round(o.confidence*100)+"%",x,Math.max(14,y-4));}};
 async function refreshLive(){
  if(livePolling)return;livePolling=true;const camera=$("camera").value;
@@ -135,7 +135,7 @@ async function refreshLive(){
  const m=live?.metrics||{};$("live-metrics").replaceChildren();
  for(const [k,v] of [["FPS reais",m.actual_fps],["Frames",m.frames],["Descartados",m.dropped],["Reconexões",m.reconnects],["Inicialização ms",m.initialization_ms],["1ª inferência ms",m.first_inference_ms],["P50 ms",m.steady_p50_ms],["P95 ms",m.steady_p95_ms],["CPU processo %",m.worker_cpu_percent],["RAM processo MiB",m.rss_mib],["RAM livre MiB",m.available_ram_mib],["Objetos",m.objects?.length]]){const el=document.createElement("span");el.textContent=k+": "+(v??"—");$("live-metrics").append(el);}
  $("live-status").textContent=live?.state==="running"?(live.camera+" · "+modelLabel(live.model)+" · "+live.device+" · "+({streaming:"Em direto",connecting:"A ligar",reconnecting:"A restabelecer",waiting:"À espera de frames",stale:"Frames atrasados"}[m.state]||"A iniciar")):live?.message||(!camera?"Seleciona uma câmara.":d.streams.length?"Motor pronto.":"Sem stream go2rtc associado.");
- if(live?.state==="running"&&live.preview?.jpeg&&/^[A-Za-z0-9+/=]+$/.test(live.preview.jpeg)){livePacket=live.preview;$("live-preview").hidden=false;$("live-overlay").hidden=true;$("live-preview").src="data:image/jpeg;base64,"+livePacket.jpeg;}else hideLive();
+ if(live?.state==="running"&&live.preview?.jpeg&&/^[A-Za-z0-9+/=]+$/.test(live.preview.jpeg)){if(livePacket?.preview_received!==live.preview.preview_received){livePacket=live.preview;$("live-preview").hidden=false;$("live-overlay").hidden=true;$("live-preview").src="data:image/jpeg;base64,"+livePacket.jpeg;}}else hideLive();
  }catch(e){liveAvailable=false;hideLive();$("live-status").textContent="Estado Live indisponível.";}finally{livePolling=false;state();}
 }
 $("live-stream").onchange=state;document.querySelector(".classes").addEventListener("change",state);
@@ -149,6 +149,6 @@ async function liveControl(action){
 $("live-start").onclick=()=>liveControl("start");$("live-stop").onclick=()=>liveControl("stop");
 $("download").onclick=()=>{if(!report)return;const a=document.createElement("a");const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));a.href=u;a.download="alien-neural-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $("tracks").onchange=render;$("image").onload=render;$("video").ontimeupdate=render;$("video").onseeked=render;$("video").onloadedmetadata=render;
-window.avNavigationState=()=>({busy:benchRunning||submitting||job?.state==="running"||job?.state==="uploading",dirty:[]});
+window.avNavigationState=()=>({busy:live?.state==="running"||benchRunning||submitting||job?.state==="running"||job?.state==="uploading",dirty:[]});
 refresh();refreshLive();setInterval(()=>{if(!submitting)refresh();},2000);setInterval(()=>{if(!liveAction)refreshLive();},1000);
 </script></body></html>

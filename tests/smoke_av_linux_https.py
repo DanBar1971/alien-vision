@@ -78,8 +78,73 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
             time.sleep(1)
         raise SystemExit("Neural job timeout")
 
+def neural_live_smoke(session):
+    # Only the disposable container has this synthetic camera and loopback source.
+    from pathlib import Path
+    camera="av_neural_fixture"
+    path="alien-vision/neural/live?camera="+camera
+    headers={"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"}
+    model="person-vehicle-bike-detection-2001"
+    prefs={"model":model,"device":"CPU","confidence":.45,"fps":5,"classes":["vehicle"]}
+    profile="alien-vision/neural/profile?camera="+camera
+    code,raw=request(session,HTTPS,profile,"PUT",prefs,headers)
+    check("Neural profile save",code,(200,))
+    assert json.loads(raw)["saved"]
+    code,raw=request(session,HTTPS,profile)
+    assert code==200 and json.loads(raw)["profile"]==prefs
+    code,raw=request(session,HTTPS,path)
+    assert code==200 and camera in json.loads(raw)["streams"]
+    ffmpeg=subprocess.check_output(["python3","/usr/local/ffmpeg/get_ffmpeg_path.py"],text=True).strip()
+    with tempfile.TemporaryDirectory() as work:
+        # Fixed test source, no user input, no remote network.
+        config=Path(work)/"fixture.yaml"
+        command=f"exec:{ffmpeg} -hide_banner -loglevel error -nostdin -re -f lavfi -i testsrc2=size=320x240:rate=10 -an -c:v libx264 -threads 1 -preset ultrafast -tune zerolatency -g 10 -rtsp_transport tcp -f rtsp {{output}}"
+        config.write_text("api:\n  listen: '127.0.0.1:11984'\nrtsp:\n  listen: '127.0.0.1:18554'\nwebrtc:\n  listen: ''\nstreams:\n  synthetic: "+json.dumps(command)+"\n")
+        server=subprocess.Popen(["/usr/local/go2rtc/bin/go2rtc","-config",str(config)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+        try:
+            import socket
+            for _ in range(50):
+                try:
+                    with socket.create_connection(("127.0.0.1",18554),timeout=.2):break
+                except OSError:time.sleep(.1)
+            else:raise SystemExit("Synthetic RTSP fixture failed to start")
+            body={"action":"start","camera":camera,"stream":camera,"seconds":30,"confirmed":True,**prefs}
+            check("Neural Live CSRF denied",request(session,HTTPS,"alien-vision/neural/live","POST",body,{"Origin":headers["Origin"]})[0],(400,401,403))
+            check("Neural Live start",request(session,HTTPS,"alien-vision/neural/live","POST",body,headers)[0],(202,))
+            check("Neural Live lock",request(session,HTTPS,"alien-vision/neural/live","POST",body,headers)[0],(409,))
+            deadline=time.monotonic()+26
+            while time.monotonic()<deadline:
+                code,raw=request(session,HTTPS,path)
+                assert code==200
+                job=json.loads(raw)["job"]
+                if job["state"]!="running":raise SystemExit("Live worker stopped: "+job["message"])
+                if job.get("preview") and job.get("metrics",{}).get("frames",0)>=3:
+                    assert job["preview"]["jpeg"] and job["metrics"]["initialization_ms"]>=0
+                    assert job["metrics"]["actual_fps"]>0
+                    print("PASS: real loopback RTSP, model, matched preview and metrics")
+                    break
+                time.sleep(.5)
+            else:raise SystemExit("No live preview in synthetic test")
+            check("Neural Live stop",request(session,HTTPS,"alien-vision/neural/live","POST",{"action":"stop"},headers)[0],(200,))
+            for _ in range(30):
+                code,raw=request(session,HTTPS,path)
+                job=json.loads(raw)["job"]
+                if job["state"]=="cancelled":
+                    assert "preview" not in job
+                    print("PASS: Live stopped, preview cleared");break
+                time.sleep(.5)
+            else:raise SystemExit("Live stop timed out")
+        finally:
+            import signal
+            try:os.killpg(server.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:server.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                os.killpg(server.pid,signal.SIGKILL);server.wait()
+    check("Neural profile reset",request(session,HTTPS,profile,"PUT",{"reset":True},headers)[0],(200,))
+
 anonymous = client()
-for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "plates", "ha-link", "lights", "patrol"):
+for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "neural/live", "plates", "ha-link", "lights", "patrol"):
     endpoint = "alien-vision/" + path
     check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
     check("internal HTTP denied " + path, request(anonymous, HTTP, endpoint)[0], (403,))
@@ -114,7 +179,7 @@ for role in ("admin", "viewer"):
     check("login isolated " + role, request(session, HTTPS, "login", "POST",
           {"user":username,"password":password}, {"X-CSRF-Token":"1"})[0], (200,))
     expected = (200,) if role == "admin" else (401, 403)
-    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "plates", "ha-link", "lights", "patrol"):
+    for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "neural/live", "plates", "ha-link", "lights", "patrol"):
         check(role + " " + path, request(session, HTTPS, "alien-vision/" + path)[0], expected)
     for endpoint in ("alien-vision/device-settings?camera=missing&section=image","alien-vision/ha-camera-controls?camera=missing"):
         check(role + " device controls scope",request(session, HTTPS, endpoint)[0],(400,) if role=="admin" else (401,403))
@@ -129,6 +194,7 @@ for role in ("admin", "viewer"):
         check("Neural runtime available",code,(200,))
         assert json.loads(raw)["available"] is True
         neural_job_smoke(session)
+        neural_live_smoke(session)
         check("invalid Neural input rejected",request(session,HTTPS,"alien-vision/neural/run?camera=missing&model=invalid&device=CPU&kind=snapshot&confidence=.45&fps=5&classes=vehicle","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,))
         check("HA link rejects invalid address", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"connect","value":{"host":"127.0.0.1","port":8123,"tls":False,"token":"not-a-real-credential","allow_http":True}}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))
         check("HA link CSRF denied", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"camera","value":{}}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))

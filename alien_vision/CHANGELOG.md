@@ -1,3 +1,9 @@
+## 0.1.93 — NEURAL LIVE (Linux AMD64)
+
+- Save and restore per-camera AI settings. Improved layout, detection feedback and model benchmark (initialization, first inference, repeated-frame p50/p95).
+- Add SSD MobileNet COCO candidate with 17 selectable categories including cars, motorcycles, dogs and cats; retain Intel specialist models. All run locally using OpenVINO and Supervision/ByteTrack.
+- Opt-in one-camera Neural Live, configured go2rtc stream only, 1–30 minute sessions, matched preview, measured FPS, inference latency, CPU/RAM, dropped frames and reconnects. Model stays loaded during session. Shared one-job lock, watchdog, stop and resource protections. No automatic startup or replacement of Frigate recordings. Real-world accuracy and sustained Dell load are not certified; RF-DETR and speed calibration remain pending.
+
 ## 0.1.92 — NEURAL AWAKENING (Linux AMD64)
  
 - New authenticated ALIEN AI LAB: choose a configured camera and capture its current native frame, or select a local MP4 (24 MiB, first 30 seconds). Choose one of three pinned Intel FP16 detection models, CPU or compatible GPU, confidence, FPS and vehicle/person/bike classes. Draw detection boxes and temporary track IDs, compare inference timing and export JSON.

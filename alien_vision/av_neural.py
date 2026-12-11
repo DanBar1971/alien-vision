@@ -233,7 +233,7 @@ def live_status(owner,config,camera):
     with LOCK:
         clean_expired()
         result={"available":available() and (ROOT/"live_worker.py").is_file(),"streams":camera_streams(config,camera),"job":None}
-        if JOB and JOB["kind"]=="live" and JOB["owner"]==owner:
+        if JOB and JOB.get("kind")=="live" and JOB["owner"]==owner:
             result["job"]={k:JOB[k] for k in ("id","state","camera","model","device","message","stream")}
             if JOB["state"]=="running":
                 result["job"]["metrics"]=JOB.get("metrics",{})
@@ -243,9 +243,9 @@ def live_status(owner,config,camera):
 
 def start_live(owner,config,body):
     keys={"action","camera","stream","model","device","confidence","fps","classes","seconds","confirmed"}
-    if set(body)!=keys or body["action"]!="start" or body["confirmed"] is not True:raise ValueError("Confirma a sessão experimental.")
+    if not isinstance(body,dict) or set(body)!=keys or body["action"]!="start" or body["confirmed"] is not True:raise ValueError("Confirma a sessão experimental.")
     camera,stream=body["camera"],body["stream"]
-    if stream not in camera_streams(config,camera):raise ValueError("Stream não associado à câmara.")
+    if not isinstance(stream,str) or stream not in camera_streams(config,camera):raise ValueError("Stream não associado à câmara.")
     if type(body["seconds"]) is not int or not 10<=body["seconds"]<=1800:raise ValueError("Duração inválida.")
     if type(body["fps"]) is not int or type(body["confidence"]) not in (int,float) or not isinstance(body["classes"],list) or not all(isinstance(c,str) for c in body["classes"]):raise ValueError("Parâmetros inválidos.")
     if not (ROOT/"live_worker.py").is_file():raise ValueError("Motor Live indisponível.")

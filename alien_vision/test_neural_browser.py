@@ -12,9 +12,27 @@ with sync_playwright() as p:
     errors=[]; requests=[]; state={"job":None}
     page.on("pageerror",lambda e:errors.append(str(e)))
     page.route("**/alien-vision-neural.html",lambda r:r.fulfill(body=html,content_type="text/html; charset=utf-8"))
+    profiles={};live={"job":None}
     def api(route):
         req=route.request
-        if "/run?" in req.url:
+        if "/profile?" in req.url:
+            camera=req.url.split("camera=")[1]
+            default={"model":model,"device":"CPU","confidence":.45,"fps":5,"classes":["vehicle","person","bike"]}
+            if req.method=="PUT":
+                value=req.post_data_json
+                if value=={"reset":True}:profiles.pop(camera,None)
+                else:profiles[camera]=value
+            route.fulfill(json={"saved":camera in profiles,"profile":profiles.get(camera,default)})
+        elif "/live" in req.url:
+            if req.method=="POST":
+                body=req.post_data_json
+                if body["action"]=="start":
+                    assert body["stream"]=="Norte_sub" and body["confirmed"]
+                    live["job"]={"id":"live1","state":"running","camera":"Norte","model":model,"device":"CPU","metrics":{"state":"streaming","actual_fps":4.9,"frames":10,"dropped":3,"rss_mib":200},"preview":{"jpeg":raw,"preview_received":1,"objects":[{"class":"vehicle","confidence":.9,"box":[.1,.2,.6,.7]}]}}
+                else:live["job"]={"state":"cancelled","message":"Sessão parada."}
+                route.fulfill(status=202 if body["action"]=="start" else 200,json={"accepted":True})
+            else:route.fulfill(json={"available":True,"streams":["Norte_sub"] if "camera=Norte" in req.url else [],"job":live["job"]})
+        elif "/run?" in req.url:
             requests.append(req.url)
             assert req.method=="POST" and req.headers.get("x-csrf-token")=="1"
             state["job"]={"id":"run1","state":"complete","message":"Análise concluída","model":model,"summary":{"frames":1}}
@@ -32,6 +50,11 @@ with sync_playwright() as p:
     jpeg=base64.b64decode(raw)
     page.route("**/api/Norte/latest.jpg?*",lambda r:r.fulfill(body=jpeg,content_type="image/jpeg"))
     page.locator("#camera").select_option("Norte")
+    expect(page.locator("#profile-status")).to_contain_text("Valores padrão")
+    page.locator("#fps").fill("7")
+    page.locator("#save-profile").click()
+    expect(page.locator("#profile-status")).to_contain_text("Configuração guardada")
+    assert profiles["Norte"]["fps"]==7
     page.get_by_role("button",name="Capturar imagem da câmara").click()
     expect(page.locator("#source")).to_contain_text("Norte")
     page.get_by_role("button",name="Analisar",exact=True).click()
@@ -39,6 +62,13 @@ with sync_playwright() as p:
     expect(page.locator("#objects")).to_contain_text("VEÍCULO 95%")
     expect(page.locator("#download")).to_be_enabled()
     assert len(requests)==1 and "camera=Norte" in requests[0]
+    expect(page.locator("#live-stream")).to_have_value("Norte_sub")
+    page.locator("#live-start").click()
+    expect(page.locator("#live-status")).to_contain_text("Em direto")
+    expect(page.locator("#live-metrics")).to_contain_text("FPS reais: 4.9")
+    expect(page.locator("#live-preview")).to_be_visible()
+    page.locator("#live-stop").click()
+    expect(page.locator("#live-status")).to_contain_text("Sessão parada.")
     page.locator("#camera").select_option("Sul")
     expect(page.locator("#run")).to_be_disabled()
     page.get_by_role("button",name="Capturar imagem da câmara").click()

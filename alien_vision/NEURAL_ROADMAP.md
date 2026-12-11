@@ -1,5 +1,5 @@
 # ALIEN VISION — NEURAL EVOLUTION
-Candidate 0.1.93-dev.2 | baseline signed Linux 0.1.92 | 2026-12-11
+Candidate 0.1.93-rc.1 | baseline signed Linux 0.1.92 | 2026-12-11
 
 Goal: independent local-first NVR; preserve user investment (camera profiles, PTZ, talk/listen, history, HA/MQTT, gateway, recordings). Never claim perfect recognition. Replace Frigate by verified subsystems, not a big-bang rewrite.
 
@@ -100,3 +100,6 @@ Confirm NVR recording continuity, steady-state Dell latency and accuracy with re
 
 ## 0.1.93-dev.3
 Live start/stop/status API, configured go2rtc stream allowlist, shared exclusive broker, bounded 1–30 minute sessions, watchdog and matched preview implemented in candidate. Full RTSP fixture, authenticated end-to-end, resource validation and release gates pending. RF-DETR Nano remains a priority comparison candidate, not replaced by SSD; evaluate local verified ONNX export via OpenVINO and preserve Supervision/ByteTrack interface. No claim of RF-DETR runtime yet.
+
+## 0.1.93 release candidate
+Candidate CI passed on 2dd523e28604a5acec26b69f43348f74fc05f1fd, including real COCO CPU synthetic inference. Add browser coverage for profile save and live start/stop, and require an authenticated real RTSP test with a generated local test pattern in an isolated Docker container. Stop after 35 s without fresh frames, retain bounded sessions. No real camera access or accuracy claim. RF-DETR remains pending. Release is conditional on full CI and signing.
