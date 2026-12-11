@@ -1,3 +1,11 @@
+## 0.1.94 — FIELD RELIABILITY (Linux AMD64)
+
+- Live tracking IDs and persistent, media-free aggregate reports, including final metrics after stop, report export and session history. Diagnostic codes distinguish initialization, inference, media, timeout and memory protection errors; no silent device switch.
+- Save latest benchmark results per camera/model/device, including failures. Publish GPU and Neural metrics to the configured MQTT broker, with a new standalone alien/telemetry topic. Existing stats retained unchanged. HIVE consumer and Dell hardware telemetry require field validation.
+- Neural IA camera settings shared with AI LAB. Physical capability profiles verified by server readback, clearer stored/manual state and accessible save control. Browser-local control visibility remains separate from physical declarations.
+- HD face mode prefers a corroborated high-resolution crop, otherwise uses the original economic path without weakening its thresholds. Add current diagnostic refresh and JSON export. Existing face library and recorder unchanged; real recognition still requires Dell validation.
+- Speed tracker calibration and RF-DETR remain on the roadmap; no uncalibrated speed estimates or automatic live activation in this release.
+
 ## 0.1.93 — NEURAL LIVE (Linux AMD64)
 
 - Save and restore per-camera AI settings. Improved layout, detection feedback and model benchmark (initialization, first inference, repeated-frame p50/p95).
