@@ -149,4 +149,8 @@ COPY test_face_hd_image.py /tmp/test_face_hd_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_face_hd_image.py && rm /tmp/test_face_hd_image.py
 COPY test_tapo_enroll_image.py /tmp/test_tapo_enroll_image.py
 RUN PYTHONPATH=/opt/frigate python3 /tmp/test_tapo_enroll_image.py && rm /tmp/test_tapo_enroll_image.py
+COPY patch_mqtt_stats_retain.py test_mqtt_stats_retain.py /tmp/
+RUN python3 /tmp/test_mqtt_stats_retain.py && python3 /tmp/patch_mqtt_stats_retain.py \
+    && python3 -m py_compile /opt/frigate/frigate/comms/dispatcher.py \
+    && rm /tmp/patch_mqtt_stats_retain.py /tmp/test_mqtt_stats_retain.py
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]

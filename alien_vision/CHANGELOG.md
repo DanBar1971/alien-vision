@@ -1,3 +1,7 @@
+## 0.1.90 — MQTT retained statistics
+
+- Retain only the existing Frigate `stats` message, so new HIVE DIRECT subscribers immediately receive the last published statistics. Other topics keep their previous retention behavior. Consumer must validate timestamp; retained data is not proof of liveness. Existing MQTT prefix, interval, credentials and camera configuration remain unchanged. Set `mqtt.stats_interval: 15` in the existing configuration if desired; no automatic configuration overwrite.
+
 ## 0.1.89 — Native Tuya and Xiaomi camera controls (Linux)
 
 - Tuya: TinyTuya 1.21.2 local authenticated IPC query, encrypted credentials scoped to administrator and configured camera IP, standard typed DP settings with explicit mapping confirmation and expected-value/readback checks. No generic DP writes, no privacy, recording, formatting, motor or reset writes. Speaker volume is read-only until per-model range is validated; sound playback and two-way talk are not newly implemented.
