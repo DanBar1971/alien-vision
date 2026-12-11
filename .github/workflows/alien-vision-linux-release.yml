@@ -71,6 +71,7 @@ jobs:
       - run: python alien_vision/test_mqtt_stats_retain.py
       - run: python alien_vision/test_camera_profiles.py
       - run: python alien_vision/test_face_hd_fallback.py
+      - run: python alien_vision/test_face_lab.py
       - run: python -m unittest discover -s alien_vision/tests -p test_nexo_health.py
       - run: python alien_vision/test_vendor_control.py
       - run: python alien_vision/test_vendor_control_browser.py

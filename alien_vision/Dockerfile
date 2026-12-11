@@ -18,7 +18,7 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_import.py' '/opt/frigate/frigate/api/av_import.py' ) \
     && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_camera_enroll.py' '/opt/frigate/frigate/api/av_camera_enroll.py' ) \
     && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_update.py' '/opt/frigate/frigate/api/av_update.py' ) \
-    && ( mkdir -p '/opt/frigate/frigate/api/' && cp -a --no-preserve=ownership '/av-build-context/av_face_hd.py' '/av-build-context/av_face_settings.py' '/opt/frigate/frigate/api/' ) \
+    && ( mkdir -p '/opt/frigate/frigate/api/' && cp -a --no-preserve=ownership '/av-build-context/av_face_hd.py' '/av-build-context/av_face_settings.py' '/av-build-context/av_face_lab.py' '/opt/frigate/frigate/api/' ) \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/patch_face_hd.py' '/tmp/patch_face_hd.py' ) \
     && ( python3 /tmp/patch_face_hd.py && rm /tmp/patch_face_hd.py  && python3 -m py_compile /opt/frigate/frigate/api/av_face_hd.py /opt/frigate/frigate/api/av_face_settings.py /opt/frigate/frigate/data_processing/real_time/face.py ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-update.html' '/opt/frigate/web/alien-vision-update.html' ) \

@@ -2,6 +2,12 @@
 from pathlib import Path
 
 ANCHOR = '                self.requestor.send_data("stats", json.dumps(stats))'
+BEFORE = """                try:
+                    from frigate.api.av_nexo_health import augment_intel_gpu
+                    augment_intel_gpu(self.config, stats)
+                except Exception:
+                    logger.warning("ALIEN VISION Intel GPU collection unavailable")
+"""
 HOOK = """
                 try:
                     from frigate.api.av_monitor import capture
@@ -17,7 +23,7 @@ HOOK = """
 def patch(source):
     if source.count(ANCHOR) != 1 or "av_nexo_health" in source:
         raise ValueError("Unexpected Frigate stats emitter; refusing patch")
-    return source.replace(ANCHOR, ANCHOR + HOOK, 1)
+    return source.replace(ANCHOR, BEFORE + ANCHOR + HOOK, 1)
 
 if __name__ == "__main__":
     path = Path("/opt/frigate/frigate/stats/emitter.py")

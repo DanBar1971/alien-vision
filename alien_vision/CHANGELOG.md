@@ -1,3 +1,10 @@
+## 0.1.95 — FACE LAB & TELEMETRY (Linux AMD64)
+
+- Local bounded JPEG/PNG and MP4/MPG/MPEG/TS diagnostic through existing face engine; aggregate results only, no enrollment or event changes. Live facial processing diagnostic counters in both modes. Actual face recognition on Dell remains unverified.
+- Fix Neural received-frame counter; add session FPS, decoder errors, stall duration/count, last-frame age, stale frames. Distinguish MP4 and Live tracking controls.
+- Collect available Intel DRM statistics independently of camera acceleration; normalize GPU device names and decode/encode readings. No forced hardware settings or privilege increase. HIVE 0.2.11 consumes the new topic; real GPU metrics depend on device counters.
+- Preserve recorder, library, profiles and signed update/rollback. Speed calibration and RF-DETR remain pending. Full FFmpeg log monitoring remains planned.
+
 ## 0.1.94 — FIELD RELIABILITY (Linux AMD64)
 
 - Live tracking IDs and persistent, media-free aggregate reports, including final metrics after stop, report export and session history. Diagnostic codes distinguish initialization, inference, media, timeout and memory protection errors; no silent device switch.

@@ -38,6 +38,27 @@ def check(label, actual, expected):
         raise SystemExit(f"{label}: HTTP {actual}, expected {expected}")
     print(f"PASS: {label} ({actual})")
 
+def face_lab_media_smoke():
+    from pathlib import Path
+    from frigate.api.av_face_lab import sample_media, analyze
+    ffmpeg=subprocess.check_output(["python3","/usr/local/ffmpeg/get_ffmpeg_path.py"],text=True).strip()
+    with tempfile.TemporaryDirectory() as work:
+        for ext,kind,codec in [("jpg","image/jpeg","mjpeg"),("png","image/png","png"),("mp4","video/mp4","mpeg4"),("mpg","video/mpeg","mpeg2video"),("ts","video/mp2t","mpeg2video")]:
+            path=Path(work)/("synthetic."+ext)
+            cmd=[ffmpeg,"-nostdin","-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x240:rate=25","-threads","1","-c:v",codec]
+            cmd+=["-frames:v","1"] if kind.startswith("image/") else ["-t","6"]
+            subprocess.run(cmd+[str(path)],check=True,timeout=20)
+            data=path.read_bytes()
+            rows=sample_media(data,kind,ffmpeg)
+            assert 1<=len(rows)<=6 and all(x.startswith(bytes((255,216))) for x in rows)
+            if not kind.startswith("image/"):assert len(rows)>=2
+            # The disposable container has no face library. Exercise media and
+            # diagnostic contract using a mock no-face response, not identity inference.
+            report=analyze(data,kind,ffmpeg,lambda _:{"success":False,"message":"No face was detected."})
+            assert report["samples_tested"]==len(rows)
+            assert all(x["state"]=="no_face" for x in report["results"])
+            print("PASS: Face Lab real "+ext+" decoding and diagnostic contract (mock face engine)")
+
 def neural_job_smoke(session):
     # Synthetic local MP4 only. This exercises the actual authenticated HTTP
     # broker, process isolation, real model, decoder, tracker and result lifecycle.
@@ -121,6 +142,7 @@ def neural_live_smoke(session):
                 if job.get("preview") and job.get("metrics",{}).get("frames",0)>=3:
                     assert job["preview"]["jpeg"] and job["metrics"]["initialization_ms"]>=0
                     assert job["metrics"]["actual_fps"]>0
+                    assert job["metrics"]["received_frames"]>=job["metrics"]["frames"]>0
                     print("PASS: real loopback RTSP, model, matched preview and metrics")
                     break
                 time.sleep(.5)
@@ -146,6 +168,8 @@ def neural_live_smoke(session):
     check("Neural profile reset",request(session,HTTPS,profile,"PUT",{"reset":True},headers)[0],(200,))
 
 anonymous = client()
+check("anonymous Face Lab denied",request(anonymous, HTTPS, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
+check("internal Face Lab denied",request(anonymous, HTTP, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1"})[0],(403,))
 for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "neural/live", "plates", "ha-link", "lights", "patrol"):
     endpoint = "alien-vision/" + path
     check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
@@ -191,12 +215,14 @@ for role in ("admin", "viewer"):
     check(role + " invalid vendor native rejected", request(session, HTTPS, "alien-vision/vendor-native", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo native rejected", request(session, HTTPS, "alien-vision/tapo-native", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo enrollment rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo/add", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
+    check(role+" Face Lab rejects invalid/disabled request",request(session, HTTPS, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,) if role=="admin" else (401,403))
     if role == "admin":
         code,raw=request(session,HTTPS,"alien-vision/neural")
         check("Neural runtime available",code,(200,))
         assert json.loads(raw)["available"] is True
         neural_job_smoke(session)
         neural_live_smoke(session)
+        face_lab_media_smoke()
         check("invalid Neural input rejected",request(session,HTTPS,"alien-vision/neural/run?camera=missing&model=invalid&device=CPU&kind=snapshot&confidence=.45&fps=5&classes=vehicle","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,))
         check("HA link rejects invalid address", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"connect","value":{"host":"127.0.0.1","port":8123,"tls":False,"token":"not-a-real-credential","allow_http":True}}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))
         check("HA link CSRF denied", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"camera","value":{}}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))

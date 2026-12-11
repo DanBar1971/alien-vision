@@ -38,7 +38,7 @@ REPORT_PATH=Path('/config/av-neural-reports.json')
 TELEMETRY_PATH=Path('/tmp/av-neural-telemetry.json')
 BENCHMARK_PATH=Path('/config/av-neural-benchmarks.json')
 BENCHMARK_KEYS=('frames','initialization_ms','first_inference_ms','mean_inference_ms','steady_samples','steady_p50_ms','steady_p95_ms','wall_seconds')
-METRIC_KEYS=('frames','actual_fps','dropped','reconnects','initialization_ms','first_inference_ms','inference_ms','steady_p50_ms','steady_p95_ms','worker_cpu_percent','rss_mib','peak_rss_mib','available_ram_mib','received_frames','objects_count','tracks_count')
+METRIC_KEYS=('frames','actual_fps','dropped','reconnects','initialization_ms','first_inference_ms','inference_ms','steady_p50_ms','steady_p95_ms','worker_cpu_percent','rss_mib','peak_rss_mib','available_ram_mib','received_frames','objects_count','tracks_count','decoder_errors','stall_count','stall_seconds','seconds_since_frame','session_fps','stale_frames')
 
 
 

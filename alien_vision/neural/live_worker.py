@@ -45,10 +45,11 @@ def decode(url,mailbox,stop,stats):
                     if pts is not None and not math.isfinite(pts): continue
                     stats["state"]="streaming"
                     stats["received"]+=1
+                    stats["last_received"]=time.monotonic()
                     if not mailbox.put(Sample(frame,time.monotonic(),pts,generation)): return
         except Exception:
             # Never include transport errors which could contain private URLs.
-            pass
+            stats["decoder_errors"]+=1
         mailbox.clear()
         if stop.is_set(): break
         stats["reconnects"]+=1
@@ -75,13 +76,16 @@ def process(a):
         signal.signal(sig,lambda *_:stop.set())
     mailbox=LatestFrame()
     clock=TrackClock()
-    stats={"state":"starting","received":0,"reconnects":0}
+    stats={"state":"starting","received":0,"reconnects":0,"decoder_errors":0,"last_received":None}
     def trackers():
         return {c:ByteTrackTracker(frame_rate=a.fps,track_activation_threshold=a.confidence) for c in a.classes}
     tr=trackers()
     worker=threading.Thread(target=decode,args=(stream_url(a.stream),mailbox,stop,stats),daemon=True)
     started=time.monotonic();last=0.;last_report=0.;processed=0;last_preview=0.;last_fresh=started
     worker.start()
+    stall_started=None;stall_count=0;stall_seconds=0.;stale_frames=0
+    def health(now):
+        return {"decoder_errors":stats["decoder_errors"],"stall_count":stall_count,"stall_seconds":round(stall_seconds+(now-stall_started if stall_started is not None else 0),2),"seconds_since_frame":round(max(0,now-(stats["last_received"] or started)),2),"session_fps":round(processed/max(.001,now-started),2),"stale_frames":stale_frames}
     try:
         while not stop.is_set() and time.monotonic()-started<a.seconds:
             now=time.monotonic()
@@ -89,15 +93,18 @@ def process(a):
                 stop.wait(min(.1,1/a.fps-(now-last)));continue
             sample=mailbox.get(.25)
             now=time.monotonic()
+            gap=now-(stats["last_received"] or started)
+            if gap>=2 and stall_started is None:stall_started=now;stall_count+=1
+            elif gap<2 and stall_started is not None:stall_seconds+=now-stall_started;stall_started=None
             if now-last_fresh>35:
                 save_error(a,"no_frames");raise RuntimeError("No fresh stream frames for 35 seconds")
             if sample is None:
                 if now-last_report>=1:
-                    print(json.dumps({"state":stats["state"] if stats["state"]!="streaming" else "waiting","actual_fps":0,"frames":processed,"received_frames":stats["received"],"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":[],"tracks":[]}),flush=True)
+                    print(json.dumps({"state":stats["state"] if stats["state"]!="streaming" else "waiting","actual_fps":0,**health(now),"frames":processed,"received_frames":stats["received"],"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":[],"tracks":[]}),flush=True)
                     last_report=now
                 continue
             accepted,reset=clock.observe(sample,now)
-            if not accepted: continue
+            if not accepted: stale_frames+=1;continue
             if reset: tr=trackers()
             last=now
             image=sample.frame.to_ndarray(format="bgr24")
@@ -121,7 +128,7 @@ def process(a):
             while recent and last_report-recent[0]>10:recent.popleft()
             measured_fps=round((len(recent)-1)/max(.001,recent[-1]-recent[0]),2) if len(recent)>1 else None
             fresh=last_report-sample.received<=clock.max_age
-            result={"state":"streaming" if fresh else "stale","source_pts_s":sample.pts,"epoch":clock.epoch,"inference_ms":ms,"frames":processed,"actual_fps":measured_fps,"initialization_ms":initialization_ms,"first_inference_ms":first_ms,"steady_p50_ms":round(float(np.percentile(latency,50)),2) if latency else None,"steady_p95_ms":round(float(np.percentile(latency,95)),2) if latency else None,"worker_cpu_percent":round(100*(time.process_time()-cpu_start)/max(.001,last_report-wall_start),1),"peak_rss_mib":round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1),"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":rows if fresh else [],"tracks":tracks if fresh else []}
+            result={"state":"streaming" if fresh else "stale",**health(last_report),"source_pts_s":sample.pts,"epoch":clock.epoch,"inference_ms":ms,"frames":processed,"actual_fps":measured_fps,"initialization_ms":initialization_ms,"first_inference_ms":first_ms,"steady_p50_ms":round(float(np.percentile(latency,50)),2) if latency else None,"steady_p95_ms":round(float(np.percentile(latency,95)),2) if latency else None,"worker_cpu_percent":round(100*(time.process_time()-cpu_start)/max(.001,last_report-wall_start),1),"peak_rss_mib":round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,1),"received_frames":stats["received"],"dropped":mailbox.dropped,"reconnects":stats["reconnects"],"objects":rows if fresh else [],"tracks":tracks if fresh else []}
             if fresh:last_fresh=last_report
             if fresh and last_report-last_preview>=.5:
                 h,w=image.shape[:2];scale=min(1.,720/max(w,h))
