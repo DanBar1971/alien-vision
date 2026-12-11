@@ -161,8 +161,8 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
 RUN --mount=type=bind,source=.,target=/av-build-context \
     if [ "$AV_STANDALONE" = 1 ] && [ "$BUILD_ARCH" = amd64 ]; then \
         mkdir -p /opt/av-neural && cp -a /av-build-context/neural/. /opt/av-neural/ && \
-        python3 -m pip install --no-cache-dir --target /opt/av-neural/deps -r /opt/av-neural/requirements.txt && \
+        python3 -m pip install --no-cache-dir --ignore-installed --target /opt/av-neural/deps -r /opt/av-neural/requirements.txt && \
         python3 /opt/av-neural/provision.py /opt/av-neural/models && \
-        PYTHONPATH=/opt/av-neural/deps python3 -m unittest discover -s /opt/av-neural -p 'test_*.py'; \
+        AV_NEURAL_TEST_MODELS=/opt/av-neural/models PYTHONPATH=/opt/av-neural/deps python3 -m unittest discover -s /opt/av-neural -p 'test_*.py'; \
     fi
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]

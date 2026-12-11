@@ -39,6 +39,9 @@ for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "s
     endpoint = "alien-vision/" + path
     check("unauthenticated " + path, request(anonymous, HTTPS, endpoint)[0], (401, 403))
     check("internal HTTP denied " + path, request(anonymous, HTTP, endpoint)[0], (403,))
+for path in ("neural/run","neural/cancel"):
+    check("anonymous Neural write denied "+path, request(anonymous, HTTPS, "alien-vision/"+path,"POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
+    check("internal Neural write denied "+path, request(anonymous, HTTP, "alien-vision/"+path,"POST",{},{"X-CSRF-Token":"1"})[0],(403,))
 check("spoofed role denied", request(anonymous, HTTPS, "alien-vision/ptz",
       headers={"Remote-Role":"admin", "Remote-User":"admin"})[0], (401, 403))
 for endpoint in ("alien-vision/device-settings?camera=missing&section=image","alien-vision/ha-camera-controls?camera=missing"):
@@ -78,6 +81,10 @@ for role in ("admin", "viewer"):
     check(role + " invalid Tapo native rejected", request(session, HTTPS, "alien-vision/tapo-native", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo enrollment rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo/add", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     if role == "admin":
+        code,raw=request(session,HTTPS,"alien-vision/neural")
+        check("Neural runtime available",code,(200,))
+        assert json.loads(raw)["available"] is True
+        check("invalid Neural input rejected",request(session,HTTPS,"alien-vision/neural/run?camera=missing&model=invalid&device=CPU&kind=snapshot&confidence=.45&fps=5&classes=vehicle","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,))
         check("HA link rejects invalid address", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"connect","value":{"host":"127.0.0.1","port":8123,"tls":False,"token":"not-a-real-credential","allow_http":True}}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))
         check("HA link CSRF denied", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"camera","value":{}}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))
         check("invalid patrol camera rejected", request(session, HTTPS, "alien-vision/patrol", "POST", {"camera":"missing","enabled":True}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))

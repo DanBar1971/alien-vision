@@ -885,10 +885,10 @@ import asyncio as av_neural_asyncio
 from frigate.api import av_neural
 
 @router.get("/alien-vision/neural", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_neural_status(request: AVRequest):
+def alien_vision_neural_status(request: AVRequest, result: bool = False):
     if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
-    return JSONResponse(content=av_neural.public(request.headers.get("remote-user"),request.app.frigate_config.cameras),headers={"Cache-Control":"no-store"})
+    return JSONResponse(content=av_neural.public(request.headers.get("remote-user"),request.app.frigate_config.cameras,result),headers={"Cache-Control":"no-store"})
 
 @router.post("/alien-vision/neural/run", dependencies=[Depends(require_role(["admin"]))])
 async def alien_vision_neural_run(request: AVRequest,camera: str,model: str,device: str,kind: str,confidence: float,fps: int,classes: str):

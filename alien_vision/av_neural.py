@@ -39,14 +39,15 @@ def clean_expired():
     if JOB and JOB["state"] not in ("uploading","running") and time.monotonic()-JOB["finished"]>TTL:
         JOB=None
 
-def public(owner,cameras):
+def public(owner,cameras,include_result=False):
     with LOCK:
         clean_expired()
         result={"available":available(),"models":list(MODEL_NAMES),"cameras":sorted(cameras),"classes":list(CLASSES),"max_video_mib":24}
         if JOB and JOB["owner"]==owner:
             result["job"]={k:JOB[k] for k in ("id","state","camera","model","kind","device","message")}
             if JOB["state"]=="complete":
-                result["job"]["result"]=JOB["result"]
+                result["job"]["summary"]=JOB["result"]["summary"]
+                if include_result: result["job"]["result"]=JOB["result"]
         else:
             result["job"]=None
             result["busy"]=bool(JOB and JOB["state"] in ("uploading","running"))
@@ -57,6 +58,8 @@ def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras):
     validate(camera,model,device,kind,confidence,fps,classes,cameras)
     if not owner: raise ValueError("Administrador autenticado necessário.")
     if not available(): raise ValueError("Motor Neural indisponível neste equipamento.")
+    free=memory_kib("/proc/meminfo","MemAvailable")
+    if free is not None and free<768*1024: raise RuntimeError("Memória disponível insuficiente.")
     with LOCK:
         clean_expired()
         if JOB and JOB["state"] in ("uploading","running"):
@@ -64,7 +67,14 @@ def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras):
         fd=os.open("/tmp/av-neural-job.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
         try:
             fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            folder=Path(tempfile.mkdtemp(prefix="av-neural-"))
+            work=Path("/tmp/av-neural-work")
+            work.mkdir(mode=0o700,exist_ok=True)
+            if work.is_symlink() or work.stat().st_uid!=os.getuid() or work.stat().st_mode & 0o077:
+                raise RuntimeError("Unsafe workspace")
+            for stale in work.iterdir():
+                if stale.name.startswith("job-") and stale.is_dir() and not stale.is_symlink():
+                    shutil.rmtree(stale)
+            folder=Path(tempfile.mkdtemp(prefix="job-",dir=work))
         except BaseException:
             os.close(fd)
             raise
@@ -81,6 +91,29 @@ def finish(job,state,message,result=None):
             job["fd"]=None
         job.update(state=state,message=message,result=result,proc=None,finished=time.monotonic())
 
+def memory_kib(path,key):
+    try:
+        for line in Path(path).read_text().splitlines():
+            if line.startswith(key+":"):
+                return int(line.split()[1])
+    except (OSError,ValueError,IndexError):
+        pass
+    return None
+
+def guarded_wait(proc):
+    deadline=time.monotonic()+180
+    while True:
+        try:
+            return proc.wait(timeout=.5)
+        except subprocess.TimeoutExpired:
+            rss=memory_kib(f"/proc/{proc.pid}/status","VmRSS")
+            free=memory_kib("/proc/meminfo","MemAvailable")
+            if time.monotonic()>=deadline or (rss is not None and rss>1280*1024) or (free is not None and free<512*1024):
+                try: os.killpg(proc.pid,signal.SIGKILL)
+                except ProcessLookupError: pass
+                proc.wait()
+                return -1
+
 def worker(job):
     try:
         # Fixed argv only; isolated packages do not touch the main NVR Python environment.
@@ -96,12 +129,7 @@ def worker(job):
             proc=subprocess.Popen(command,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL,start_new_session=True)
             job["proc"]=proc
-        try:
-            code=proc.wait(timeout=180)
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid,signal.SIGKILL)
-            proc.wait()
-            code=-1
+        code=guarded_wait(proc)
         with LOCK:
             if job.get("cancel"):
                 finish(job,"cancelled","Análise cancelada.")

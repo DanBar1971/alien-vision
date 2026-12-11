@@ -1,5 +1,5 @@
 # ALIEN VISION — NEURAL EVOLUTION
-Candidate 0.1.92-dev.1 | baseline signed Linux 0.1.91 | 2026-12-11
+Candidate 0.1.92-dev.2 | baseline signed Linux 0.1.91 | 2026-12-11
 
 Goal: independent local-first NVR; preserve user investment (camera profiles, PTZ, talk/listen, history, HA/MQTT, gateway, recordings). Never claim perfect recognition. Replace Frigate by verified subsystems, not a big-bang rewrite.
 
@@ -42,5 +42,12 @@ The user approved a modular, local-first approach using Roboflow open-source com
 ## Update Center contract
 Read from actual .github/workflows/alien-vision-linux-release.yml and scripts/upgrade-alien-vision-0191.sh. The production branch remains untouched. Next signed release must use a version-specific installer with OLD=alien-vision-local:0.1.91, NEW=alien-vision-local:0.1.92, SOURCE pinned to the tested source commit (no later differences under alien_vision or tests). Update config.yaml only when the release candidate is ready. Ensure exact version checks and preserve Compose/volumes/credentials, backup cold config, build candidate with layer count <=100, run isolated HTTPS smoke and full regression; fail closed and rollback. Add neural unit/dependency and UI tests into production checks before signing. Publish the exact three existing assets: alien-vision-linux-manifest.json, alien-vision-linux-manifest.sig, alien-vision-linux-upgrade.sh. Sign via existing protected environment; never copy or expose signing key. Do not mark this candidate as stable; no manual ZIP or SSH for routine installation. No automatic live detector activation; user chooses camera after install.
 
+## Integrated candidate 0.1.92-dev.2
+- Added authenticated standalone AMD64 AI LAB, selected-camera snapshot and 24 MiB local MP4 (first 30 s, up to 300 frames), class selection, CPU/GPU selection, confidence, overlays and JSON reports. Existing go2rtc/Frigate capture is unchanged. This is on-demand, not live replacement.
+- Provision pinned Intel FP16 artifacts from official manifests; verify sizes and SHA-384, package original license, isolate dependencies, no cloud calls during inference.
+- One local job at a time; authenticated owner isolation, bounded file, CPU/wall time and memory guard, cancellation and temporary file removal. Compare model timing on same input; no claim of measured recall.
+- New CI includes real-model synthetic media smoke, browser UI mock, broker validation and full authenticated image smoke to be exercised by release workflow. The actual Dell workload and real footage accuracy remain unvalidated.
+- Speed/continuous RTSP and RF-DETR/YOLOX/Inference adapters remain on the roadmap. Scope of first installable release is opt-in laboratory, never an automatic replacement of existing detections.
+ 
 ## Outstanding
-Actual Dell installed version and health, GPU support, model weights and licenses, dependency resolution, recorded authorized test clips, existing Frigate config/detection baseline, end-to-end live benchmarks. Code in neural/ is an offline prototype, not integrated in the installed application.
+Actual Dell installed version and health, GPU support, model weights and licenses, dependency resolution, recorded authorized test clips, existing Frigate config/detection baseline, end-to-end live benchmarks. The candidate contains integrated code; the installed stable version remains unchanged until signed publication.
