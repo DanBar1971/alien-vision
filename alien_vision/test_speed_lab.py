@@ -5,6 +5,11 @@ class SpeedLabTests(unittest.TestCase):
     def test_projection(self):
         self.assertEqual(homography(P,10,20)((.5,.5)),(5,10))
         self.assertIsNone(homography(P,10,20)((1.1,.5)))
+        q=homography([[.15,.2],[.65,.18],[.9,.9],[.05,.8]],10,20)
+        for u,v in [(0,10),(10,10),(5,5)]:
+            xy=q.inverse(u,v)
+            self.assertAlmostEqual(q(xy)[0],u)
+            self.assertAlmostEqual(q(xy)[1],v)
     def test_speed(self):
         frames=[{"t_s":i*.2,"tracks":[{"class":"vehicle","track_id":1,"epoch":0,"box":[.4,0,.6,.1+i*.1]}]} for i in range(5)]
         r=estimate({"summary":{"kind":"video"},"frames":frames},P,10,20,True)
@@ -19,6 +24,7 @@ class SpeedLabTests(unittest.TestCase):
             return estimate({"summary":{"kind":"video"},"frames":frames},P,10,20,True)["direction_counts"]
         a=run([.3,.4,.49,.5,.51,.6,.7,.4,.3])
         self.assertEqual(a["total"],1)
+        self.assertEqual(a["image_line"],[[0,.5],[1,.5]])
         self.assertEqual(a["by_class"]["vehicle"]["1-2_to_3-4"],1)
         self.assertEqual(run([.7,.6,.4,.3])["by_class"]["vehicle"]["3-4_to_1-2"],1)
         self.assertEqual(run([.49,.51,.49,.51,.49])["total"],0)

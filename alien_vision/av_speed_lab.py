@@ -40,6 +40,15 @@ def homography(points,width,length):
         if not math.isfinite(u) or not math.isfinite(v) or not -1e-5<=u<=width+1e-5 or not -1e-5<=v<=length+1e-5:return None
         return u,v
     if any(project(p) is None or math.dist(project(p),q)>1e-4 for p,q in zip(points,dst)):raise ValueError("Calibração instável.")
+    def inverse(u,v):
+        a,b,c=h[0]-u*h[6],h[1]-u*h[7],u-h[2]
+        d,e,f=h[3]-v*h[6],h[4]-v*h[7],v-h[5]
+        det=a*e-b*d
+        if abs(det)<1e-10:raise ValueError("Linha de calibração instável.")
+        result=[(c*e-b*f)/det,(a*f-c*d)/det]
+        if not all(math.isfinite(x) and -1e-6<=x<=1+1e-6 for x in result):raise ValueError("Linha fora da imagem.")
+        return [min(1,max(0,x)) for x in result]
+    project.inverse=inverse
     return project
 
 def estimate(report,points,width,length,fixed_camera):
@@ -62,7 +71,9 @@ def estimate(report,points,width,length,fixed_camera):
             label,tid,epoch=row.get("class"),row.get("track_id"),row.get("epoch")
             box=row.get("box")
             if label not in VEHICLES or type(tid) is not int or type(epoch) is not int or not isinstance(box,list) or len(box)!=4 or not all(number(v) for v in box):continue
-            key=(label,epoch,tid);pos=project(((box[0]+box[2])/2,box[3]))
+            key=(label,epoch,tid)
+            if key in active:continue
+            pos=project(((box[0]+box[2])/2,box[3]))
             if pos is None:windows.pop(key,None);sides.pop(key,None);continue
             active.add(key);w=windows.setdefault(key,deque())
             if w and not 0<t-w[-1][0]<=.5:w.clear()
@@ -95,4 +106,4 @@ def estimate(report,points,width,length,fixed_camera):
     for event in crossings:
         row=counts.setdefault(event["class"],{"1-2_to_3-4":0,"3-4_to_1-2":0})
         row[event["direction"]]+=1
-    return {"schema":"alien.vision.speed.lab.v1","direction_counts":{"line_m":line,"hysteresis_m":margin,"total":len(crossings),"by_class":counts,"crossings":crossings,"policy":"First confirmed crossing per temporary track; not a verified unique vehicle count."},"calibration":{"image_points":points,"width_m":width,"length_m":length},"estimates":results,"note":"Experimental estimates on a flat measured plane with a stationary camera; not certified speed measurements."}
+    return {"schema":"alien.vision.speed.lab.v1","direction_counts":{"line_m":line,"image_line":[project.inverse(0,line),project.inverse(width,line)],"hysteresis_m":margin,"total":len(crossings),"by_class":counts,"crossings":crossings,"policy":"First confirmed crossing per temporary track; not a verified unique vehicle count."},"calibration":{"image_points":points,"width_m":width,"length_m":length},"estimates":results,"note":"Experimental estimates on a flat measured plane with a stationary camera; not certified speed measurements."}

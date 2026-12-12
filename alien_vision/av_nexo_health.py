@@ -12,6 +12,7 @@ OPTIONS = Path("/data/options.json")
 NEURAL = Path("/tmp/av-neural-telemetry.json")
 BENCHMARK = Path("/config/av-neural-benchmarks.json")
 DRM = Path("/sys/class/drm")
+DEV_DRI = Path("/dev/dri")
 LAST_INTEL_FAILURE = None
 GPU_STATUS = {"state":"not_sampled","source":None,"sample_timestamp":None}
 NAME = re.compile(r"[A-Za-z0-9_-]{1,100}")
@@ -40,13 +41,33 @@ def enabled():
     except (OSError, ValueError):
         return False
 
+def intel_nodes():
+    """Inspect both card and render nodes. A broken/inaccessible first entry
+    must not hide a later Intel device. Driver identity is sufficient; do not
+    depend on the vendor file or resolving the driver symlink target."""
+    found=[]
+    try:entries=list(DRM.iterdir())
+    except OSError:return found
+    for node in entries:
+        if not re.fullmatch(r"(card[0-9]+|renderD[0-9]+)",node.name):continue
+        device=node/"device"
+        try:driver=(device/"driver").readlink().name
+        except OSError:
+            try:driver=next((x.split("=",1)[1] for x in (device/"uevent").read_text().splitlines() if x.startswith("DRIVER=")),"")
+            except OSError:continue
+        if driver in ("i915","xe"):
+            found.append((node.name,driver,device.resolve().name))
+    return found
+
 def intel_present():
-    try:
-        for device in DRM.glob("card[0-9]*/device"):
-            if (device/"vendor").read_text().strip().lower()=="0x8086" and (device/"driver").resolve().name in ("i915","xe"):
-                return True
-    except OSError:pass
-    return False
+    return bool(intel_nodes())
+
+def gpu_visibility():
+    try:names=[n.name for n in DEV_DRI.iterdir()]
+    except OSError:names=[]
+    return {"card_nodes":sum(bool(re.fullmatch(r"card[0-9]+",n)) for n in names),
+            "render_nodes":sum(bool(re.fullmatch(r"renderD[0-9]+",n)) for n in names),
+            "intel_sysfs_nodes":len(intel_nodes())}
 
 def gpu_top_parse(raw):
     """Read complete objects from an interrupted intel_gpu_top JSON array."""
@@ -84,12 +105,9 @@ def gpu_top_sample(configured):
     exe=shutil.which("intel_gpu_top")
     if not exe:return None,"tool_unavailable"
     cards=[]
-    for device in DRM.glob("card[0-9]*/device"):
-        try:
-            if (device/"vendor").read_text().strip().lower()=="0x8086" and (device/"driver").resolve().name=="i915":
-                card=Path("/dev/dri")/device.parent.name
-                if card.exists():cards.append((card,device.resolve().name))
-        except OSError:continue
+    for name,driver,pci in intel_nodes():
+        card=DEV_DRI/name
+        if driver=="i915" and name.startswith("card") and card.exists():cards.append((card,pci))
     if configured:
         cards=[(card,pci) for card,pci in cards if configured in (str(card),card.name,pci)]
     if len(cards)!=1:return None,"device_selection_unavailable"
@@ -116,7 +134,7 @@ def augment_intel_gpu(config,stats):
     if os.environ.get("ALIEN_VISION_STANDALONE")!="1":return
     def mark(state,source=None):
         global GPU_STATUS
-        GPU_STATUS={"state":state,"source":source,"sample_timestamp":time.time()}
+        GPU_STATUS={"state":state,"source":source,"sample_timestamp":time.time(),"visibility":gpu_visibility()}
     existing=stats.get("gpu_usages")
     existing=existing if isinstance(existing,dict) else {}
     if any(v.get("gpu_percent") is not None for v in gpu_metrics({"gpu_usages":existing}).values()):
