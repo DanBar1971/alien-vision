@@ -98,7 +98,10 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
                 check("Speed Lab rejects moving camera",request(session,HTTPS,"alien-vision/neural/speed","POST",{**calibration,"fixed_camera":False},headers)[0],(400,))
                 code,raw=request(session,HTTPS,"alien-vision/neural/speed","POST",calibration,headers)
                 check("Speed Lab authenticated real video result",code,(200,))
-                assert json.loads(raw)["schema"]=="alien.vision.speed.lab.v1"
+                result=json.loads(raw)
+                assert result["schema"]=="alien.vision.speed.lab.v1"
+                dc=result["direction_counts"];assert dc["line_m"]==5 and len(dc["image_line"])==2 and dc["total"]==len(dc["crossings"])
+                print("PASS: calibrated directional count response contract")
                 print("PASS: real local Neural model, authenticated synthetic video pipeline")
                 return
             if job["state"] in ("error","cancelled"):

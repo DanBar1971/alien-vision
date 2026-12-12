@@ -56,7 +56,9 @@ def intel_nodes():
             try:driver=next((x.split("=",1)[1] for x in (device/"uevent").read_text().splitlines() if x.startswith("DRIVER=")),"")
             except OSError:continue
         if driver in ("i915","xe"):
-            found.append((node.name,driver,device.resolve().name))
+            try:pci=device.resolve().name
+            except (OSError,RuntimeError):pci=""
+            found.append((node.name,driver,pci))
     return found
 
 def intel_present():

@@ -26,6 +26,7 @@ function state(){
  $("benchmark-export").disabled=!benchmarkRows.length;
  $("tracks").disabled=kind!=="video"||!report;
  $("speed-frame").disabled=kind!=="video"||!report||running;
+ for(const id of ["speed-reset","speed-width","speed-length","speed-fixed"])$(id).disabled=speedBusy;
  $("speed-run").disabled=kind!=="video"||!report||speedPoints.length!==4||!$("speed-fixed").checked||!$("speed-width").value||!$("speed-length").value||!$("speed-width").checkValidity()||!$("speed-length").checkValidity()||running;
  $("save-profile").disabled=running||!$("camera").value;
  $("reset-profile").disabled=running||!$("camera").value;
@@ -168,7 +169,7 @@ $("face-export").onclick=()=>{if(faceReport)exportJSON(faceReport,"alien-face-la
 function resetSpeed(){speedPoints=[];speedImage=null;speedReport=null;$("speed-canvas").hidden=true;$("speed-fixed").checked=false;$("speed-export").disabled=true;$("speed-results").replaceChildren();$("speed-status").textContent="Analisa primeiro um vídeo ou seleciona um frame."; }
 function drawSpeed(){const c=$("speed-canvas"),ctx=c.getContext("2d");if(!speedImage)return;ctx.putImageData(speedImage,0,0);ctx.strokeStyle="#00ff99";ctx.fillStyle="#00ff99";ctx.lineWidth=3;ctx.font="bold 20px system-ui";ctx.beginPath();for(let i=0;i<speedPoints.length;i++){const [x,y]=speedPoints[i];if(i===0)ctx.moveTo(x*c.width,y*c.height);else ctx.lineTo(x*c.width,y*c.height);}if(speedPoints.length===4)ctx.closePath();ctx.stroke();speedPoints.forEach(([x,y],i)=>{ctx.beginPath();ctx.arc(x*c.width,y*c.height,5,0,2*Math.PI);ctx.fill();ctx.fillText(String(i+1),x*c.width+7,y*c.height-7);});if(speedReport?.direction_counts?.image_line){const [a,b]=speedReport.direction_counts.image_line;ctx.strokeStyle="#ffcc33";ctx.setLineDash([9,5]);ctx.beginPath();ctx.moveTo(a[0]*c.width,a[1]*c.height);ctx.lineTo(b[0]*c.width,b[1]*c.height);ctx.stroke();ctx.setLineDash([]);}$("speed-status").textContent=speedPoints.length+" / 4 pontos";state();}
 $("speed-frame").onclick=()=>{const v=$("video"),c=$("speed-canvas");if(!v.videoWidth||!report)return;v.pause();resetSpeed();const scale=Math.min(1,1000/v.videoWidth);c.width=Math.round(v.videoWidth*scale);c.height=Math.round(v.videoHeight*scale);const ctx=c.getContext("2d");ctx.drawImage(v,0,0,c.width,c.height);speedImage=ctx.getImageData(0,0,c.width,c.height);c.hidden=false;drawSpeed();};
-$("speed-canvas").onclick=e=>{if(!speedImage||speedPoints.length>=4)return;const b=e.currentTarget.getBoundingClientRect();speedPoints.push([(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]);drawSpeed();};
+$("speed-canvas").onclick=e=>{if(speedBusy||!speedImage||speedPoints.length>=4)return;const b=e.currentTarget.getBoundingClientRect();speedPoints.push([(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]);drawSpeed();};
 $("speed-reset").onclick=()=>{speedPoints=[];speedReport=null;$("speed-export").disabled=true;$("speed-results").replaceChildren();drawSpeed();state();};
 function invalidateSpeed(){speedReport=null;$("speed-export").disabled=true;$("speed-results").replaceChildren();drawSpeed();state();}
 $("speed-fixed").onchange=invalidateSpeed;$("speed-width").oninput=invalidateSpeed;$("speed-length").oninput=invalidateSpeed;
