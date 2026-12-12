@@ -129,3 +129,5 @@ Release gate: real synthetic JPEG/PNG/MP4/MPG/TS decoding and Face Lab diagnosti
 
 ## 0.1.96 — GPU observability + SPEED TRACKER groundwork
 0.1.95 signed release published 2026-12-11 14:51:44 UTC. User reports GPU metrics still absent. Add explicit GPU status and dedicated MQTT diagnostic, preserve combined telemetry even if storage/health diagnostics fail, add bounded Intel PMU fallback without privilege escalation. Verify actual Dell counter visibility and broker delivery before claiming field resolution. Advance offline speed calibration independently of live tracking; only publish calibrated estimates after validation, never infer from FPS alone.
+
+0.1.96-dev.2: offline SPEED TRACKER LAB in AI LAB, four measured rectangular ground-plane corners on a paused analyzed MP4, stationary-camera confirmation, homography and timestamp-based track windows, gaps/epoch/region exclusions, JSON estimates. No Live speed yet, no MQTT speed alerts, no enforcement claims. Unit geometry and source-gap tests, browser and HTTPS regressions required.

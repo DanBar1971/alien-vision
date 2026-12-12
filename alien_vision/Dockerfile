@@ -50,7 +50,7 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( python3 /tmp/patch_osd_startup.py && rm /tmp/patch_osd_startup.py && python3 -m py_compile /opt/frigate/frigate/api/av_osd_stream.py /usr/local/go2rtc/create_config.py ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-ha.html' '/opt/frigate/web/alien-vision-ha.html' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-sensor-osd.js' '/opt/frigate/web/assets/av-sensor-osd-0179.js' ) \
-    && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_objects.py' '/av-build-context/av_neural.py' '/opt/frigate/frigate/api/' ) \
+    && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_objects.py' '/av-build-context/av_neural.py' '/av-build-context/av_speed_lab.py' '/opt/frigate/frigate/api/' ) \
     && ( mkdir -p '/opt/frigate/frigate/api/' && cp -a --no-preserve=ownership '/av-build-context/av_patrol.py' '/av-build-context/av_local_patrol.py' '/opt/frigate/frigate/api/' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-objects.html' '/av-build-context/alien-vision-neural.html' '/opt/frigate/web/' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-plates.html' '/opt/frigate/web/alien-vision-plates.html' ) \
