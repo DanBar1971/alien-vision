@@ -1,3 +1,9 @@
+## 0.1.96 — GPU TELEMETRY & SPEED TRACKER LAB (Linux AMD64)
+
+- Dedicated MQTT alien/gpu status packet and GPU scalar in combined telemetry. Preserve publication if unrelated health diagnostics fail. Native Intel DRM counters plus bounded Intel PMU fallback where supported; unavailable remains null. No extra container privileges or automatic hardware configuration changes.
+- Experimental offline SPEED TRACKER LAB: four measured points on a stationary camera's analyzed MP4, ground-plane calibration, timestamped anonymous vehicle track estimates, JSON export. Reject invalid calibration and reset on gaps. No live speed measurement, no enforcement or accuracy claim.
+- HIVE Direct 0.2.12 consumer developed separately; real Dell GPU sampling, broker ACL and field calibration require validation. RF-DETR and full camera FFmpeg monitoring remain pending.
+
 ## 0.1.95 — FACE LAB & TELEMETRY (Linux AMD64)
 
 - Local bounded JPEG/PNG and MP4/MPG/MPEG/TS diagnostic through existing face engine; aggregate results only, no enrollment or event changes. Live facial processing diagnostic counters in both modes. Actual face recognition on Dell remains unverified.

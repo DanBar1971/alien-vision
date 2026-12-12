@@ -92,6 +92,13 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
                 result=json.loads(raw)["job"]["result"]
                 assert result["summary"]["frames"]>=4
                 assert result["summary"]["device"]=="CPU"
+                headers={"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"}
+                calibration={"job_id":job_id,"points":[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],"width_m":5,"length_m":10,"fixed_camera":True}
+                check("Speed Lab requires CSRF",request(session,HTTPS,"alien-vision/neural/speed","POST",calibration,{"Origin":headers["Origin"]})[0],(400,401,403))
+                check("Speed Lab rejects moving camera",request(session,HTTPS,"alien-vision/neural/speed","POST",{**calibration,"fixed_camera":False},headers)[0],(400,))
+                code,raw=request(session,HTTPS,"alien-vision/neural/speed","POST",calibration,headers)
+                check("Speed Lab authenticated real video result",code,(200,))
+                assert json.loads(raw)["schema"]=="alien.vision.speed.lab.v1"
                 print("PASS: real local Neural model, authenticated synthetic video pipeline")
                 return
             if job["state"] in ("error","cancelled"):
