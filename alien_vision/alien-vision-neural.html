@@ -18,7 +18,7 @@ const $=id=>document.getElementById(id);
 let available=false,job=null,busy=false,source=null,sourceCamera="",kind="",url="",report=null,submitting=false,polling=false,history=[],benchRunning=false,benchCancelled=false,profileEpoch=0,profilePending=false,catalog={},live=null,liveAvailable=false,livePolling=false,liveAction=false;
 function status(s){$("status").textContent=s;}
 function state(){
- const running=busy||submitting||benchRunning||profilePending||liveAction||live?.state==='running'||["uploading","running"].includes(job?.state);
+ const running=busy||submitting||benchRunning||speedBusy||profilePending||liveAction||live?.state==='running'||["uploading","running"].includes(job?.state);
  $("capture").disabled=!available||running||!$("camera").value;
  $("run").disabled=!available||running||!source;
  $("stop").disabled=job?.state!=="running"||submitting;
@@ -26,7 +26,7 @@ function state(){
  $("benchmark-export").disabled=!benchmarkRows.length;
  $("tracks").disabled=kind!=="video"||!report;
  $("speed-frame").disabled=kind!=="video"||!report||running;
- $("speed-run").disabled=kind!=="video"||!report||speedPoints.length!==4||!$("speed-fixed").checked||running||speedBusy;
+ $("speed-run").disabled=kind!=="video"||!report||speedPoints.length!==4||!$("speed-fixed").checked||!$("speed-width").value||!$("speed-length").value||!$("speed-width").checkValidity()||!$("speed-length").checkValidity()||running;
  $("save-profile").disabled=running||!$("camera").value;
  $("reset-profile").disabled=running||!$("camera").value;
  $("benchmark").disabled=!available||running||!source||kind!=="snapshot";
@@ -159,7 +159,7 @@ $("benchmark-export").onclick=()=>exportJSON({schema:"alien.vision.neural.benchm
 $("download").onclick=()=>{if(!report)return;const a=document.createElement("a");const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));a.href=u;a.download="alien-neural-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $("tracks").onchange=render;$("image").onload=render;$("video").ontimeupdate=render;$("video").onseeked=render;$("video").onloadedmetadata=render;
 let faceBusy=false,faceReport=null;
-window.avNavigationState=()=>({busy:faceBusy||live?.state==="running"||benchRunning||submitting||job?.state==="running"||job?.state==="uploading",dirty:[]});
+window.avNavigationState=()=>({busy:speedBusy||faceBusy||live?.state==="running"||benchRunning||submitting||job?.state==="running"||job?.state==="uploading",dirty:[]});
 const faceKinds={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",mp4:"video/mp4",mpg:"video/mpeg",mpeg:"video/mpeg",ts:"video/mp2t"};
 function faceFile(){return $("face-file").files[0];}
 $("face-file").onchange=()=>{faceReport=null;$("face-export").disabled=true;$("face-results").replaceChildren();const f=faceFile();$("face-run").disabled=faceBusy||!f||f.size>24*1024*1024||!faceKinds[f.name.split(".").pop().toLowerCase()];$("face-status").textContent=$("face-run").disabled?"Formato/tamanho indisponível.":"Pronto para teste.";};
@@ -170,7 +170,7 @@ function drawSpeed(){const c=$("speed-canvas"),ctx=c.getContext("2d");if(!speedI
 $("speed-frame").onclick=()=>{const v=$("video"),c=$("speed-canvas");if(!v.videoWidth||!report)return;v.pause();resetSpeed();const scale=Math.min(1,1000/v.videoWidth);c.width=Math.round(v.videoWidth*scale);c.height=Math.round(v.videoHeight*scale);const ctx=c.getContext("2d");ctx.drawImage(v,0,0,c.width,c.height);speedImage=ctx.getImageData(0,0,c.width,c.height);c.hidden=false;drawSpeed();};
 $("speed-canvas").onclick=e=>{if(!speedImage||speedPoints.length>=4)return;const b=e.currentTarget.getBoundingClientRect();speedPoints.push([(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]);drawSpeed();};
 $("speed-reset").onclick=()=>{speedPoints=[];speedReport=null;$("speed-export").disabled=true;$("speed-results").replaceChildren();drawSpeed();state();};
-$("speed-fixed").onchange=state;
+$("speed-fixed").onchange=state;$("speed-width").oninput=state;$("speed-length").oninput=state;
 $("speed-run").onclick=async()=>{if(speedBusy||!report||speedPoints.length!==4)return;speedBusy=true;state();try{const d=await api("/speed",{method:"POST",headers:{"X-CSRF-Token":"1","Content-Type":"application/json"},body:JSON.stringify({job_id:activeId,points:speedPoints,width_m:Number($("speed-width").value),length_m:Number($("speed-length").value),fixed_camera:$("speed-fixed").checked})});speedReport=d;$("speed-export").disabled=false;$("speed-status").textContent=d.estimates.length+" estimativas experimentais (não certificadas).";const out=$("speed-results");out.replaceChildren();for(const r of d.estimates.slice(-20)){const p=document.createElement("p");p.textContent=r.t_s+" s · "+r.class+" #"+r.epoch+":"+r.track_id+" · "+r.speed_kmh+" km/h";out.append(p);}}catch(e){$("speed-status").textContent=e.message;}finally{speedBusy=false;state();}};
 $("speed-export").onclick=()=>{if(speedReport)exportJSON(speedReport,"alien-speed-lab.json");};
 refresh();refreshLive();setInterval(()=>{if(!submitting)refresh();},2000);setInterval(()=>{if(!liveAction)refreshLive();},1000);

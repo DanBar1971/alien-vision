@@ -55,6 +55,17 @@ class NexoHealthTests(unittest.TestCase):
         self.assertIsNone(n.gpu_payload({},123)["gpu_percent"])
         self.assertEqual(n.gpu_payload({"gpu_usages":{"Intel":{"gpu":"0%"}}},123)["gpu_percent"],0)
         self.assertIsNone(n.gpu_payload({"gpu_usages":{"Intel":{"gpu":"101%"}}},123)["gpu_percent"])
+    def test_pmu_fallback_when_native_fails(self):
+        import os,sys
+        from types import SimpleNamespace as NS,ModuleType
+        services=ModuleType("frigate.util.services")
+        services.get_intel_gpu_stats=MagicMock(return_value=None)
+        cfg=NS(telemetry=NS(stats=NS(intel_gpu_stats=True,intel_gpu_device=None)))
+        with patch.dict(os.environ,{"ALIEN_VISION_STANDALONE":"1"}),patch.dict(sys.modules,{"frigate.util.services":services}),patch.object(n,"intel_present",return_value=True),patch.object(n,"LAST_INTEL_FAILURE",None),patch.object(n,"gpu_top_sample",return_value=({"vendor":"intel","gpu":43.2},"available")):
+            data={}
+            n.augment_intel_gpu(cfg,data)
+            self.assertEqual(n.gpu_payload(data,123)["gpu_percent"],43.2)
+            self.assertEqual(n.gpu_payload(data,123)["gpu_status"]["source"],"intel_gpu_top")
     def test_publication_independent_of_health_failure(self):
         import os,sys
         from types import ModuleType
