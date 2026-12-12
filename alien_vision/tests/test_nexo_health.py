@@ -46,6 +46,22 @@ class NexoHealthTests(unittest.TestCase):
             cfg.telemetry.stats.intel_gpu_stats=False
             n.augment_intel_gpu(cfg,{})
             collector.assert_called_once_with(None)
+    def test_render_only_and_unreadable_first_gpu(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);drm=root/"sys";dev=root/"dev"
+            (drm/"card0"/"device").mkdir(parents=True)
+            (drm/"renderD128"/"device").mkdir(parents=True)
+            (drm/"renderD128"/"device"/"driver").symlink_to("/inaccessible/drivers/i915")
+            dev.mkdir();(dev/"renderD128").touch()
+            with patch.object(n,"DRM",drm),patch.object(n,"DEV_DRI",dev):
+                self.assertTrue(n.intel_present())
+                self.assertEqual(n.gpu_visibility(),{"card_nodes":0,"render_nodes":1,"intel_sysfs_nodes":1})
+                (drm/"renderD128"/"device"/"driver").unlink()
+                (drm/"renderD128"/"device"/"uevent").write_text("DRIVER=i915\n")
+                self.assertTrue(n.intel_present())
+                (drm/"renderD128"/"device"/"uevent").unlink()
+                self.assertFalse(n.intel_present())
     def test_gpu_top_and_unavailable(self):
         sample={"engines":{"Render/3D/0":{"busy":37.5},"Video/0":{"busy":10},"Blitter/0":{"busy":0}}}
         parsed=n.gpu_top_parse("["+json.dumps(sample)+","+json.dumps(sample)+",{\"partial\":")

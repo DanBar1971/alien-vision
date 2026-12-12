@@ -92,5 +92,21 @@ with sync_playwright() as p:
     expect(page.locator("#face-results")).to_contain_text("Sem rosto detetado")
     with page.expect_download() as downloaded:page.locator("#face-export").click()
     assert json.loads(Path(downloaded.value.path()).read_text())["results"][0]["state"]=="no_face"
+    # Mock only the completed video state; the isolated HTTPS smoke tests real video decoding.
+    def speed_api(route):
+        data=route.request.post_data_json
+        assert data["job_id"]=="video1" and data["fixed_camera"] and data["width_m"]==10 and data["length_m"]==20
+        route.fulfill(json={"schema":"alien.vision.speed.lab.v1","estimates":[],"direction_counts":{"line_m":10,"image_line":[[.1,.5],[.9,.5]],"total":1,"by_class":{"vehicle":{"1-2_to_3-4":1,"3-4_to_1-2":0}}}})
+    page.route("**/api/alien-vision/neural/speed",speed_api)
+    page.evaluate("""()=>{kind="video";activeId="video1";report={summary:{kind:"video"},frames:[]};speedPoints=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]];const c=$("speed-canvas");c.width=320;c.height=240;c.hidden=false;speedImage=c.getContext("2d").getImageData(0,0,320,240);drawSpeed();}""")
+    page.locator("#speed-width").fill("10")
+    page.locator("#speed-length").fill("20")
+    page.locator("#speed-fixed").check()
+    page.locator("#speed-run").click()
+    expect(page.locator("#speed-results")).to_contain_text("Passagens candidatas: 1")
+    with page.expect_download() as downloaded:page.locator("#speed-export").click()
+    assert json.loads(Path(downloaded.value.path()).read_text())["direction_counts"]["total"]==1
+    page.locator("#speed-length").fill("21")
+    expect(page.locator("#speed-export")).to_be_disabled()
     assert not errors,errors
     browser.close()

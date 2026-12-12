@@ -40,6 +40,15 @@ def homography(points,width,length):
         if not math.isfinite(u) or not math.isfinite(v) or not -1e-5<=u<=width+1e-5 or not -1e-5<=v<=length+1e-5:return None
         return u,v
     if any(project(p) is None or math.dist(project(p),q)>1e-4 for p,q in zip(points,dst)):raise ValueError("Calibração instável.")
+    def inverse(u,v):
+        a,b,c=h[0]-u*h[6],h[1]-u*h[7],u-h[2]
+        d,e,f=h[3]-v*h[6],h[4]-v*h[7],v-h[5]
+        det=a*e-b*d
+        if abs(det)<1e-10:raise ValueError("Linha de calibração instável.")
+        result=[(c*e-b*f)/det,(a*f-c*d)/det]
+        if not all(math.isfinite(x) and -1e-6<=x<=1+1e-6 for x in result):raise ValueError("Linha fora da imagem.")
+        return [min(1,max(0,x)) for x in result]
+    project.inverse=inverse
     return project
 
 def estimate(report,points,width,length,fixed_camera):
@@ -49,25 +58,52 @@ def estimate(report,points,width,length,fixed_camera):
     frames=report.get("frames",[])
     if not isinstance(frames,list) or len(frames)>300:raise ValueError("Relatório inválido.")
     windows={};results=[];last=None
+    # Count the first confirmed crossing per class/epoch/track of the transverse
+    # centre line. No interpolation across missing detections, timestamp gaps,
+    # or tracking resets; hysteresis avoids centre-line jitter.
+    sides={};counted=set();crossings=[];margin=min(.25,length*.05);line=length/2
     for frame in frames:
         t=frame.get("t_s")
         if not number(t):continue
-        if last is not None and not 0<t-last<=.5:windows.clear()
+        if last is not None and not 0<t-last<=.5:windows.clear();sides.clear()
         last=t;active=set()
         for row in frame.get("tracks",[])[:200]:
             label,tid,epoch=row.get("class"),row.get("track_id"),row.get("epoch")
             box=row.get("box")
             if label not in VEHICLES or type(tid) is not int or type(epoch) is not int or not isinstance(box,list) or len(box)!=4 or not all(number(v) for v in box):continue
-            key=(label,epoch,tid);pos=project(((box[0]+box[2])/2,box[3]))
-            if pos is None:windows.pop(key,None);continue
+            key=(label,epoch,tid)
+            if key in active:continue
+            pos=project(((box[0]+box[2])/2,box[3]))
+            if pos is None:windows.pop(key,None);sides.pop(key,None);continue
             active.add(key);w=windows.setdefault(key,deque())
             if w and not 0<t-w[-1][0]<=.5:w.clear()
             w.append((t,pos))
+            side=-1 if pos[1]<line-margin else 1 if pos[1]>line+margin else 0
+            if key not in counted:
+                st=sides.setdefault(key,{"origin":0,"origin_hits":0,"dest_hits":0})
+                if side:
+                    if st["origin"]==0 or st["origin_hits"]<2:
+                        if st["origin"]!=side:st.update(origin=side,origin_hits=1,dest_hits=0)
+                        else:st["origin_hits"]+=1
+                    elif side==st["origin"]:st["dest_hits"]=0
+                    else:
+                        st["dest_hits"]+=1
+                        if st["dest_hits"]>=2:
+                            counted.add(key)
+                            crossings.append({"class":label,"epoch":epoch,"track_id":tid,"t_s":t,"direction":"1-2_to_3-4" if side==1 else "3-4_to_1-2"})
+                else:
+                    # Neutral strip does not confirm destination or origin.
+                    if st["origin_hits"]<2:st.update(origin=0,origin_hits=0)
+                    st["dest_hits"]=0
             while w and t-w[0][0]>1.5:w.popleft()
             if len(w)>=4 and t-w[0][0]>=.5:
                 speed=3.6*math.dist(pos,w[0][1])/(t-w[0][0])
                 if math.isfinite(speed):results.append({"t_s":t,"class":label,"epoch":epoch,"track_id":tid,"speed_kmh":round(speed,1)})
             if len(results)>10000:raise ValueError("Limite de resultados.")
         for key in list(windows):
-            if key not in active:del windows[key]
-    return {"schema":"alien.vision.speed.lab.v1","calibration":{"image_points":points,"width_m":width,"length_m":length},"estimates":results,"note":"Experimental estimates on a flat measured plane with a stationary camera; not certified speed measurements."}
+            if key not in active:del windows[key];sides.pop(key,None)
+    counts={}
+    for event in crossings:
+        row=counts.setdefault(event["class"],{"1-2_to_3-4":0,"3-4_to_1-2":0})
+        row[event["direction"]]+=1
+    return {"schema":"alien.vision.speed.lab.v1","direction_counts":{"line_m":line,"image_line":[project.inverse(0,line),project.inverse(width,line)],"hysteresis_m":margin,"total":len(crossings),"by_class":counts,"crossings":crossings,"policy":"First confirmed crossing per temporary track; not a verified unique vehicle count."},"calibration":{"image_points":points,"width_m":width,"length_m":length},"estimates":results,"note":"Experimental estimates on a flat measured plane with a stationary camera; not certified speed measurements."}

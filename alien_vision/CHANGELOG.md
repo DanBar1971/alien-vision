@@ -1,3 +1,9 @@
+## 0.1.97 — DIRECTION TRACKER LAB (Linux AMD64)
+
+- Calibrated centre-line overlay, directional first-crossing counts per temporary class/epoch/track ID, two observations per side, neutral hysteresis and no counting across missing observations or time gaps. Offline analyzed MP4 only. JSON counts and estimates; invalidate stale calibration exports. No certified speed or unique-vehicle count claim.
+- Identify Intel DRM card and render nodes independently, use driver symlink basename/uevent, include visible card/render and Intel sysfs counts in GPU MQTT status. Do not alter host device mappings, acceleration or permissions. Dell GPU reading remains to be verified.
+- Regression checks for perspective geometry, both directions, jitter, gaps, resets, render-only discovery, browser export and authenticated video response. Existing HA integration, recorder, and signed sequential update preserved.
+
 ## 0.1.96 — GPU TELEMETRY & SPEED TRACKER LAB (Linux AMD64)
 
 - Dedicated MQTT alien/gpu status packet and GPU scalar in combined telemetry. Preserve publication if unrelated health diagnostics fail. Native Intel DRM counters plus bounded Intel PMU fallback where supported; unavailable remains null. No extra container privileges or automatic hardware configuration changes.
