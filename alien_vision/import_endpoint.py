@@ -983,3 +983,19 @@ async def alien_vision_face_lab(request: AVRequest):
         return JSONResponse(content=report,headers={"Cache-Control":"no-store"})
     except (ValueError,RuntimeError,OSError,av_neural_asyncio.TimeoutError) as e:
         return JSONResponse(status_code=409 if isinstance(e,RuntimeError) else 400,content={"message":str(e) if isinstance(e,(ValueError,RuntimeError)) else "Teste facial indisponível."})
+
+@router.post("/alien-vision/neural/speed", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_neural_speed(request: AVRequest,body: dict=Body(...)):
+    from frigate.api.av_speed_lab import estimate
+    if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request) or request.headers.get("x-csrf-token")!="1":
+        return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
+    try:
+        if set(body)!={"job_id","points","width_m","length_m","fixed_camera"}:raise ValueError("Pedido inválido.")
+        with av_neural.LOCK:
+            av_neural.clean_expired()
+            j=av_neural.JOB
+            if not j or j["owner"]!=request.headers.get("remote-user") or j["id"]!=body["job_id"] or j["kind"]!="video" or j["state"]!="complete":raise ValueError("Analisa primeiro o vídeo nesta sessão.")
+            report=j["result"]
+        return JSONResponse(content=estimate(report,body["points"],body["width_m"],body["length_m"],body["fixed_camera"]),headers={"Cache-Control":"no-store"})
+    except (ValueError,TypeError,KeyError) as err:
+        return JSONResponse(status_code=400,content={"message":str(err) if isinstance(err,ValueError) else "Calibração inválida."})

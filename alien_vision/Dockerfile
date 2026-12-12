@@ -7,6 +7,9 @@ ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 
+# Optional Intel PMU fallback for standalone AMD64; no additional privileges.
+RUN if [ "$AV_STANDALONE" = 1 ] && [ "$BUILD_ARCH" = amd64 ] && ! command -v intel_gpu_top >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends intel-gpu-tools && rm -rf /var/lib/apt/lists/*; fi
+
 # BuildKit read-only context; preserve original copy/patch/test ordering.
 # Group operations into bounded layers, not one layer per copied file or test.
 # The source context is mounted only during build and is not retained in the image.
@@ -47,7 +50,7 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( python3 /tmp/patch_osd_startup.py && rm /tmp/patch_osd_startup.py && python3 -m py_compile /opt/frigate/frigate/api/av_osd_stream.py /usr/local/go2rtc/create_config.py ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-ha.html' '/opt/frigate/web/alien-vision-ha.html' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-sensor-osd.js' '/opt/frigate/web/assets/av-sensor-osd-0179.js' ) \
-    && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_objects.py' '/av-build-context/av_neural.py' '/opt/frigate/frigate/api/' ) \
+    && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_objects.py' '/av-build-context/av_neural.py' '/av-build-context/av_speed_lab.py' '/opt/frigate/frigate/api/' ) \
     && ( mkdir -p '/opt/frigate/frigate/api/' && cp -a --no-preserve=ownership '/av-build-context/av_patrol.py' '/av-build-context/av_local_patrol.py' '/opt/frigate/frigate/api/' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-objects.html' '/av-build-context/alien-vision-neural.html' '/opt/frigate/web/' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-plates.html' '/opt/frigate/web/alien-vision-plates.html' ) \
