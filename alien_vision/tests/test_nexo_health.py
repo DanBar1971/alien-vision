@@ -46,6 +46,27 @@ class NexoHealthTests(unittest.TestCase):
             cfg.telemetry.stats.intel_gpu_stats=False
             n.augment_intel_gpu(cfg,{})
             collector.assert_called_once_with(None)
+    def test_gpu_top_and_unavailable(self):
+        sample={"engines":{"Render/3D/0":{"busy":37.5},"Video/0":{"busy":10},"Blitter/0":{"busy":0}}}
+        parsed=n.gpu_top_parse("["+json.dumps(sample)+","+json.dumps(sample)+",{\"partial\":")
+        self.assertEqual(parsed["gpu"],37.5)
+        self.assertEqual(parsed["dec"],10)
+        self.assertIsNone(n.gpu_top_parse("["+json.dumps(sample)))
+        self.assertIsNone(n.gpu_payload({},123)["gpu_percent"])
+        self.assertEqual(n.gpu_payload({"gpu_usages":{"Intel":{"gpu":"0%"}}},123)["gpu_percent"],0)
+        self.assertIsNone(n.gpu_payload({"gpu_usages":{"Intel":{"gpu":"101%"}}},123)["gpu_percent"])
+    def test_publication_independent_of_health_failure(self):
+        import os,sys
+        from types import ModuleType
+        mod=ModuleType("frigate.api.av_performance")
+        mod.health=MagicMock(side_effect=RuntimeError("unavailable"))
+        e=MagicMock();e.config.mqtt.enabled=True;e.config.mqtt.stats_interval=60
+        with patch.dict(os.environ,{"ALIEN_VISION_STANDALONE":"1"}),patch.dict(sys.modules,{"frigate.api.av_performance":mod}),patch.object(n,"enabled",return_value=False):
+            n.publish_health(e,{"service":{"last_updated":123},"gpu_usages":{"Intel":{"gpu":"37.5%"}}})
+        packets={c.args[0]:json.loads(c.args[1]) for c in e.requestor.send_data.call_args_list}
+        self.assertEqual(packets["alien/gpu"]["gpu_percent"],37.5)
+        self.assertEqual(packets["alien/telemetry"]["gpu_percent"],37.5)
+        self.assertEqual(packets["alien/telemetry"]["sample_timestamp"],123)
     def test_benchmark_whitelist(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp,patch.object(n,"BENCHMARK",Path(tmp)/"benchmark.json"):

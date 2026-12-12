@@ -1,7 +1,7 @@
 name: ALIEN NEURAL candidate
 on:
   push:
-    branches: [alien-vision-0192-neural, alien-vision-0193-neural-live, alien-vision-0194-field-reliability, alien-vision-0195-telemetry]
+    branches: [alien-vision-0192-neural, alien-vision-0193-neural-live, alien-vision-0194-field-reliability, alien-vision-0195-telemetry, alien-vision-0196-gpu-speed]
   workflow_dispatch:
 permissions:
   contents: read

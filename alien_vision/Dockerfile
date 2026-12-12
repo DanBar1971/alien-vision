@@ -7,6 +7,9 @@ ENV ALIEN_VISION_VERSION=${BUILD_VERSION}
 LABEL io.hass.type="app" io.hass.arch="${BUILD_ARCH}" io.hass.version="${BUILD_VERSION}" org.opencontainers.image.title="ALIEN VISION" org.opencontainers.image.source="https://github.com/DanBar1971/alien-vision"
 USER root
 
+# Optional Intel PMU fallback for standalone AMD64; no additional privileges.
+RUN if [ "$AV_STANDALONE" = 1 ] && [ "$BUILD_ARCH" = amd64 ] && ! command -v intel_gpu_top >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends intel-gpu-tools && rm -rf /var/lib/apt/lists/*; fi
+
 # BuildKit read-only context; preserve original copy/patch/test ordering.
 # Group operations into bounded layers, not one layer per copied file or test.
 # The source context is mounted only during build and is not retained in the image.
