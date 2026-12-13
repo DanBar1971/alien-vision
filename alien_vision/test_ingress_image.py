@@ -25,7 +25,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0189.js"
+asset = "/assets/av-sidebar-0199.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -74,8 +74,9 @@ with tempfile.TemporaryDirectory() as tmp:
         script, mime = fetch(asset)
         assert mime == "application/javascript"
         assert "av-history-entry" in script and "av-hub-launch" in script
+        assert "av-vehicles-entry" in script and "av-detections-entry" in script
         assert "av-performance-entry" in script and "av-agent-entry" in script and "av-scanner-entry" in script and "av-audio-entry" in script and "av-cameras-entry" in script
-        for uri, marker in (("/alien-vision-migration.html", "Importar / Exportar configuração"), ("/alien-vision-monitor.html", "MONITOR MODE"), ("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-cameras.html", "Configuração das câmaras"), ("/alien-vision-history.html", "ALIEN HISTORY ENGINE"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas"), ("/alien-vision-objects.html", "NEXO CLASSIFY"), ("/alien-vision-neural.html", "ALIEN AI LAB"), ("/alien-vision-scanner.html", "ALIEN CAMERA LAB"), ("/alien-vision-audio.html", "ALIEN AUDIO"), ("/alien-vision-sd.html", "ALIEN ARCHIVE"), ("/alien-vision-update.html", "ALIEN UPDATE CENTER")):
+        for uri, marker in (("/alien-vision-migration.html", "Importar / Exportar configuração"), ("/alien-vision-monitor.html", "MONITOR MODE"), ("/alien-vision.svg", "<svg"), ("/alien-vision-performance.html", "Desempenho"), ("/alien-vision-agents.html", "Testar ligação"), ("/alien-vision-cameras.html", "Configuração das câmaras"), ("/alien-vision-history.html", "ALIEN HISTORY ENGINE"), ("/alien-vision-settings.html", "Inverter PAN"), ("/alien-vision-import.html", "THE EYES OF NEXO"), ("/alien-vision-plates.html", "Biblioteca de Matrículas"), ("/alien-vision-events.html", "Veículos"), ("/alien-vision-objects.html", "NEXO CLASSIFY"), ("/alien-vision-neural.html", "ALIEN AI LAB"), ("/alien-vision-scanner.html", "ALIEN CAMERA LAB"), ("/alien-vision-audio.html", "ALIEN AUDIO"), ("/alien-vision-sd.html", "ALIEN ARCHIVE"), ("/alien-vision-update.html", "ALIEN UPDATE CENTER")):
             result, _ = fetch(uri)
             assert marker in result, uri
             if uri.endswith(".html"):
