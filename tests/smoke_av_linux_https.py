@@ -59,7 +59,7 @@ def face_lab_media_smoke():
             assert all(x["state"]=="no_face" for x in report["results"])
             print("PASS: Face Lab real "+ext+" decoding and diagnostic contract (mock face engine)")
 
-def neural_job_smoke(session):
+def neural_job_smoke(session,model="person-vehicle-bike-detection-2001",label="vehicle"):
     # Synthetic local MP4 only. This exercises the actual authenticated HTTP
     # broker, process isolation, real model, decoder, tracker and result lifecycle.
     with tempfile.TemporaryDirectory() as work:
@@ -75,7 +75,7 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
 """
         subprocess.run(["python3","-c",generator,clip],env={**os.environ,"PYTHONPATH":"/opt/av-neural/deps"},check=True,timeout=30)
         with open(clip,"rb") as f: data=f.read()
-        endpoint="alien-vision/neural/run?camera=&model=person-vehicle-bike-detection-2001&device=CPU&kind=video&confidence=.45&fps=5&classes=vehicle"
+        endpoint=f"alien-vision/neural/run?camera=&model={model}&device=CPU&kind=video&confidence=.45&fps=5&classes={label}"
         req=urllib.request.Request(HTTPS+endpoint,data=data,method="POST",headers={"Content-Type":"video/mp4","X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})
         with session.open(req,timeout=20) as response:
             check("Neural video accepted",response.status,(202,))
@@ -91,7 +91,7 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
                 check("Neural result",code,(200,))
                 result=json.loads(raw)["job"]["result"]
                 assert result["summary"]["frames"]>=4
-                assert result["summary"]["device"]=="CPU"
+                assert result["summary"]["device"]=="CPU" and result["summary"]["model"]==model
                 headers={"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"}
                 calibration={"job_id":job_id,"points":[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],"width_m":5,"length_m":10,"fixed_camera":True}
                 check("Speed Lab requires CSRF",request(session,HTTPS,"alien-vision/neural/speed","POST",calibration,{"Origin":headers["Origin"]})[0],(400,401,403))
@@ -102,21 +102,20 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
                 assert result["schema"]=="alien.vision.speed.lab.v1"
                 dc=result["direction_counts"];assert dc["line_m"]==5 and len(dc["image_line"])==2 and dc["total"]==len(dc["crossings"])
                 print("PASS: calibrated directional count response contract")
-                print("PASS: real local Neural model, authenticated synthetic video pipeline")
+                print("PASS: real local Neural model, authenticated synthetic video pipeline: "+model)
                 return
             if job["state"] in ("error","cancelled"):
                 raise SystemExit("Neural job failed: "+job["message"])
             time.sleep(1)
         raise SystemExit("Neural job timeout")
 
-def neural_live_smoke(session):
+def neural_live_smoke(session,model="person-vehicle-bike-detection-2001",label="vehicle"):
     # Only the disposable container has this synthetic camera and loopback source.
     from pathlib import Path
     camera="av_neural_fixture"
     path="alien-vision/neural/live?camera="+camera
     headers={"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"}
-    model="person-vehicle-bike-detection-2001"
-    prefs={"model":model,"device":"CPU","confidence":.45,"fps":5,"classes":["vehicle"]}
+    prefs={"model":model,"device":"CPU","confidence":.45,"fps":5,"classes":[label]}
     profile="alien-vision/neural/profile?camera="+camera
     code,raw=request(session,HTTPS,profile,"PUT",prefs,headers)
     check("Neural profile save",code,(200,))
@@ -153,7 +152,8 @@ def neural_live_smoke(session):
                     assert job["preview"]["jpeg"] and job["metrics"]["initialization_ms"]>=0
                     assert job["metrics"]["actual_fps"]>0
                     assert job["metrics"]["received_frames"]>=job["metrics"]["frames"]>0
-                    print("PASS: real loopback RTSP, model, matched preview and metrics")
+                    assert job["model"]==model
+                    print("PASS: real loopback RTSP, model, matched preview and metrics: "+model)
                     break
                 time.sleep(.5)
             else:raise SystemExit("No live preview in synthetic test")
@@ -230,8 +230,10 @@ for role in ("admin", "viewer"):
         code,raw=request(session,HTTPS,"alien-vision/neural")
         check("Neural runtime available",code,(200,))
         assert json.loads(raw)["available"] is True
+        assert "rf-detr-nano-coco" in json.loads(raw)["model_classes"]
         neural_job_smoke(session)
-        neural_live_smoke(session)
+        neural_job_smoke(session,"rf-detr-nano-coco","car")
+        neural_live_smoke(session,"rf-detr-nano-coco","car")
         face_lab_media_smoke()
         check("invalid Neural input rejected",request(session,HTTPS,"alien-vision/neural/run?camera=missing&model=invalid&device=CPU&kind=snapshot&confidence=.45&fps=5&classes=vehicle","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,))
         check("HA link rejects invalid address", request(session, HTTPS, "alien-vision/ha-link", "PUT", {"action":"connect","value":{"host":"127.0.0.1","port":8123,"tls":False,"token":"not-a-real-credential","allow_http":True}}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,))
