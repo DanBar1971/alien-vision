@@ -37,12 +37,12 @@ def check_metadata(config,processor):
     # actual immutable export configuration, not a generic YOLO class list.
     labels=config.get("id2label")
     if not isinstance(labels,dict) or len(labels)!=CLASS_COUNT:
-        raise ValueError("Unexpected RF-DETR class table")
+        raise ValueError("Unexpected RF-DETR class table: "+json.dumps(labels,sort_keys=True))
     for k,v in LABELS.items():
         expected="bicycle" if v=="bike" else v.replace("_"," ")
         if labels.get(str(k))!=expected:raise ValueError("RF-DETR label mismatch: "+str(k))
     if processor.get("size")!={"height":SIZE,"width":SIZE} or processor.get("do_normalize") is not False or processor.get("do_rescale") is not True or processor.get("do_pad") is not False or processor.get("do_resize") is not True or not math.isclose(processor.get("rescale_factor",0),1/255,rel_tol=1e-8):
-        raise ValueError("Unexpected RF-DETR preprocessing contract")
+        raise ValueError("Unexpected RF-DETR preprocessing contract: "+json.dumps(processor,sort_keys=True))
 
 def provision(root):
     root.mkdir(parents=True,exist_ok=True)
