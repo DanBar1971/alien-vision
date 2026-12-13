@@ -20,7 +20,8 @@ class RFDETRTests(unittest.TestCase):
         self.assertEqual([x["class"] for x in r.parse_outputs(boxes,logits,.5)],["car"])
         with self.assertRaises(ValueError):r.parse_outputs(boxes,logits[:,:,:80],.5)
     def test_metadata_contract(self):
-        labels={str(i):"N/A" for i in range(91)}
+        unused={12,26,29,30,45,66,68,69,71,83}
+        labels={str(i):"other" for i in range(1,91) if i not in unused}
         for k,v in r.LABELS.items():labels[str(k)]="bicycle" if v=="bike" else v.replace("_"," ")
         c={"id2label":labels};p={"size":{"width":384,"height":384},"do_normalize":False,"do_pad":False,"do_resize":True,"do_rescale":True,"rescale_factor":1/255}
         r.check_metadata(c,p)

@@ -34,9 +34,10 @@ def read_metadata(name):
 
 def check_metadata(config,processor):
     # COCO uses sparse category IDs, including background ID 0. Check the
-    # actual immutable export configuration, not a generic YOLO class list.
+    # actual immutable export configuration: 80 named categories distributed
+    # across IDs 1..90 (the metadata omits unused indices and background).
     labels=config.get("id2label")
-    if not isinstance(labels,dict) or len(labels)!=CLASS_COUNT:
+    if not isinstance(labels,dict) or len(labels)!=80 or not all(k.isdecimal() and 1<=int(k)<CLASS_COUNT for k in labels):
         raise ValueError("Unexpected RF-DETR class table: "+json.dumps(labels,sort_keys=True))
     for k,v in LABELS.items():
         expected="bicycle" if v=="bike" else v.replace("_"," ")
