@@ -94,6 +94,7 @@ def load(path,device,confidence):
     import cv2
     import numpy as np
     import openvino as ov
+    from PIL import Image
     if not verified(path):raise ValueError("Unverified RF-DETR model")
     runtime=ov.Core()
     if device not in runtime.available_devices:raise ValueError("Requested device unavailable")
@@ -109,7 +110,10 @@ def load(path,device,confidence):
     if "pixel_values" not in inputs:raise ValueError("Missing RF-DETR pixels")
     model.reshape({port:[1,3,SIZE,SIZE] if name=="pixel_values" else [1,SIZE,SIZE] for name,port in inputs.items()})
     settings={"PERFORMANCE_HINT":"LATENCY","NUM_STREAMS":"1"}
-    if device=="CPU":settings["INFERENCE_NUM_THREADS"]="2"
+    if device=="CPU":
+        settings["INFERENCE_NUM_THREADS"]="2"
+        # Compare with the pinned FP32 ONNX reference; avoid implicit BF16 inference.
+        settings["INFERENCE_PRECISION_HINT"]="f32"
     compiled=runtime.compile_model(model,device,settings)
     ports={}
     for name in ("logits","pred_boxes"):
@@ -123,7 +127,8 @@ def load(path,device,confidence):
     def detect(bgr):
         h,w=bgr.shape[:2]
         if not 1<=w<=4096 or not 1<=h<=4096 or w*h>8294400:raise ValueError("Image too large")
-        rgb=cv2.cvtColor(cv2.resize(bgr,(SIZE,SIZE),interpolation=cv2.INTER_LINEAR),cv2.COLOR_BGR2RGB)
+        # Match the export processor resample=2 (Pillow bilinear), including downsampling.
+        rgb=np.asarray(Image.fromarray(cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB)).resize((SIZE,SIZE),Image.Resampling.BILINEAR))
         tensor=np.ascontiguousarray((rgb.astype(np.float32)/255).transpose(2,0,1)[None].astype(pixel.element_type.to_dtype()))
         values={pixel:tensor}
         if mask is not None:values[mask]=np.ones((1,SIZE,SIZE),dtype=mask.element_type.to_dtype())
