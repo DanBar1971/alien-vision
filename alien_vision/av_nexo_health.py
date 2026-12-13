@@ -170,7 +170,7 @@ def gpu_metrics(stats):
     raw=stats.get("gpu_usages")
     if not isinstance(raw,dict):return out
     for k,v in list(raw.items())[:16]:
-        if not isinstance(k,str) or not re.fullmatch(r"[A-Za-z0-9_. ()+:/-]{1,120}",k) or not isinstance(v,dict):continue
+        if not isinstance(k,str) or not re.fullmatch(r"[A-Za-z0-9_. ()+:/@-]{1,120}",k) or not isinstance(v,dict):continue
         out[k]={"gpu_percent":pct(v.get("gpu")),"memory_percent":pct(v.get("mem")),"temperature_c":numeric(v.get("temperature",v.get("temp"))),"decode_percent":pct(v.get("dec")),"encode_percent":pct(v.get("enc"))}
     return out
 
@@ -236,6 +236,10 @@ def gpu_payload(stats,ts):
     if values:
         status["state"]="available"
         if status["source"] is None:status["source"]="native_stats"
+    elif status["state"]=="available":
+        # Never report availability without a numeric measurement in this packet.
+        status["state"]="no_readable_counters"
+        status["source"]=None
     return {"schema":"alien.vision.gpu.v1","sample_timestamp":ts,"gpu_percent":max(values,default=None),"gpu":devices,"gpu_status":status}
 
 def publish_health(emitter, stats):
