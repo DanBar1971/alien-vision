@@ -242,7 +242,7 @@ jobs:
           }
           find_draft > "$RUNNER_TEMP/av-target.json"
           if [[ $(jq length "$RUNNER_TEMP/av-target.json") == 0 ]]; then
-            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. 0.1.92 adds the opt-in ALIEN AI LAB: local snapshot/MP4 detection, no change to the recording engine. The AI Lab remains experimental; real-world detection accuracy and Dell GPU performance are not certified. Install from ALIEN UPDATE CENTER."
+            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Veículos and Objetos display existing native NVR events, images and clips, including available plate and estimated speed data. Missing measurements are explicit. Real-world detector accuracy, automatic fine-grained classification and per-camera speed calibration are not certified. Install from ALIEN UPDATE CENTER."
             # The draft can be briefly absent from the releases listing immediately
             # after creation. Retry lookup only; never recreate or overwrite assets.
             for attempt in $(seq 1 15); do
