@@ -27,7 +27,7 @@ def main(root):
         data=json.loads(output.read_text());summary=data["summary"]
         assert summary["model"]=="rf-detr-nano-coco" and summary["steady_samples"]==12
         cats=[r for r in data["frames"][0]["objects"] if r["class"]=="cat"]
-        assert cats,"Expected a cat detection on the documented model-card example"
+        assert cats,"Expected a cat detection on the documented model-card example; worker objects: "+json.dumps(data["frames"][0]["objects"])[:4000]
         print("RF-DETR public example SHA256",hashlib.sha256(content).hexdigest())
         print("RF-DETR snapshot worker:",json.dumps({"cat_candidates":len(cats),"best_cat_confidence":max(r["confidence"] for r in cats),"initialization_ms":summary["initialization_ms"],"steady_p50_ms":summary["steady_p50_ms"],"steady_p95_ms":summary["steady_p95_ms"]}))
 
