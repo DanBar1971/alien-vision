@@ -22,6 +22,7 @@ with sync_playwright() as p:
     page.route("**/alien-vision-events.html*",lambda r:r.fulfill(body=html,content_type="text/html; charset=utf-8"))
     page.route("**/assets/*",lambda r:r.fulfill(status=200,body=""))
     page.route("**/api/config",lambda r:r.fulfill(json=config))
+    page.route("**/api/labels",lambda r:r.fulfill(json=["car","truck","cat","bird"]))
     def plates(r):
         if denied["plates"]:r.fulfill(status=403,json={})
         else:r.fulfill(json={"history":[{"event_id":"vehicle2","candidate":"EF34GH","known":False}]})
@@ -50,6 +51,7 @@ with sync_playwright() as p:
     expect(page.locator("#facts")).to_contain_text("EF34GH")
     expect(page.locator("#facts")).to_contain_text("OCR NEXO")
     expect(page.locator("#facts")).to_contain_text("Não medida")
+    expect(page.locator("#facts")).to_contain_text("Câmara sem zona de velocidade calibrada")
     expect(page.locator("#play")).to_be_disabled()
     page.locator("#back").click()
     page.locator("#camera").select_option("Norte")
@@ -62,6 +64,7 @@ with sync_playwright() as p:
     page.goto("http://127.0.0.1/alien-vision-events.html?view=objects")
     expect(page.locator("h1")).to_have_text("Objetos")
     expect(page.locator(".event")).to_have_count(1)
+    assert "bird" in requests[-1]["labels"][0] and "car" not in requests[-1]["labels"][0].split(",")
     page.locator(".event").click()
     expect(page.locator("#facts")).to_contain_text("Gato")
     expect(page.locator("#facts")).not_to_contain_text("Matrícula")
