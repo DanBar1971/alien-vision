@@ -16,6 +16,32 @@ class SpeedLabTests(unittest.TestCase):
         self.assertEqual(r["estimates"][-1]["speed_kmh"],36)
         frames[3]["t_s"]=5
         self.assertFalse(estimate({"summary":{"kind":"video"},"frames":frames},P,10,20,True)["estimates"])
+    def test_reverse_low_fps_and_bounded_missing_sample(self):
+        def run(times,ys):
+            frames=[{"t_s":t,"tracks":[{"class":"vehicle","track_id":1,"epoch":0,"box":[.4,0,.6,y]}] if y is not None else []} for t,y in zip(times,ys)]
+            return estimate({"summary":{"kind":"video"},"frames":frames},P,3,50,True)
+        reverse=run([0,.52,1.04,1.56,2.08],[.8,.7,.6,.5,.4])
+        self.assertAlmostEqual(reverse["estimates"][-1]["speed_kmh"],34.6,places=1)
+        self.assertEqual(reverse["diagnostics"]["reason"],"ok")
+        gap=run([0,.2,.4,.6,.8],[.8,.76,None,.68,.64])
+        self.assertEqual(gap["estimates"][-1]["speed_kmh"],36)
+        self.assertEqual(gap["direction_counts"]["total"],0)
+        broken=run([0,.2,.4,1.5,1.7],[.8,.76,.72,.68,.64])
+        self.assertFalse(broken["estimates"])
+        self.assertEqual(broken["diagnostics"]["reason"],"insufficient_continuity")
+        self.assertEqual(broken["diagnostics"]["timestamp_resets"],1)
+    def test_empty_reasons(self):
+        q=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]]
+        def run(objects,tracks):
+            return estimate({"summary":{"kind":"video"},"frames":[{"t_s":0,"objects":objects,"tracks":tracks}]},q,3,50,True)["diagnostics"]
+        self.assertEqual(run([],[])["reason"],"no_vehicle_detections")
+        self.assertEqual(run([{"class":"car"}],[])["reason"],"no_vehicle_tracks")
+        outside=run([{"class":"car"}],[{"class":"car","track_id":1,"epoch":0,"box":[.01,.01,.05,.05]}])
+        self.assertEqual(outside["reason"],"outside_calibration")
+        self.assertEqual(outside["outside_samples"],1)
+        short=run([{"class":"car"}],[{"class":"car","track_id":1,"epoch":0,"box":[.4,.4,.6,.6]}])
+        self.assertEqual(short["reason"],"insufficient_continuity")
+        self.assertEqual(short["longest_window_samples"],1)
     def test_direction_counts_and_jitter(self):
         def run(ys,gap_at=None,epoch_at=None):
             frames=[]
