@@ -22,15 +22,17 @@ JOB=None
 MODEL_NAMES=("person-vehicle-bike-detection-2001","person-vehicle-bike-detection-2002","person-vehicle-bike-detection-crossroad-0078")
 CLASSES=("person","vehicle","bike")
 COCO_MODEL="ssd-mobilenet-v1-coco"
+RFDETR_MODEL="rf-detr-nano-coco"
 COCO_CLASSES=("person","bike","car","motorcycle","bus","truck","bird","cat","dog","horse","sheep","cow","umbrella","backpack","suitcase","boat","train")
 
 def model_catalog():
     models={name:list(CLASSES) for name in MODEL_NAMES}
-    if (MODELS/(COCO_MODEL+".onnx")).is_file():models[COCO_MODEL]=list(COCO_CLASSES)
+    for name in (COCO_MODEL,RFDETR_MODEL):
+        if (MODELS/(name+".onnx")).is_file():models[name]=list(COCO_CLASSES)
     return models
 
 def model_path(name):
-    return MODELS/(name+(".onnx" if name==COCO_MODEL else ".xml"))
+    return MODELS/(name+(".onnx" if name in (COCO_MODEL,RFDETR_MODEL) else ".xml"))
 MAX_BYTES={"snapshot":4*1024*1024,"video":24*1024*1024}
 TTL=900
 PROFILE_PATH=Path('/config/av-neural-profiles.json')

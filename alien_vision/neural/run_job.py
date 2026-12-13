@@ -132,7 +132,8 @@ def main():
     if not .1<=a.confidence<=.9 or not 2<=a.fps<=10:
         p.error("Outside bounds")
     from coco_model import NAME,EXPOSED
-    allowed=set(EXPOSED if a.model.stem==NAME else ("person","vehicle","bike"))
+    from rfdetr_model import NAME as RF_NAME
+    allowed=set(EXPOSED if a.model.stem in (NAME,RF_NAME) else ("person","vehicle","bike"))
     if not a.classes or not set(a.classes)<=allowed or len(set(a.classes))!=len(a.classes):p.error("Unsupported classes")
     limits()
     try:process(a)

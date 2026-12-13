@@ -167,6 +167,8 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
         python3 -m pip install --no-cache-dir --ignore-installed --target /opt/av-neural/deps -r /opt/av-neural/requirements.txt && \
         python3 /opt/av-neural/provision.py /opt/av-neural/models && \
         python3 /opt/av-neural/coco_model.py /opt/av-neural/models && \
+        python3 /opt/av-neural/rfdetr_model.py /opt/av-neural/models && \
+        AV_RFDETR_TEST_MODELS=/opt/av-neural/models PYTHONPATH=/opt/av-neural/deps python3 /opt/av-neural/test_rfdetr_model.py && \
         AV_NEURAL_TEST_MODELS=/opt/av-neural/models PYTHONPATH=/opt/av-neural/deps python3 -m unittest discover -s /opt/av-neural -p 'test_*.py'; \
     fi
 ENTRYPOINT ["/usr/local/bin/av-entrypoint.sh"]

@@ -32,7 +32,8 @@ class RFDETRTests(unittest.TestCase):
         import time
         path=Path(os.environ["AV_RFDETR_TEST_MODELS"])/r.FILE
         tick=time.monotonic()
-        detect,labels=r.load(path,"CPU",.45)
+        from detector import load_detector
+        detect,labels=load_detector(path,"CPU",.45)
         init=time.monotonic()-tick
         for image in (np.zeros((360,640,3),dtype=np.uint8),np.full((240,320,3),128,dtype=np.uint8)):
             rows,ms=detect(image)
@@ -40,5 +41,6 @@ class RFDETRTests(unittest.TestCase):
             for row in rows:
                 self.assertIn(row["class"],labels.values())
                 self.assertTrue(all(0<=v<=1 for v in row["box"]))
-        print(f"RF-DETR real CPU smoke: initialization={init:.2f}s inference={ms:.2f}ms")
+        import resource
+        print(f"RF-DETR real CPU smoke: initialization={init:.2f}s inference={ms:.2f}ms peak_rss_mib={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024:.1f}")
 if __name__=="__main__":unittest.main()
