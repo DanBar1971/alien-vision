@@ -9,3 +9,7 @@ Pinned preprocessing metadata is checked at download. No inference-time
 network access. No user camera footage used by CI. The export is a candidate
 pending real CPU execution, model configuration verification, and real Dell
 benchmark. Do not equate synthetic tests with measured detection precision.
+
+Apache-2.0 license text: LICENSE.open-model-zoo (same standard license text;
+no claim of Intel authorship of RF-DETR). CI public example is the cats.jpg
+linked by the ONNX Community model card; downloaded temporarily, not bundled.

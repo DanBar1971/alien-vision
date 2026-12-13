@@ -145,3 +145,5 @@ User confirms 0.1.97 installed. Research RF-DETR Nano Apache-2.0, pinned ONNX Co
 0.1.98-dev.2: actual pinned export metadata lists 80 named sparse COCO IDs 1..90, omitting 10 unused IDs and background. Verify that table rather than requiring 91 metadata rows. Graph output dimensionality remains a separate hard check. Candidate CPU inference pending.
 
 0.1.98-dev.3: candidate integration into existing detector dispatch, snapshot/video/live workers, catalog, camera profiles and model label. Docker will provision the exact graph and run an isolated real CPU graph test before building a release. Existing default model, broker resource limits and automatic-start policy unchanged. No production merge or release until real candidate and official checks succeed.
+
+0.1.98-dev.4: first genuine OpenVINO CPU graph test passed (GitHub run 49080928994: initialization 4.47 s, one synthetic inference 86.20 ms on CI runner). Not Dell performance. Add candidate test of the public cats.jpg from the export model card through real snapshot worker, 12 warm benchmark iterations, check named cat detection, no private media. Existing runtime integration remains in validation.

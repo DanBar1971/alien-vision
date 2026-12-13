@@ -59,6 +59,8 @@ jobs:
       - run: python alien_vision/neural/rfdetr_model.py "$RUNNER_TEMP/av-models"
       - name: RF-DETR Nano real OpenVINO CPU smoke
         run: AV_RFDETR_TEST_MODELS="$RUNNER_TEMP/av-models" python alien_vision/neural/test_rfdetr_model.py
+      - name: RF-DETR real public example through Neural worker
+        run: python alien_vision/neural/check_rfdetr_example.py "$RUNNER_TEMP/av-models"
       - name: Real IR model smoke (synthetic pixels only)
         run: AV_NEURAL_TEST_MODELS="$RUNNER_TEMP/av-models" python -m unittest discover -s alien_vision/neural -p 'test_*.py'
       - run: node --check alien_vision/av-sidebar.js
