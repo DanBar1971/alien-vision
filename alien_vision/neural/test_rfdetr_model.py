@@ -1,10 +1,12 @@
 import os
 from pathlib import Path
 import unittest
-import numpy as np
+try:import numpy as np
+except ImportError:np=None
 import rfdetr_model as r
 
 class RFDETRTests(unittest.TestCase):
+    @unittest.skipIf(np is None,"NumPy runtime test")
     def test_sparse_labels_and_boxes(self):
         boxes=np.array([[[.5,.5,.4,.2],[.2,.2,.1,.1],[.5,.5,.1,.1]]],dtype=np.float32)
         logits=np.full((1,3,91),-20,dtype=np.float32)
