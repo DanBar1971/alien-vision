@@ -38,5 +38,9 @@ with sync_playwright() as p:
     monitor.click()
     expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("title","Monitor Mode")
     expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("src",__import__("re").compile(r"/alien-vision-monitor\.html\?"))
+    for label,view in (("Veículos","vehicles"),("Objetos","objects")):
+        page.get_by_role("button",name=label,exact=True).click()
+        expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("title",label)
+        expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("src",__import__("re").compile(r"/alien-vision-events\.html\?.*view="+view))
     assert not errors,errors
     browser.close()
