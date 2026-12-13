@@ -1,7 +1,7 @@
 name: ALIEN NEURAL candidate
 on:
   push:
-    branches: [alien-vision-0192-neural, alien-vision-0193-neural-live, alien-vision-0194-field-reliability, alien-vision-0195-telemetry, alien-vision-0196-gpu-speed, alien-vision-0197-direction]
+    branches: [alien-vision-0192-neural, alien-vision-0193-neural-live, alien-vision-0194-field-reliability, alien-vision-0195-telemetry, alien-vision-0196-gpu-speed, alien-vision-0197-direction, alien-vision-0198-rfdetr]
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,6 +56,9 @@ jobs:
       - run: python alien_vision/neural/live_worker.py --help
       - run: python alien_vision/neural/provision.py "$RUNNER_TEMP/av-models"
       - run: python alien_vision/neural/coco_model.py "$RUNNER_TEMP/av-models"
+      - run: python alien_vision/neural/rfdetr_model.py "$RUNNER_TEMP/av-models"
+      - name: RF-DETR Nano real OpenVINO CPU smoke
+        run: AV_RFDETR_TEST_MODELS="$RUNNER_TEMP/av-models" python alien_vision/neural/test_rfdetr_model.py
       - name: Real IR model smoke (synthetic pixels only)
         run: AV_NEURAL_TEST_MODELS="$RUNNER_TEMP/av-models" python -m unittest discover -s alien_vision/neural -p 'test_*.py'
       - run: node --check alien_vision/av-sidebar.js

@@ -1,0 +1,11 @@
+RF-DETR Nano object detection, originally by Roboflow. Apache-2.0 license.
+Upstream: https://github.com/roboflow/rf-detr
+Model card: https://huggingface.co/Roboflow/rf-detr-nano
+ONNX export by ONNX Community (not an official OpenVINO build):
+https://huggingface.co/onnx-community/rfdetr_nano-ONNX
+Revision eae21cee0687a91bcf9fa071605c48d7705d2d91; onnx/model.onnx
+SHA256 9cbac6b11ce34a03034e4d5a24cfac5f18632fd6761d1311dd640232088d7fee
+Pinned preprocessing metadata is checked at download. No inference-time
+network access. No user camera footage used by CI. The export is a candidate
+pending real CPU execution, model configuration verification, and real Dell
+benchmark. Do not equate synthetic tests with measured detection precision.
