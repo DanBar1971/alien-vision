@@ -1,3 +1,9 @@
+## 0.1.98 — RF-DETR MODEL LAB (Linux AMD64)
+
+- Add experimental RF-DETR Nano COCO via OpenVINO using a pinned ONNX Community export. Verified SHA256 and sparse 80-category source metadata; expose the same 17 selected surveillance classes as SSD COCO. No PyTorch dependency, no cloud inference and no automatic detector replacement.
+- Include RF-DETR in snapshot, MP4, Neural Live, benchmark and camera profile catalog. Retain one-job isolation, explicit CPU/GPU selection, memory/watchdog protections and existing Frigate/Coral recording/detection.
+- Require real CPU model execution in image build, real public model-card snapshot benchmark in candidate CI, authenticated RF-DETR MP4 and local RTSP smoke. Real GPU compatibility, latency and classification accuracy on Dell still require field verification.
+
 ## 0.1.97 — DIRECTION TRACKER LAB (Linux AMD64)
 
 - Calibrated centre-line overlay, directional first-crossing counts per temporary class/epoch/track ID, two observations per side, neutral hysteresis and no counting across missing observations or time gaps. Offline analyzed MP4 only. JSON counts and estimates; invalidate stale calibration exports. No certified speed or unique-vehicle count claim.

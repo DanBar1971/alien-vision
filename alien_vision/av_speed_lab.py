@@ -58,6 +58,10 @@ def estimate(report,points,width,length,fixed_camera):
     frames=report.get("frames",[])
     if not isinstance(frames,list) or len(frames)>300:raise ValueError("Relatório inválido.")
     windows={};results=[];last=None
+    # The worker preserves IDs across sampled-frame intervals up to 0.75 s.
+    # Four samples at 2 FPS (including source-frame quantization) need >1.5 s.
+    max_gap=.75;speed_window=2.25
+    seen=set();inside=set();diagnostics={"frames":len(frames),"vehicle_detections":0,"vehicle_track_samples":0,"inside_samples":0,"outside_samples":0,"longest_window_samples":0,"timestamp_resets":0,"first_t_s":None,"last_t_s":None}
     # Count the first confirmed crossing per class/epoch/track of the transverse
     # centre line. No interpolation across missing detections, timestamp gaps,
     # or tracking resets; hysteresis avoids centre-line jitter.
@@ -65,7 +69,11 @@ def estimate(report,points,width,length,fixed_camera):
     for frame in frames:
         t=frame.get("t_s")
         if not number(t):continue
-        if last is not None and not 0<t-last<=.5:windows.clear();sides.clear()
+        if diagnostics["first_t_s"] is None:diagnostics["first_t_s"]=t
+        diagnostics["last_t_s"]=t
+        diagnostics["vehicle_detections"]+=sum(isinstance(o,dict) and o.get("class") in VEHICLES for o in frame.get("objects",[]))
+        if last is not None and not 0<t-last<=max_gap:
+            windows.clear();sides.clear();diagnostics["timestamp_resets"]+=1
         last=t;active=set()
         for row in frame.get("tracks",[])[:200]:
             label,tid,epoch=row.get("class"),row.get("track_id"),row.get("epoch")
@@ -73,10 +81,13 @@ def estimate(report,points,width,length,fixed_camera):
             if label not in VEHICLES or type(tid) is not int or type(epoch) is not int or not isinstance(box,list) or len(box)!=4 or not all(number(v) for v in box):continue
             key=(label,epoch,tid)
             if key in active:continue
+            seen.add(key);diagnostics["vehicle_track_samples"]+=1
             pos=project(((box[0]+box[2])/2,box[3]))
-            if pos is None:windows.pop(key,None);sides.pop(key,None);continue
+            if pos is None:
+                diagnostics["outside_samples"]+=1;windows.pop(key,None);sides.pop(key,None);continue
+            inside.add(key);diagnostics["inside_samples"]+=1
             active.add(key);w=windows.setdefault(key,deque())
-            if w and not 0<t-w[-1][0]<=.5:w.clear()
+            if w and not 0<t-w[-1][0]<=max_gap:w.clear()
             w.append((t,pos))
             side=-1 if pos[1]<line-margin else 1 if pos[1]>line+margin else 0
             if key not in counted:
@@ -95,15 +106,26 @@ def estimate(report,points,width,length,fixed_camera):
                     # Neutral strip does not confirm destination or origin.
                     if st["origin_hits"]<2:st.update(origin=0,origin_hits=0)
                     st["dest_hits"]=0
-            while w and t-w[0][0]>1.5:w.popleft()
+            while w and t-w[0][0]>speed_window:w.popleft()
+            diagnostics["longest_window_samples"]=max(diagnostics["longest_window_samples"],len(w))
             if len(w)>=4 and t-w[0][0]>=.5:
                 speed=3.6*math.dist(pos,w[0][1])/(t-w[0][0])
                 if math.isfinite(speed):results.append({"t_s":t,"class":label,"epoch":epoch,"track_id":tid,"speed_kmh":round(speed,1)})
             if len(results)>10000:raise ValueError("Limite de resultados.")
         for key in list(windows):
-            if key not in active:del windows[key];sides.pop(key,None)
+            if key not in active:
+                # Never infer a line crossing across a missing detection. For speed,
+                # allow a short gap only if the SAME tracker ID returns in time.
+                sides.pop(key,None)
+                if not windows[key] or t-windows[key][-1][0]>=max_gap:del windows[key]
+    diagnostics.update(vehicle_tracks=len(seen),inside_tracks=len(inside))
+    if results:diagnostics["reason"]="ok"
+    elif not diagnostics["vehicle_detections"] and not seen:diagnostics["reason"]="no_vehicle_detections"
+    elif not seen:diagnostics["reason"]="no_vehicle_tracks"
+    elif not inside:diagnostics["reason"]="outside_calibration"
+    else:diagnostics["reason"]="insufficient_continuity"
     counts={}
     for event in crossings:
         row=counts.setdefault(event["class"],{"1-2_to_3-4":0,"3-4_to_1-2":0})
         row[event["direction"]]+=1
-    return {"schema":"alien.vision.speed.lab.v1","direction_counts":{"line_m":line,"image_line":[project.inverse(0,line),project.inverse(width,line)],"hysteresis_m":margin,"total":len(crossings),"by_class":counts,"crossings":crossings,"policy":"First confirmed crossing per temporary track; not a verified unique vehicle count."},"calibration":{"image_points":points,"width_m":width,"length_m":length},"estimates":results,"note":"Experimental estimates on a flat measured plane with a stationary camera; not certified speed measurements."}
+    return {"schema":"alien.vision.speed.lab.v1","direction_counts":{"line_m":line,"image_line":[project.inverse(0,line),project.inverse(width,line)],"hysteresis_m":margin,"total":len(crossings),"by_class":counts,"crossings":crossings,"policy":"First confirmed crossing per temporary track; not a verified unique vehicle count."},"calibration":{"image_points":points,"width_m":width,"length_m":length},"estimates":results,"diagnostics":diagnostics,"note":"Experimental estimates on a flat measured plane with a stationary camera; not certified speed measurements."}

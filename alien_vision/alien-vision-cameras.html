@@ -507,7 +507,7 @@ async function directNeuralProfile(epoch){
   directNode("p","Preferências partilhadas com ALIEN AI LAB. Guardar não altera os detetores Frigate nem inicia a análise Live.",root);
   const form=directNode("div","",root);form.className="av-direct";
   const makeSelect=(title,choices)=>{const label=directNode("label",title,form),el=document.createElement("select");el.setAttribute("aria-label",title);for(const [v,t] of choices)el.add(new Option(t,v));label.append(el);return el;};
-  const model=makeSelect("Modelo Neural",catalog.models.map(m=>[m,m==="ssd-mobilenet-v1-coco"?"SSD MobileNet · COCO":m.replace("person-vehicle-bike-detection-","Intel ")]));
+  const model=makeSelect("Modelo Neural",catalog.models.map(m=>[m,m==="rf-detr-nano-coco"?"RF-DETR Nano · COCO (LAB)":m==="ssd-mobilenet-v1-coco"?"SSD MobileNet · COCO":m.replace("person-vehicle-bike-detection-","Intel ")]));
   const device=makeSelect("Dispositivo Neural",[["CPU","CPU"],["GPU","GPU"]]);
   const number=(title,min,max)=>{const label=directNode("label",title,form),el=document.createElement("input");el.type="number";el.min=min;el.max=max;el.step=1;el.required=true;el.setAttribute("aria-label",title);label.append(el);return el;};
   const confidence=number("Confiança mínima (%)",10,90),fps=number("FPS Neural",2,10);

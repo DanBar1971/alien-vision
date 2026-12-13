@@ -71,6 +71,37 @@ class NexoHealthTests(unittest.TestCase):
         self.assertIsNone(n.gpu_payload({},123)["gpu_percent"])
         self.assertEqual(n.gpu_payload({"gpu_usages":{"Intel":{"gpu":"0%"}}},123)["gpu_percent"],0)
         self.assertIsNone(n.gpu_payload({"gpu_usages":{"Intel":{"gpu":"101%"}}},123)["gpu_percent"])
+    def test_dell_gpu_real_mqtt_name_and_payload(self):
+        import os,sys
+        from types import ModuleType,SimpleNamespace as NS
+        name="Core i3-8145U CPU @ 2.10GHz iGPU"
+        stats={"service":{"last_updated":1797147465},"gpu_usages":{
+            name:{"vendor":"intel","gpu":"2.84%","mem":"-%","compute":"0.0%","dec":"2.84%","clients":{"142":"0.0%"}},
+            "bad\nname":{"gpu":"99%"},
+            "<bad>":{"gpu":"99%"}
+        }}
+        mod=ModuleType("frigate.api.av_performance")
+        mod.health=MagicMock(return_value={})
+        e=MagicMock();e.config.mqtt.enabled=True;e.config.mqtt.stats_interval=60
+        cfg=NS(telemetry=NS(stats=NS(intel_gpu_stats=True,intel_gpu_device=None)))
+        with patch.dict(os.environ,{"ALIEN_VISION_STANDALONE":"1"}),patch.dict(sys.modules,{"frigate.api.av_performance":mod}),patch.object(n,"enabled",return_value=True),patch.object(n,"GPU_STATUS",{"state":"not_sampled","source":None,"sample_timestamp":None}),patch.object(n,"LAST_INTEL_FAILURE",None):
+            n.augment_intel_gpu(cfg,stats)
+            n.publish_health(e,stats)
+            packets={c.args[0]:json.loads(c.args[1]) for c in e.requestor.send_data.call_args_list}
+            for topic in ("alien/gpu","alien/telemetry","nexo/health"):
+                row=packets[topic]
+                self.assertEqual(row["gpu_percent"],2.84)
+                self.assertEqual(row["gpu_status"]["state"],"available")
+                self.assertEqual(row["gpu_status"]["source"],"drm_fdinfo")
+                self.assertEqual(list(row["gpu"]),[name])
+                self.assertEqual(row["gpu"][name]["decode_percent"],2.84)
+                self.assertIsNone(row["gpu"][name]["memory_percent"])
+                self.assertNotIn("clients",json.dumps(row))
+            # An earlier successful sample must not mark missing current data available.
+            empty=n.gpu_payload({},1797147525)
+            self.assertIsNone(empty["gpu_percent"])
+            self.assertNotEqual(empty["gpu_status"]["state"],"available")
+
     def test_pmu_fallback_when_native_fails(self):
         import os,sys
         from types import SimpleNamespace as NS,ModuleType

@@ -66,6 +66,16 @@ class BrokerTests(unittest.TestCase):
             self.assertNotIn("box",n.BENCHMARK_PATH.read_text())
             n.record_benchmark(j)
             self.assertEqual(len(json.loads(n.BENCHMARK_PATH.read_text())),2)
+    def test_rfdetr_catalog_and_profile(self):
+        with tempfile.TemporaryDirectory() as d,patch.object(n,"MODELS",Path(d)),patch.object(n,"PROFILE_PATH",Path(d)/"profiles.json"):
+            self.assertNotIn(n.RFDETR_MODEL,n.model_catalog())
+            (Path(d)/(n.RFDETR_MODEL+".onnx")).touch()
+            self.assertIn("dog",n.model_catalog()[n.RFDETR_MODEL])
+            self.assertEqual(n.model_path(n.RFDETR_MODEL).suffix,".onnx")
+            profile={**n.default_profile(),"model":n.RFDETR_MODEL,"classes":["dog","car","motorcycle","bike"]}
+            self.assertTrue(n.profile("cam",{"cam":1},profile)["saved"])
+            self.assertEqual(n.profile("cam",{"cam":1})["profile"],profile)
+            with self.assertRaises(ValueError):n.profile("cam",{"cam":1},{**profile,"classes":["vehicle"]})
     def test_validate(self):
         args=["cam",n.MODEL_NAMES[0],"CPU","snapshot",.45,5,["vehicle"],{"cam":1}]
         n.validate(*args)

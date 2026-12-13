@@ -157,8 +157,9 @@ def main():
     a=p.parse_args()
     stream_url(a.stream)
     from coco_model import NAME,EXPOSED
-    allowed=set(EXPOSED if a.model.stem==NAME else ("vehicle","person","bike"))
-    valid_model=(a.model.stem in MODELS and a.model.suffix==".xml") or (a.model.stem==NAME and a.model.suffix==".onnx")
+    from rfdetr_model import NAME as RF_NAME
+    allowed=set(EXPOSED if a.model.stem in (NAME,RF_NAME) else ("vehicle","person","bike"))
+    valid_model=(a.model.stem in MODELS and a.model.suffix==".xml") or (a.model.stem in (NAME,RF_NAME) and a.model.suffix==".onnx")
     if not valid_model or not set(a.classes)<=allowed or not a.classes or len(set(a.classes))!=len(a.classes) or not .1<=a.confidence<=.9 or not 2<=a.fps<=10 or not 1<=a.seconds<=1800:
         p.error("Outside prototype limits")
     setup();signal.alarm(a.seconds+45)
