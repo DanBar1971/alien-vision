@@ -53,7 +53,7 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_objects.py' '/av-build-context/av_neural.py' '/av-build-context/av_speed_lab.py' '/opt/frigate/frigate/api/' ) \
     && ( mkdir -p '/opt/frigate/frigate/api/' && cp -a --no-preserve=ownership '/av-build-context/av_patrol.py' '/av-build-context/av_local_patrol.py' '/opt/frigate/frigate/api/' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-objects.html' '/av-build-context/alien-vision-neural.html' '/opt/frigate/web/' ) \
-    && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-plates.html' '/opt/frigate/web/alien-vision-plates.html' ) \
+    && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-plates.html' '/av-build-context/alien-vision-events.html' '/opt/frigate/web/' ) \
     && ( mkdir -p '/opt/frigate/frigate/ptz' && cp -a --no-preserve=ownership '/av-build-context/av_ptz.py' '/opt/frigate/frigate/ptz/av_ptz.py' ) \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/patch_ptz.py' '/tmp/patch_ptz.py' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-history.html' '/opt/frigate/web/alien-vision-history.html' )
@@ -107,8 +107,8 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
 RUN --mount=type=bind,source=.,target=/av-build-context \
     ( python3 /opt/frigate/av_seed_sounds.py build ) \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/restrict_import.py' '/tmp/restrict_import.py' ) \
-    && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-sidebar.js' '/opt/frigate/web/assets/av-sidebar-0189.js' ) \
-    && ( if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-0189.js; fi ) \
+    && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-sidebar.js' '/opt/frigate/web/assets/av-sidebar-0199.js' ) \
+    && ( if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-0199.js; fi ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-theme.js' '/opt/frigate/web/assets/av-theme-0167.js' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-theme.css' '/opt/frigate/web/assets/av-theme-0167.css' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-native-tokens.css' '/opt/frigate/web/assets/av-native-tokens-0167.css' ) \

@@ -59,6 +59,78 @@ def face_lab_media_smoke():
             assert all(x["state"]=="no_face" for x in report["results"])
             print("PASS: Face Lab real "+ext+" decoding and diagnostic contract (mock face engine)")
 
+def event_gallery_smoke(session):
+    """Read real native event/media endpoints using disposable synthetic records."""
+    import base64
+    import sqlite3
+    from pathlib import Path
+    import cv2
+    import numpy as np
+    from frigate.const import CLIPS_DIR, DEFAULT_DB_PATH, RECORD_DIR
+
+    code, raw = request(session, HTTPS, "config")
+    check("Event gallery fixture config", code, (200,))
+    cfg = json.loads(raw)
+    camera = "av_neural_fixture"
+    # Never seed a real installation. Only the single disabled CI camera is valid.
+    assert set(cfg["cameras"]) == {camera} and cfg["cameras"][camera]["enabled"] is False
+    assert cfg["mqtt"]["enabled"] is False
+    code, raw = request(session, HTTPS.removesuffix("api/"), "alien-vision-events.html?view=vehicles")
+    check("Packaged events page over HTTPS", code, (200,))
+    assert b'id="detail"' in raw and "Veículos".encode() in raw
+    eid = f"{int(time.time())}.000000-avtest"
+    rid = eid + "-r"
+    start = time.time() - 10
+    end = start + 2
+    picture = np.full((120, 160, 3), 100, dtype=np.uint8)
+    ok, encoded = cv2.imencode(".jpg", picture)
+    assert ok
+    thumb = base64.b64encode(encoded.tobytes()).decode("ascii")
+    snap = Path(CLIPS_DIR) / f"{camera}-{eid}.jpg"
+    snap.parent.mkdir(parents=True, exist_ok=True)
+    Path(RECORD_DIR).mkdir(parents=True, exist_ok=True)
+    ffmpeg = subprocess.check_output(["python3", "/usr/local/ffmpeg/get_ffmpeg_path.py"], text=True).strip()
+    db = sqlite3.connect(DEFAULT_DB_PATH, timeout=10)
+    def insert(table, values):
+        columns = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+        row = {k:v for k,v in values.items() if k in columns}
+        assert "id" in row and "camera" in row
+        db.execute(f"INSERT INTO {table} ({','.join(row)}) VALUES ({','.join('?' for _ in row)})", tuple(row.values()))
+    try:
+        with tempfile.TemporaryDirectory(prefix="av-gallery-fixture-", dir=RECORD_DIR) as work:
+            clip = Path(work) / "synthetic.mp4"
+            subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10", "-t", "2", "-threads", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)], check=True, timeout=30)
+            snap.write_bytes(encoded.tobytes())
+            data = {"type":"object","score":.9,"top_score":.9,"box":[.1,.1,.8,.8],"recognized_license_plate":"TEST123","average_estimated_speed":32.5}
+            insert("event", {"id":eid,"camera":camera,"label":"car","sub_label":None,"start_time":start,"end_time":end,"top_score":.9,"score":.9,"false_positive":0,"zones":"[]","thumbnail":thumb,"has_clip":1,"has_snapshot":1,"region":"[]","box":"[]","area":1000,"retain_indefinitely":1,"ratio":1,"plus_id":None,"model_hash":None,"detector_type":None,"model_type":None,"data":json.dumps(data)})
+            insert("recordings", {"id":rid,"camera":camera,"path":str(clip),"start_time":start,"end_time":end,"duration":2,"motion":1,"objects":1,"dBFS":0,"segment_size":clip.stat().st_size/1048576})
+            db.commit()
+            code, raw = request(session, HTTPS, "events?labels=car&event_id="+eid+"&include_thumbnails=0")
+            check("Real native vehicle event", code, (200,))
+            rows = json.loads(raw)
+            assert len(rows)==1 and rows[0]["id"]==eid and rows[0]["has_clip"]
+            assert rows[0]["data"]["recognized_license_plate"]=="TEST123"
+            assert rows[0]["data"]["average_estimated_speed"]==32.5
+            code, raw = request(session, HTTPS, "events?labels=cat&event_id="+eid)
+            check("Native category filter", code, (200,))
+            assert json.loads(raw)==[]
+            for suffix in ("thumbnail.jpg","snapshot.jpg"):
+                code, raw = request(session, HTTPS, f"events/{eid}/{suffix}")
+                check("Native event "+suffix, code, (200,))
+                assert raw.startswith(bytes((255,216)))
+            code, raw = request(session, HTTPS, f"events/{eid}/clip.mp4")
+            check("Native event MP4", code, (200,))
+            assert b"ftyp" in raw[:64] and b"moof" in raw
+            code, _ = request(client(), HTTPS, f"events/{eid}/clip.mp4")
+            check("Anonymous event media denied", code, (401,403))
+            print("PASS: real isolated NVR event listing, snapshot, thumbnail and generated MP4 (synthetic fixture)")
+    finally:
+        db.execute("DELETE FROM recordings WHERE id=?", (rid,))
+        db.execute("DELETE FROM event WHERE id=?", (eid,))
+        db.commit()
+        db.close()
+        snap.unlink(missing_ok=True)
+
 def neural_job_smoke(session,model="person-vehicle-bike-detection-2001",label="vehicle"):
     # Synthetic local MP4 only. This exercises the actual authenticated HTTP
     # broker, process isolation, real model, decoder, tracker and result lifecycle.
@@ -231,6 +303,7 @@ for role in ("admin", "viewer"):
         check("Neural runtime available",code,(200,))
         assert json.loads(raw)["available"] is True
         assert "rf-detr-nano-coco" in json.loads(raw)["model_classes"]
+        event_gallery_smoke(session)
         neural_job_smoke(session)
         neural_job_smoke(session,"rf-detr-nano-coco","car")
         neural_live_smoke(session,"rf-detr-nano-coco","car")
