@@ -50,7 +50,7 @@ with sync_playwright() as p:
     page.route("**/api/events/*/clip.mp4",lambda r:r.fulfill(status=404))
     # A generated PNG is safe to decode and re-encode on the test browser.
     image=base64.b64decode(page.evaluate("()=>{const c=document.createElement('canvas');c.width=32;c.height=24;const x=c.getContext('2d');x.fillStyle='#22aa55';x.fillRect(0,0,32,24);return c.toDataURL('image/png').split(',')[1]}"))
-    crops=[]; sent=[]; inventory=[]; object_denied=False
+    crops=[]; sent=[]; validations=[]; inventory=[]; object_denied=False; validation_supported=False
     def crop(route):
         q=parse_qs(urlparse(route.request.url).query)
         crops.append(q)
@@ -66,13 +66,23 @@ with sync_playwright() as p:
             body=route.request.post_data_json
             assert route.request.headers.get("x-csrf-token")=="1"
             assert body["ip"]=="127.0.0.1"
+            if body["request"]["action"]=="validate":
+                assert body["request"]["name"]=="Tipos de veículos"
+                assert body["request"]["category"]=="car"
+                assert body["request"]["unknown"] is False and body["request"]["label"]=="Ligeiro"
+                assert base64.b64decode(body["request"]["image_b64"]).startswith(bytes.fromhex("ffd8ff"))
+                validations.append(body["request"])
+                returned=[{**models[0],"independent_validation":{"total":1}},*models[1:]]
+                route.fulfill(json={"ready":True,"independent_validation_api":True,"models":returned,
+                                    "result":{"candidate":"Carrinha","expected":"Ligeiro","correct":False,"independent":{"total":1}}})
+                return
             assert body["request"]["action"]=="test" and body["request"]["name"]=="Tipos de veículos"
             assert base64.b64decode(body["request"]["image_b64"]).startswith(bytes.fromhex("ffd8ff"))
             sent.append(body["request"]["name"])
             route.fulfill(json={"ready":True,"models":models,"result":{"candidate":"Carrinha","margin":.1,"distance":.05}})
         elif "?" in route.request.url:
             inventory.append("models")
-            route.fulfill(json={"ready":True,"models":models})
+            route.fulfill(json={"ready":True,"models":models,"independent_validation_api":validation_supported})
         else:
             inventory.append("servers")
             route.fulfill(json={"servers":[{"name":"NEXO","ip":"127.0.0.1"}]})
@@ -161,6 +171,7 @@ with sync_playwright() as p:
     expect(page.locator("#oi-test")).to_be_disabled()
     assert crops[-1]=={"crop":["1"],"bbox":["0"],"timestamp":["0"],"height":["512"],"quality":["85"]}
     assert not sent
+    expect(page.locator("#oi-validation")).to_be_hidden()
     page.locator("#oi-approved").check()
     page.locator("#oi-test").click()
     expect(page.locator("#oi-result")).to_contain_text("Classe candidata · Carrinha")
@@ -168,6 +179,33 @@ with sync_playwright() as p:
     expect(page.locator("#oi-result")).to_contain_text("Não guardado")
     expect(page.locator("#oi-test")).to_be_disabled()
     assert sent==["Tipos de veículos"]
+    validation_supported=True
+    # Fresh browser document, deliberate synthetic sample; the previous prediction
+    # session is deliberately not reused for independent-validation assertions.
+    page.goto("http://127.0.0.1/alien-vision-events.html?view=vehicles")
+    page.locator(".event").first.click()
+    page.locator("#oi-load").click()
+    page.locator("#oi-preview").click()
+    expect(page.locator("#oi-validation")).to_be_visible()
+    expect(page.locator("#oi-validate")).to_be_disabled()
+    page.locator("#oi-truth").select_option("class:Ligeiro")
+    page.locator("#oi-independent").check()
+    expect(page.locator("#oi-validate")).to_be_disabled()
+    assert not validations
+    page.locator("#oi-approved").check()
+    page.locator("#oi-validate").click()
+    expect(page.locator("#oi-result")).to_contain_text("Validação registada · erro")
+    expect(page.locator("#oi-result")).to_contain_text("Classe indicada: Ligeiro · Previsão: Carrinha")
+    expect(page.locator("#oi-result")).to_contain_text("Validações registadas neste treino: 1")
+    expect(page.locator("#oi-validation")).to_be_hidden()
+    assert len(validations)==1 and sent==["Tipos de veículos"]
+    page.locator("#back").click()
+    page.locator(".event").first.click()
+    page.locator("#oi-load").click()
+    page.locator("#oi-preview").click()
+    expect(page.locator("#oi-validation-note")).to_contain_text("já foi usada")
+    expect(page.locator("#oi-validation")).to_be_hidden()
+    assert len(validations)==1
     page.locator("#back").click()
     page.locator(".event").nth(1).click()
     expect(page.locator("#facts")).to_contain_text("EF34GH")
