@@ -200,6 +200,11 @@ async function inspectPassage(){
  const total=(a,limit=false)=>a===null?"indisponível":String(a.length)+(limit&&a.length===100?" ou mais":"");
  line("Janela de ±1 minuto · eventos iniciados "+total(ev,true)+" · segmentos Review "+total(rev,true)+" · segmentos de gravação "+total(rec));
  if(rec)line(rec.some(r=>r.start_time<=at&&r.end_time>=at)?"Há um segmento de gravação no instante indicado.":"Sem segmento de gravação nesse instante. Confirma a retenção e o horário.");
+ if(rec?.some(r=>r.start_time<=at&&r.end_time>=at)){
+  const link=el("a","Abrir gravação neste instante");
+  link.href="./alien-vision-history.html?camera="+encodeURIComponent(cam)+"&timestamp="+encodeURIComponent(at)+"&locked=1";
+  link.target="_blank";link.rel="noopener";section.append(link);
+ }
  if(ev&&!matches.length){
   const others=[...new Set(ev.filter(validEvent).map(e=>label(e.label)))];
   line("Sem evento desta galeria nos resultados."+(others.length?" Outras categorias · "+others.join(", "):""));
