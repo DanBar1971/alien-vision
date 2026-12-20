@@ -14,6 +14,12 @@
  <div id="health-rows" class="facts"></div>
  <p id="health-note" class="muted" role="status"></p>
 </details>
+<details id="zone-counts">
+ <summary>Contagem por zonas</summary>
+ <p class="muted">Escolhe uma câmara no filtro acima. Conta os IDs distintos registados pelo seguimento em cada zona durante o intervalo escolhido, não pessoas ou veículos físicos únicos. Um evento pode aparecer em várias zonas.</p>
+ <div class="bar"><label>Intervalo da contagem<select id="zone-hours"><option value="1">Última hora</option><option value="24" selected>Últimas 24 h</option><option value="168">Últimos 7 dias</option></select></label><button id="zone-run" type="button">Consultar contagem</button></div>
+ <p id="zone-status" role="status"></p><div id="zone-rows" class="facts"></div>
+</details>
 <details id="passage">
  <summary>Verificar uma passagem</summary>
  <p class="muted">Escolhe a câmara no filtro acima e indica a hora local deste dispositivo. A consulta inclui o minuto anterior e o seguinte, em todas as categorias da galeria.</p>
@@ -140,6 +146,36 @@ function vehicleFacts(e){
  if(p.value==="Não lida"&&cm)fact("Reconhecimento de matrícula",cm.lpr?"Ativo · sem leitura neste evento":"Não ativo nesta câmara");
 }
 let traceToken=0;
+let zoneGeneration=0;
+function resetZones(){
+ zoneGeneration++;
+ $("zone-status").textContent="";
+ $("zone-rows").replaceChildren();
+ $("zone-run").disabled=$("camera").value==="all";
+}
+$("zone-hours").onchange=resetZones;
+$("zone-run").onclick=async()=>{
+ const camera=$("camera").value,category=$("category").value,hours=Number($("zone-hours").value);
+ if(camera==="all"){resetZones();$("zone-status").textContent="Seleciona uma câmara.";return;}
+ const token=++zoneGeneration;
+ $("zone-run").disabled=true;$("zone-rows").replaceChildren();$("zone-status").textContent="A consultar o seguimento guardado…";
+ try{
+  const d=await json(api("alien-vision/zone-counts",{camera,hours,view:mode,category}));
+  if(token!==zoneGeneration||camera!==$("camera").value||category!==$("category").value||hours!==Number($("zone-hours").value))return;
+  if(d?.schema!=="alien.vision.zone-counts.v1"||d.camera!==camera||d.view!==mode||d.category!==category||
+     !Number.isInteger(d.tracks)||d.tracks<0||!Number.isFinite(d.after)||!Number.isFinite(d.before)||!Array.isArray(d.zones)||d.zones.length>256)throw Error("Resposta incompatível.");
+  const root=$("zone-rows");
+  for(const z of d.zones){
+   if(typeof z.zone!=="string"||typeof z.label!=="string"||!Number.isInteger(z.tracks)||z.tracks<1||z.tracks>d.tracks)continue;
+   const box=el("div",null,"fact");
+   box.append(el("small",z.zone+" · "+label(z.label)),el("strong",z.tracks+" ID"+(z.tracks===1?"":"s")+" registado"+(z.tracks===1?"":"s")));
+   root.append(box);
+  }
+  $("zone-status").textContent=(d.limited||d.ignored_rows>0?"Resultado parcial · ":"")+d.tracks+" IDs distintos com registo de zona · "+fmt(d.after)+" — "+fmt(d.before)+". "+(!d.tracks?"Sem registos no histórico consultado; não significa ausência de passagens.":"Não somar zonas para obter veículos ou pessoas únicas.")+(d.limited?" Limite de consulta atingido; reduz o intervalo.":"")+(d.ignored_rows>0?" Registos incompatíveis excluídos: "+d.ignored_rows+".":"");
+ }catch(err){if(token===zoneGeneration)$("zone-status").textContent="Contagem indisponível: "+err.message;}
+ finally{if(token===zoneGeneration)$("zone-run").disabled=$("camera").value==="all";}
+};
+resetZones();
 function resetTrace(){
  traceToken++;
  $("passage-result").replaceChildren();
@@ -561,8 +597,8 @@ $("mf-send").onclick=async()=>{
  }catch(err){if(token===mfGeneration)$("mf-status").textContent=err.message;}
  finally{if(token===mfGeneration){mfBusy=false;mfController=null;mfButtons();}}
 };
-function closeDetail(){mfReset();oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
-function open(e){closeDetail();selected=e;oiOpen(e);$("plate-multiframe").hidden=!mfEligible(e);$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
+function closeDetail(){mfReset();oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;$("zone-counts").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
+function open(e){closeDetail();selected=e;oiOpen(e);$("plate-multiframe").hidden=!mfEligible(e);$("passage").hidden=true;$("detection-health").hidden=true;$("zone-counts").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
 if(typeof e.sub_label==="string"&&e.sub_label.trim()&&e.label!=="person"){
  fact("Classificação registada",e.sub_label);
  if(percent(e.data?.sub_label_score))fact("Confiança da classificação",percent(e.data.sub_label_score));
@@ -574,6 +610,7 @@ if(e.zones?.length)fact("Zonas",e.zones.join(", "));for(const key of custom){con
 $("play").onclick=()=>{if(!selected?.has_clip)return;const v=$("video");v.hidden=false;$("photo").hidden=true;v.src=media(selected,"clip.mp4");$("media-status").textContent="";v.play().catch(()=>{$("media-status").textContent="Carrega em Play ou abre o evento original.";});};$("video").onerror=()=>{if(selected){$("media-status").textContent="Vídeo indisponível neste formato. Usa Abrir evento original.";}};$("back").onclick=closeDetail;
 async function load(reset=false){if(reset){offset=0;anchor=Date.now()/1000;closeDetail();}const token=++seq;busy=true;$("refresh").disabled=true;$("prev").disabled=$("next").disabled=true;$("status").textContent="A consultar eventos…";const p={limit:PAGE,offset,sort:"date_desc",include_thumbnails:0,before:anchor};if($("camera").value!=="all")p.cameras=$("camera").value;const days=Number($("period").value);if(days)p.after=anchor-days*86400;const cat=$("category").value;if(cat!=="all")p.labels=cat;else if(mode==="vehicles")p.labels=vehicles.join(",");else if(objectLabels.length)p.labels=objectLabels.join(",");try{const data=await json(api("events",p));if(token!==seq)return;if(!Array.isArray(data))throw Error("Resposta inválida");more=data.length===PAGE;rows=data.filter(e=>validEvent(e)&&(mode==="vehicles"?isVehicle(e.label):!isVehicle(e.label)));$("status").textContent=rows.length+" eventos nesta página · imagens e vídeos do NVR · atualização automática";}catch(e){if(token!==seq)return;rows=[];more=false;$("status").textContent="Não foi possível consultar os eventos: "+e.message;}finally{if(token===seq){busy=false;$("refresh").disabled=false;render();}}}
 async function metadata(){
+ const zoneScope=[$("camera").value,$("category").value].join("\u0000");
  const [cfg,labels,ocr,motion,stats]=await Promise.allSettled([json(api("config")),json(api("labels")),mode==="vehicles"?json(api("alien-vision/plates")):Promise.resolve(null),mode==="vehicles"?json(api("alien-vision/ptz",{speed_safety:true})):Promise.resolve(null),json(api("stats"))]);
  healthConfig=cfg.status==="fulfilled"?cfg.value:null;healthStats=stats.status==="fulfilled"?stats.value:null;
  // Never reuse protected data after a permission change or an expired session.
@@ -591,6 +628,7 @@ async function metadata(){
  if(cfg.status==="fulfilled"){const c=cfg.value;unit=c.ui?.unit_system||"";custom=Object.keys(c.classification?.custom||{});choices($("camera"),Object.keys(c.cameras||{}));cameraMeta=Object.fromEntries(Object.entries(c.cameras||{}).map(([k,v])=>[k,{auto:v.onvif?.autotracking?.enabled===true,calibrated:Object.values(v.zones||{}).some(z=>z.enabled!==false&&Array.isArray(z.distances)&&z.distances.length===4&&z.distances.every(n=>Number(n)>0)),lpr:Boolean(c.lpr?.enabled&&v.lpr?.enabled)}]));for(const x of [...(c.objects?.track||[]),...Object.values(c.cameras||{}).flatMap(x=>x.objects?.track||[])])classes.add(x);}
  objectLabels=[...classes].filter(x=>!isVehicle(x)&&typeof x==="string"&&!x.includes(","));
  choices($("category"),mode==="vehicles"?vehicles:objectLabels,label);
+ if(cfg.status!=="fulfilled"||zoneScope!==[$("camera").value,$("category").value].join("\u0000"))resetZones();
  if(mode==="vehicles"&&Array.isArray(ocr.value?.history)){
   for(const x of ocr.value.history)if(typeof x.event_id==="string"&&typeof x.candidate==="string"&&x.candidate.trim()&&!plateMap.has(x.event_id))plateMap.set(x.event_id,x);
  }
@@ -598,8 +636,8 @@ async function metadata(){
 }
 $("title").textContent=mode==="vehicles"?"Veículos":"Objetos";$("intro").textContent=mode==="vehicles"?"Eventos registados automaticamente pelo detetor do NVR. Seleciona um para ver imagem, vídeo, matrícula e velocidade disponível. Cada evento não equivale necessariamente a um veículo distinto.":"Objetos detetados automaticamente pelas câmaras. Seleciona uma deteção para consultar os detalhes e a gravação.";$("plates").hidden=mode!=="vehicles";if(parent!==window){$("close").hidden=false;$("close").onclick=()=>parent.postMessage({type:"av-close-panel"},location.origin);}
 async function refresh(auto=false){if(refreshing||busy)return;refreshing=true;try{await metadata();if(!auto||(!selected&&offset===0&&!busy))await load(true);}finally{refreshing=false;}}$("query").oninput=render;
-$("refresh").onclick=()=>{resetTrace();refresh();};
-for(const id of ["camera","period","category"])$(id).onchange=()=>{resetTrace();renderDetectionHealth();load(true);};$("prev").onclick=()=>{offset=Math.max(0,offset-PAGE);load();};$("next").onclick=()=>{offset+=PAGE;load();};
+$("refresh").onclick=()=>{resetTrace();resetZones();refresh();};
+for(const id of ["camera","period","category"])$(id).onchange=()=>{resetTrace();resetZones();renderDetectionHealth();load(true);};$("prev").onclick=()=>{offset=Math.max(0,offset-PAGE);load();};$("next").onclick=()=>{offset+=PAGE;load();};
 if(mode==="objects")$("query").placeholder="Categoria ou classificação";
 void refresh();setInterval(()=>{if(!document.hidden&&!busy&&!selected&&offset===0&&!$("passage").open)void refresh(true);},30000);
 for(const a of document.querySelectorAll("[data-nexo-nav]"))a.addEventListener("click",e=>{if(parent!==window){e.preventDefault();parent.postMessage({type:"av-nexo-navigate",kind:a.dataset.nexoNav},location.origin);}});
