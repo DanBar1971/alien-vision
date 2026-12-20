@@ -184,6 +184,28 @@ def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
     except OSError:
         return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
 
+# Explicit, local-only event-linked OCR crops. No automatic forwarding.
+@router.post("/alien-vision/plate-frames", dependencies=[Depends(require_role(["admin"]))])
+async def alien_vision_plate_frames(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.auth import require_camera_access
+    from frigate.api.av_plate_multiframe import validate_request, prepare
+    import asyncio
+    if av_standalone_settings_denied(request) or request.headers.get("x-csrf-token") != "1":
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    config = request.app.frigate_config
+    try:
+        event_id,camera = validate_request(body,config.cameras)
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+    await require_camera_access(camera,request=request)
+    try:
+        result = await asyncio.to_thread(prepare,event_id,camera,config)
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+    except OSError:
+        return JSONResponse(status_code=503,content={"message":"Gravação local indisponível."})
+
 # Local vehicle library; no images or personal identity inference.
 from frigate.api.av_plates import public as av_plates_public, change as av_plates_change
 
