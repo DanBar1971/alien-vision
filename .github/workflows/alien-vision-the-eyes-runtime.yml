@@ -1,0 +1,40 @@
+name: THE EYES runtime candidate
+on:
+  push:
+    branches: [alien-vision-the-eyes-0118]
+    paths:
+      - 'alien_vision/patch_yolox_confidence.py'
+      - 'alien_vision/Dockerfile'
+      - 'alien_vision/av_dispatch.py'
+      - 'alien_vision/av_plates.py'
+      - 'alien_vision/tests/test_av_dispatch.py'
+      - 'alien_vision/tests/test_av_plates.py'
+      - 'frigate/detectors/plugins/openvino.py'
+      - '.github/workflows/alien-vision-the-eyes-runtime.yml'
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy opencv-python-headless
+      - name: Verify detector regression against repository source
+        run: |
+          PYTHONPATH=alien_vision python - <<'PY'
+          from pathlib import Path
+          from patch_yolox_confidence import patch, verify
+          source=Path('frigate/detectors/plugins/openvino.py').read_text()
+          verify(patch(source))
+          PY
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_dispatch.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_plates.py
+      - name: Build actual standalone runtime without publishing
+        run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=0.1.118 --build-arg AV_STANDALONE=1 -t av-the-eyes-candidate:local alien_vision
+      - name: Verify packaged detector
+        run: |
+          docker run --rm --network none --entrypoint python3 av-the-eyes-candidate:local -c 'from pathlib import Path; s=Path("/opt/frigate/frigate/detectors/plugins/openvino.py").read_text(); assert "combined_conf = image_pred[:, 4] * class_conf[:, 0]" in s'
