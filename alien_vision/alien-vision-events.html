@@ -22,6 +22,19 @@
 </details>
 <p id="status" role="status">A consultar os eventos…</p>
 <section id="detail" class="detail" hidden><div class="actions"><button id="back">← Voltar à lista</button><h2 id="detail-title"></h2></div><div class="media"><img id="photo" alt="Imagem do evento"><video id="video" controls playsinline preload="none" hidden></video><p id="media-status" role="status"></p></div><div id="facts" class="facts"></div><div class="actions"><button id="play">Ver vídeo</button><a id="original" target="_parent">Abrir evento original</a><a id="download" download>Descarregar vídeo</a></div>
+<details id="plate-multiframe" hidden style="margin-top:16px">
+ <summary>Matrícula · comparar imagens da mesma passagem</summary>
+ <p class="muted">Usa até três instantes registados pelo seguimento original. As imagens da gravação podem não coincidir exatamente com as da deteção: confirma cada recorte antes de enviar. Não altera a matrícula original.</p>
+ <button id="mf-prepare" type="button">Preparar imagens da passagem</button>
+ <div id="mf-controls" hidden>
+  <div class="bar"><label>Servidor OCR<select id="mf-server"></select></label></div>
+  <div id="mf-frames" class="grid"></div>
+  <p class="muted">Seleciona pelo menos dois recortes diferentes que contenham apenas o mesmo veículo, sem pessoas. O botão abaixo autoriza o envio desses recortes ao servidor escolhido na rede local (HTTP sem cifragem).</p>
+  <button id="mf-send" type="button" disabled>Comparar leituras no NEXO</button>
+ </div>
+ <p id="mf-status" role="status"></p><div id="mf-result" role="status"></div>
+ <a href="./alien-vision-agents.html" target="_blank" rel="noopener">Configurar ligação NEXO</a>
+</details>
 <section id="object-intelligence" hidden style="margin-top:20px">
  <h2>OBJECT INTELLIGENCE · NEXO CLASSIFY</h2>
  <p class="muted">Analisa o objeto deste evento com um modelo do NEXO. O resultado é uma candidatura experimental, não altera a categoria original nem é guardado como classificação. Não há envio automático.</p>
@@ -395,8 +408,110 @@ $("oi-test").onclick=async()=>{
  }catch(err){if(token===oiGeneration)$("oi-status").textContent=err.message;}
  finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
 };
-function closeDetail(){oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
-function open(e){closeDetail();selected=e;oiOpen(e);$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
+
+let mfGeneration=0,mfFrames=[],mfMode="",mfBusy=false,mfController=null;
+function mfEligible(e){return mode==="vehicles"&&e?.label==="car"&&e.has_clip===true&&Number.isFinite(e.start_time)&&Number.isFinite(e.end_time)&&e.end_time>e.start_time;}
+function mfReset(){
+ mfGeneration++;mfController?.abort();mfController=null;mfFrames=[];mfMode="";mfBusy=false;
+ $("plate-multiframe").hidden=true;$("plate-multiframe").open=false;$("mf-controls").hidden=true;
+ $("mf-frames").replaceChildren();$("mf-server").replaceChildren();$("mf-status").textContent="";$("mf-result").replaceChildren();
+ $("mf-prepare").disabled=false;$("mf-send").disabled=true;
+}
+function mfChecked(){return mfFrames.filter(f=>f.approved.checked);}
+function mfButtons(){
+ $("mf-prepare").disabled=mfBusy;
+ $("mf-server").disabled=mfBusy;
+ for(const f of mfFrames)f.approved.disabled=mfBusy;
+ $("mf-send").disabled=mfBusy||!$("mf-server").value||!["A","B"].includes(mfMode)||mfChecked().length<2;
+}
+async function mfCall(path,body=null,signal=null,timeout=30000){
+ const opts={credentials:"same-origin",cache:"no-store",headers:{"X-Cache-Bypass":"1"},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(timeout)]):AbortSignal.timeout(timeout)};
+ if(body){opts.method="POST";opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
+ const r=await fetch(api(path),opts);
+ if(!r.ok)throw Error("Pedido indisponível (HTTP "+r.status+").");
+ return r.json();
+}
+function mfText(v){
+ if(typeof v!=="string"||! /^[A-Z0-9 -]{1,16}$/i.test(v))return "";
+ const x=v.toUpperCase().replace(/[ -]/g,"");
+ return /^[A-Z0-9]{4,10}$/.test(x)&&/\d/.test(x)?x:"";
+}
+function mfReading(d){
+ if(d?.ok!==true)return {state:"error",text:"Falha no OCR"};
+ if(d.found!==true)return {state:"empty",text:"Matrícula não localizada"};
+ const raw=mfText(d.candidate),formatted=mfText(d.formatted);
+ if(raw&&formatted&&raw!==formatted)return {state:"conflict",text:"Texto bruto e formato divergentes"};
+ const value=raw||formatted;
+ return value?{state:"candidate",value,text:value}:{state:"empty",text:"Leitura inconclusiva"};
+}
+function mfConsensus(rows){
+ const values=rows.filter(r=>r.state==="candidate").map(r=>r.value);
+ const distinct=[...new Set(values)];
+ if(rows.some(r=>r.state==="conflict")||distinct.length>1)return {state:"conflict",text:"Leituras divergentes · sem consenso"};
+ if(values.length<2)return {state:"empty",text:"Inconclusivo · são necessárias duas leituras coincidentes"};
+ const value=values[0],pt=/^(?:[A-Z]{2}\d{4}|\d{4}[A-Z]{2}|\d{2}[A-Z]{2}\d{2}|[A-Z]{2}\d{2}[A-Z]{2})$/.test(value);
+ return {state:"candidate",text:"Candidato por consenso · "+(pt?value.match(/../g).join("-"):value)+" · "+values.length+"/"+rows.length+" imagens",format:pt?"Padrão compatível com matrícula portuguesa; não valida a matrícula nem o país.":"Texto OCR bruto; país e formato não validados."};
+}
+$("mf-prepare").onclick=async()=>{
+ if(!mfEligible(selected)||mfBusy)return;
+ const e=selected,token=++mfGeneration,ctrl=new AbortController();mfController=ctrl;mfBusy=true;mfFrames=[];mfMode="";
+ $("mf-controls").hidden=true;$("mf-frames").replaceChildren();$("mf-server").replaceChildren();$("mf-result").replaceChildren();$("mf-status").textContent="A procurar instantes do mesmo veículo…";mfButtons();
+ try{
+  const cfg=await mfCall("alien-vision/agents/dispatch",null,ctrl.signal,10000);
+  if(token!==mfGeneration||selected!==e)return;
+  if(!["A","B"].includes(cfg?.mode))throw Error("O modo OCR local não permite enviar imagens ao NEXO. Confirma a configuração de ligação.");
+  mfMode=cfg.mode;
+  for(const s of Array.isArray(cfg.servers)?cfg.servers:[])if(typeof s.name==="string"&&typeof s.ip==="string")$("mf-server").add(new Option(s.name+" · "+s.ip,s.ip));
+  if(!$("mf-server").options.length)throw Error("Nenhum servidor OCR autorizado. Configura a ligação NEXO.");
+  if([...$("mf-server").options].some(o=>o.value===cfg.config?.server))$("mf-server").value=cfg.config.server;
+  else if($("mf-server").options.length>1){$("mf-server").prepend(new Option("Selecionar servidor","",true,true));$("mf-server").value="";}
+  const d=await mfCall("alien-vision/plate-frames",{event_id:e.id,camera:e.camera},ctrl.signal);
+  if(token!==mfGeneration||selected!==e)return;
+  if(d?.event_id!==e.id||d.camera!==e.camera||!Array.isArray(d.frames)||d.frames.length>3)throw Error("Resposta de imagens incompatível.");
+  const root=$("mf-frames");
+  for(const f of d.frames){
+   if(!Number.isFinite(f.timestamp)||f.timestamp<e.start_time||f.timestamp>=e.end_time||typeof f.image_b64!=="string"||f.image_b64.length>699052||!/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(f.image_b64)||mfFrames.some(x=>x.image_b64===f.image_b64||Math.abs(x.timestamp-f.timestamp)<.75))continue;
+   const box=el("article",null,"fact"),img=el("img"),label=el("label"),approved=document.createElement("input");
+   img.alt="Recorte do veículo · "+fmt(f.timestamp);img.src="data:image/jpeg;base64,"+f.image_b64;img.style.cssText="width:100%;max-height:180px;object-fit:contain;display:block";
+   approved.type="checkbox";approved.checked=false;approved.onchange=mfButtons;
+   label.append(approved,document.createTextNode(" Confirmo este recorte"));
+   box.append(el("small",fmt(f.timestamp)),img,label);root.append(box);
+   mfFrames.push({timestamp:f.timestamp,image_b64:f.image_b64,approved});
+  }
+  $("mf-controls").hidden=mfFrames.length===0;
+  $("mf-status").textContent=mfFrames.length+" recortes distintos disponíveis"+(d.timeline_limited?" · consulta de seguimento limitada":"")+(Number.isInteger(d.unavailable)&&d.unavailable>0?" · "+d.unavailable+" instantes sem recorte utilizável":"")+(mfFrames.length<2?" · imagens insuficientes para consenso.":" · escolhe os recortes corretos.");
+ }catch(err){if(token===mfGeneration)$("mf-status").textContent=err.message;}
+ finally{if(token===mfGeneration){mfBusy=false;mfController=null;mfButtons();}}
+};
+$("mf-server").onchange=()=>{for(const f of mfFrames)f.approved.checked=false;$("mf-result").replaceChildren();mfButtons();};
+$("mf-send").onclick=async()=>{
+ if(!mfEligible(selected)||mfBusy||mfChecked().length<2||!$("mf-server").value||!["A","B"].includes(mfMode))return;
+ const e=selected,ip=$("mf-server").value,modeAtConsent=mfMode,frames=mfChecked(),token=++mfGeneration,ctrl=new AbortController();
+ mfController=ctrl;mfBusy=true;for(const f of mfFrames)f.approved.checked=false;mfButtons();$("mf-result").replaceChildren();$("mf-status").textContent="A confirmar configuração OCR…";
+ const readings=[];
+ try{
+  const cfg=await mfCall("alien-vision/agents/dispatch",null,ctrl.signal,10000);
+  if(token!==mfGeneration||selected!==e)return;
+  if(cfg?.mode!==modeAtConsent||!Array.isArray(cfg.servers)||!cfg.servers.some(s=>s.ip===ip))throw Error("A configuração OCR mudou. Prepara novamente as imagens.");
+  for(const f of frames){
+   if(token!==mfGeneration||selected!==e)return;
+   $("mf-status").textContent="A comparar imagem "+(readings.length+1)+" de "+frames.length+"…";
+   let reading;
+   try{reading=mfReading(await mfCall("alien-vision/agents/test",{ip,port:8098,mode:modeAtConsent==="B"?"vehicle":"hybrid",image_b64:f.image_b64},ctrl.signal,65000));}
+   catch(err){if(ctrl.signal.aborted)return;reading={state:"error",text:err.message};}
+   if(token!==mfGeneration||selected!==e)return;
+   readings.push(reading);$("mf-result").append(el("p",fmt(f.timestamp)+" · "+reading.text));
+  }
+  const result=mfConsensus(readings);
+  $("mf-result").append(el("strong",result.text));
+  if(result.format)$("mf-result").append(el("p",result.format,"muted"));
+  $("mf-result").append(el("p","Evento "+e.id+" · resultado experimental nesta sessão, não confirmado nem guardado.","muted"));
+  $("mf-status").textContent="Comparação concluída.";
+ }catch(err){if(token===mfGeneration)$("mf-status").textContent=err.message;}
+ finally{if(token===mfGeneration){mfBusy=false;mfController=null;mfButtons();}}
+};
+function closeDetail(){mfReset();oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
+function open(e){closeDetail();selected=e;oiOpen(e);$("plate-multiframe").hidden=!mfEligible(e);$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
 if(typeof e.sub_label==="string"&&e.sub_label.trim()&&e.label!=="person"){
  fact("Classificação registada",e.sub_label);
  if(percent(e.data?.sub_label_score))fact("Confiança da classificação",percent(e.data.sub_label_score));
