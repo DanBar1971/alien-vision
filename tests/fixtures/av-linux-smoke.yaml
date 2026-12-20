@@ -1,0 +1,24 @@
+mqtt:
+  enabled: false
+go2rtc:
+  streams:
+    av_neural_fixture: rtsp://127.0.0.1:18554/synthetic
+cameras:
+  av_neural_fixture:
+    enabled: false
+    objects:
+      track: [person, car]
+      filters:
+        car:
+          min_area: 5000
+          threshold: 0.8
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/av_neural_fixture
+          roles: [detect]
+    detect:
+      enabled: false
+      width: 320
+      height: 240
+auth:
+  enabled: true
