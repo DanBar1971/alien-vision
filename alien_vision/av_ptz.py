@@ -24,6 +24,15 @@ def invert_direction(camera,command):
 
 MODES={"auto","fixed","ptz"}
 
+def speed_eligible(mode_name: str, profile: dict, patrol: dict, tracking: bool) -> bool:
+    """Require a declared fixed view and reject conflicting movement settings."""
+    return (
+        mode_name == "fixed"
+        and profile.get("type", "auto") in ("fixed", "auto")
+        and not tracking
+        and not any(patrol.get(k) for k in ("enabled", "master_enabled", "home_pending"))
+    )
+
 def mode(camera):
     entry=read().get(camera,{})
     value=entry.get("mode","auto") if isinstance(entry,dict) else "auto"
