@@ -101,6 +101,7 @@ jobs:
       - run: python alien_vision/test_product_branding.py
       - run: node --check alien_vision/av-sidebar.js
       - run: bash -n "scripts/upgrade-alien-vision-${AV_VERSION//./}.sh"
+      - run: python tests/test_av_linux_smoke_fixture.py
       - run: python tests/test_av_linux_parity.py
       - run: python tests/test_av_release_verification.py
       - run: python tests/test_av_update_bridge.py
