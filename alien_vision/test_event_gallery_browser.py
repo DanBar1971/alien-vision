@@ -337,6 +337,13 @@ with sync_playwright() as p:
     page.locator(".event").first.click()
     expect(page.locator("#person-local")).to_be_hidden()
     assert sent==["Tipos de veículos"]
+    page.goto("http://127.0.0.1/alien-vision-events.html?view=objects&category=person")
+    expect(page.locator("#category")).to_have_value("person")
+    expect(page.locator(".event")).to_have_count(1)
+    assert requests[-1]["labels"]==["person"]
+    page.locator(".event").click()
+    expect(page.locator("#person-preview")).to_be_disabled()
+    assert len(face_requests)==1
     denied["events"]=True
     page.locator("#refresh").click()
     expect(page.locator("#status")).to_contain_text("HTTP 503")
