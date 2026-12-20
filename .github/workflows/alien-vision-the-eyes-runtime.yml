@@ -25,6 +25,11 @@ on:
       - 'alien_vision/restrict_import.py'
       - 'alien_vision/tests/test_av_plate_multiframe.py'
       - 'tests/smoke_av_linux_https.py'
+      - 'scripts/prepare-alien-vision-01118.py'
+      - 'scripts/upgrade-alien-vision-01104.sh'
+      - 'tests/test_av_the_eyes_installer.py'
+      - 'tests/test_av_release_verification.py'
+      - '.github/workflows/alien-vision-linux-release.yml'
       - 'alien_vision/av_plates.py'
       - 'alien_vision/tests/test_av_dispatch.py'
       - 'alien_vision/tests/test_av_plates.py'
@@ -47,6 +52,8 @@ jobs:
       - run: pip install numpy opencv-python-headless
       - name: Install FFmpeg for actual synthetic video regression
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng
+      - run: python tests/test_av_the_eyes_installer.py
+      - run: python tests/test_av_release_verification.py
       - name: Verify detector regression against repository source
         run: |
           PYTHONPATH=alien_vision python - <<'PY'
