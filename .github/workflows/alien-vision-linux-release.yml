@@ -122,7 +122,7 @@ jobs:
           set -Eeuo pipefail
           work=$(mktemp -d)
           mkdir "$work/config" "$work/media" "$work/tls"
-          printf 'mqtt:\n  enabled: false\ngo2rtc:\n  streams:\n    av_neural_fixture: rtsp://127.0.0.1:18554/synthetic\ncameras:\n  av_neural_fixture:\n    enabled: false\n    objects:\n      track: [person, car]\n      filters:\n        car:\n          min_area: 5000\n          threshold: 0.8\n    ffmpeg:\n      inputs:\n        - path: rtsp://127.0.0.1:8554/av_neural_fixture\n          roles: [detect]\n    detect:\n      enabled: false\n      width: 320\n      height: 240\nauth:\n  enabled: true\n' > "$work/config/config.yml"
+          cp tests/fixtures/av-linux-smoke.yaml "$work/config/config.yml"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=av-smoke' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls/privkey.pem" -out "$work/tls/fullchain.pem" >/dev/null 2>&1
           cleanup() {
             local rc=$?
@@ -188,6 +188,14 @@ jobs:
               failed=[r for r in releases if r["tag_name"]=="av-linux-v0.1.90"]
               assert len(failed)==1 and failed[0]["id"]==477804260 and failed[0]["target_commitish"]=="4690f7267517f45db0b3f846fa4de3fb4a9ce325" and not failed[0]["draft"]
               stable=[v for v in stable if v!=(0,1,90)]
+          # Recovery for the two installers whose local fixture omitted required car filters.
+          # The published code/assets stay intact; only the stable channel is corrected.
+          if os.environ["AV_VERSION"]=="0.1.103" and os.environ["AV_PREVIOUS"]=="0.1.100":
+              for tag,commit in (("av-linux-v0.1.101","d107b9ea401294787c59adbb2f6b2d96e059c30c"),
+                                 ("av-linux-v0.1.102","7430784bdeaf2d9c2ad688b19cbdb488de60ac7f")):
+                  failed=[r for r in releases if r["tag_name"]==tag]
+                  assert len(failed)==1 and failed[0]["target_commitish"]==commit and not failed[0]["draft"]
+              stable=[v for v in stable if v not in ((0,1,101),(0,1,102))]
           assert max(stable)==version("av-linux-v"+os.environ["AV_PREVIOUS"]), "Predecessor is not the latest stable Linux release"
           target=[r for r in releases if r["tag_name"]=="av-linux-v"+os.environ["AV_VERSION"]]
           assert len(target)<=1 and all(r["draft"] and not r["prerelease"] for r in target), "Target stable release already exists"
@@ -244,7 +252,7 @@ jobs:
           }
           find_draft > "$RUNNER_TEMP/av-target.json"
           if [[ $(jq length "$RUNNER_TEMP/av-target.json") == 0 ]]; then
-            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Per-camera detection state integrated in the event galleries, direct original-recording fallback by timestamp, and native multilingual restart branding with a renewed asset namespace. Field accuracy, independent classification and delivery to Sentinel remain pending. No automatic changes to camera settings or image forwarding. Install from ALIEN UPDATE CENTER."
+            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Recovery from 0.1.100: shared isolated test fixture fixes the broken 0.1.101/0.1.102 preparation path. Includes all 0.1.101 and 0.1.102 application changes. Original tags and assets remain intact. For the Dell still running 0.1.100; do not install on another predecessor. No automatic changes to production camera settings. Install from ALIEN UPDATE CENTER."
             # The draft can be briefly absent from the releases listing immediately
             # after creation. Retry lookup only; never recreate or overwrite assets.
             for attempt in $(seq 1 15); do
@@ -288,6 +296,21 @@ jobs:
               jq '{prerelease:true,body:(.body+"\n\nWITHDRAWN FROM STABLE: overlay2 layer limit on Dell. Use signed 0.1.91 recovery from 0.1.89. Assets unchanged.")}' "$RUNNER_TEMP/av-withdraw.json" > "$RUNNER_TEMP/av-withdraw-patch.json"
               gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/477804260" --input "$RUNNER_TEMP/av-withdraw-patch.json" | jq -e '.prerelease==true and .tag_name=="av-linux-v0.1.90"' >/dev/null
             fi
+          fi
+          # The installed Dell is still on 0.1.100. Withdraw both broken installers
+          # from discovery only after the recovery draft assets are byte-verified.
+          if [[ "$AV_VERSION" == 0.1.103 && "$AV_PREVIOUS" == 0.1.100 ]]; then
+            for pair in '0.1.101:d107b9ea401294787c59adbb2f6b2d96e059c30c' '0.1.102:7430784bdeaf2d9c2ad688b19cbdb488de60ac7f'; do
+              withdrawn="av-linux-v${pair%%:*}"
+              commit="${pair#*:}"
+              gh api "repos/$GITHUB_REPOSITORY/releases/tags/$withdrawn" > "$RUNNER_TEMP/av-withdraw-recovery.json"
+              jq -e --arg tag "$withdrawn" --arg commit "$commit" '.tag_name==$tag and .target_commitish==$commit and .draft==false' "$RUNNER_TEMP/av-withdraw-recovery.json" >/dev/null
+              if jq -e '.prerelease==false' "$RUNNER_TEMP/av-withdraw-recovery.json" >/dev/null; then
+                old_id=$(jq -er '.id' "$RUNNER_TEMP/av-withdraw-recovery.json")
+                jq '{prerelease:true,body:((.body // "")+"\n\nWITHDRAWN FROM STABLE: local installer fixture omitted vehicle filters required by smoke test. Use signed 0.1.103 recovery from 0.1.100. Original tag and assets unchanged. If already installed, do not attempt this predecessor-specific recovery.")}' "$RUNNER_TEMP/av-withdraw-recovery.json" > "$RUNNER_TEMP/av-withdraw-recovery-patch.json"
+                gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$old_id" --input "$RUNNER_TEMP/av-withdraw-recovery-patch.json" | jq -e --arg tag "$withdrawn" '.prerelease==true and .tag_name==$tag' >/dev/null
+              fi
+            done
           fi
           # Publish by numeric ID after exact digest and byte verification.
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false > "$RUNNER_TEMP/av-published.json"
