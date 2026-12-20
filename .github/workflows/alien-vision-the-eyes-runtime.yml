@@ -6,11 +6,19 @@ on:
       - 'alien_vision/patch_yolox_confidence.py'
       - 'alien_vision/Dockerfile'
       - 'alien_vision/av_dispatch.py'
+      - 'alien_vision/av_plate_multiframe.py'
+      - 'alien_vision/import_endpoint.py'
+      - 'alien_vision/restrict_import.py'
+      - 'alien_vision/tests/test_av_plate_multiframe.py'
+      - 'tests/smoke_av_linux_https.py'
       - 'alien_vision/av_plates.py'
       - 'alien_vision/tests/test_av_dispatch.py'
       - 'alien_vision/tests/test_av_plates.py'
       - 'frigate/detectors/plugins/openvino.py'
       - '.github/workflows/alien-vision-the-eyes-runtime.yml'
+concurrency:
+  group: the-eyes-runtime-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -33,8 +41,39 @@ jobs:
           PY
       - run: python -m unittest discover -s alien_vision/tests -p test_av_dispatch.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plates.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_plate_multiframe.py
       - name: Build actual standalone runtime without publishing
         run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=0.1.118 --build-arg AV_STANDALONE=1 -t av-the-eyes-candidate:local alien_vision
       - name: Verify packaged detector
         run: |
           docker run --rm --network none --entrypoint python3 av-the-eyes-candidate:local -c 'from pathlib import Path; s=Path("/opt/frigate/frigate/detectors/plugins/openvino.py").read_text(); assert "combined_conf = image_pred[:, 4] * class_conf[:, 0]" in s'
+      - name: Isolated HTTPS runtime smoke
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          work=$(mktemp -d)
+          mkdir "$work/config" "$work/media" "$work/tls"
+          cp tests/fixtures/av-linux-smoke.yaml "$work/config/config.yml"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=av-smoke' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls/privkey.pem" -out "$work/tls/fullchain.pem" >/dev/null 2>&1
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            docker rm -f av-ci-smoke >/dev/null 2>&1 || true
+            # The disposable container creates root-owned files in this unique temp directory.
+            if ! sudo rm -rf -- "$work"; then
+              echo "Failed to clean isolated CI directory" >&2
+              if [[ "$rc" == 0 ]]; then rc=1; fi
+            fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          docker run -d --name av-ci-smoke --network none --restart no --shm-size 256m --cpus=1.5 --tmpfs /tmp/cache:size=536870912 --mount "type=bind,src=$work/config,dst=/config" --mount "type=bind,src=$work/media,dst=/av_media" --mount "type=bind,src=$work/tls,dst=/etc/letsencrypt/live/frigate,readonly" av-the-eyes-candidate:local
+          healthy=0
+          for i in $(seq 1 120); do
+            state=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' av-ci-smoke)
+            if [[ "$state" == healthy ]]; then healthy=1; break; fi
+            if [[ "$state" == exited || "$state" == dead ]]; then break; fi
+            sleep 2
+          done
+          if [[ "$healthy" != 1 ]]; then echo "Isolated candidate not healthy"; exit 1; fi
+          timeout 360 docker exec -i av-ci-smoke python3 - < tests/smoke_av_linux_https.py
