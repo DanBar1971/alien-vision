@@ -48,6 +48,14 @@
    <label><input id="oi-approved" type="checkbox"> Confirmei que o recorte contém apenas o objeto, sem pessoas, e autorizo o envio ao Acer na rede local.</label>
    <p class="muted">O agente usa HTTP local. Utiliza uma rede protegida. A imagem abaixo é a que será enviada.</p>
    <button id="oi-test" disabled type="button">Analisar este objeto</button>
+   <div id="oi-validation" hidden style="margin-top:12px">
+    <h3>Validar aprendizagem</h3>
+    <p class="muted">Antes de conhecer a previsão, indica a classe verdadeira. Usa apenas uma passagem nova, independente do treino e dos testes anteriores. O NEXO regista o descritor e o resultado, não a fotografia. Não treina nem altera a classificação do evento.</p>
+    <label>Classe verdadeira<select id="oi-truth"></select></label>
+    <label><input id="oi-independent" type="checkbox"> Confirmo que este exemplo é novo, não foi usado no treino ou em testes e que escolhi a classe sem conhecer a previsão.</label>
+    <button id="oi-validate" disabled type="button">Registar validação independente</button>
+   </div>
+   <p id="oi-validation-note" class="muted"></p>
   </div>
  </div>
  <p id="oi-status" role="status"></p><div id="oi-result" role="status"></div>
@@ -298,17 +306,30 @@ function render(){const root=$("grid");root.replaceChildren();const term=$("quer
 
 let oiGeneration=0,oiData=null,oiJPEG="",oiBusy=false;
 const oiCategories=new Set(["car","truck","motorcycle","bicycle","dog","cat","bird","package","other"]);
+const oiUsedEvents=new Set();
 function oiReset(){
  oiGeneration++;oiData=null;oiJPEG="";oiBusy=false;
  $("object-intelligence").hidden=true;$("oi-controls").hidden=true;$("oi-consent").hidden=true;
  $("oi-server").replaceChildren();$("oi-model").replaceChildren();
  $("oi-image").removeAttribute("src");$("oi-approved").checked=false;
- $("oi-status").textContent="";$("oi-result").replaceChildren();$("oi-readiness").textContent="";
+ $("oi-status").textContent="";$("oi-result").replaceChildren();$("oi-readiness").textContent="";oiClearValidation();
  $("oi-load").disabled=false;$("oi-test").disabled=true;$("oi-preview").disabled=true;
 }
 function oiEligible(e){return !!e&&e.has_snapshot===true&&Number.isFinite(e.end_time)&&oiCategories.has(e.label);}
 function oiOpen(e){if(!oiCategories.has(e.label))return;$("object-intelligence").hidden=false;if(!oiEligible(e)){$("oi-load").disabled=true;$("oi-status").textContent=e.has_snapshot?"Aguarda o fim do evento para analisar a fotografia.":"Sem fotografia disponível para análise.";}}
 function oiModel(){return oiData?.models?.find(m=>m&&m.name===$("oi-model").value&&m.category===selected?.label);}
+function oiClearValidation(){
+ $("oi-validation").hidden=true;$("oi-independent").checked=false;
+ $("oi-truth").replaceChildren();$("oi-validate").disabled=true;$("oi-validation-note").textContent="";
+}
+function oiTruthOptions(){
+ const m=oiModel(),select=$("oi-truth");
+ select.replaceChildren(new Option("Selecionar classe verdadeira","",true,true));
+ for(const k of Object.keys(m?.classes||{}))select.add(new Option(k,"class:"+k));
+ select.add(new Option("Desconhecido / nenhuma das classes","unknown"));
+ select.value="";
+ $("oi-independent").checked=false;
+}
 function oiButtons(){
  const m=oiModel();
  $("oi-load").disabled=oiBusy;
@@ -316,10 +337,15 @@ function oiButtons(){
  $("oi-model").disabled=oiBusy;
  $("oi-preview").disabled=oiBusy||!m?.trained||!oiData?.ready||oiData.seed_status?.phase==="running";
  $("oi-test").disabled=$("oi-preview").disabled||!oiJPEG||!$("oi-approved").checked;
+ const supported=oiData?.independent_validation_api===true,used=oiUsedEvents.has(selected?.id);
+ $("oi-validation").hidden=!supported||!oiJPEG||used;
+ $("oi-validation-note").textContent=!oiJPEG?"":used?"Esta passagem já foi usada nesta sessão; escolhe outra para validação independente.":!supported?"A validação independente no VISION requer o CORE compatível.":"";
+ $("oi-truth").disabled=oiBusy;$("oi-independent").disabled=oiBusy;
+ $("oi-validate").disabled=$("oi-test").disabled||!supported||used||!$("oi-truth").value||!$("oi-independent").checked;
 }
 function oiClearPreview(){
  oiJPEG="";$("oi-consent").hidden=true;$("oi-image").removeAttribute("src");
- $("oi-approved").checked=false;$("oi-result").replaceChildren();
+ $("oi-approved").checked=false;$("oi-result").replaceChildren();oiClearValidation();
 }
 function oiReadiness(){
  const m=oiModel(),v=m?.independent_validation;
@@ -388,15 +414,15 @@ $("oi-preview").onclick=async()=>{
   const jpeg=canvas.toDataURL("image/jpeg",.8);
   if(!jpeg.startsWith("data:image/jpeg;base64,")||jpeg.split(",")[1].length>699052)throw Error("Recorte JPEG demasiado grande.");
   if(token!==oiGeneration||selected!==e)return;
-  oiJPEG=jpeg;$("oi-image").src=jpeg;$("oi-consent").hidden=false;$("oi-status").textContent="Confirma visualmente o recorte antes de enviar.";
+  oiJPEG=jpeg;$("oi-image").src=jpeg;$("oi-consent").hidden=false;oiTruthOptions();$("oi-status").textContent="Confirma visualmente o recorte antes de enviar.";
  }catch(e){if(token===oiGeneration)$("oi-status").textContent=e.message;}
  finally{if(objectURL)URL.revokeObjectURL(objectURL);if(token===oiGeneration){oiBusy=false;oiButtons();}}
 };
-$("oi-approved").onchange=oiButtons;
+$("oi-approved").onchange=oiButtons;$("oi-independent").onchange=oiButtons;$("oi-truth").onchange=oiButtons;
 $("oi-test").onclick=async()=>{
  const e=selected,m=oiModel(),ip=$("oi-server").value;
  if(oiBusy||!oiEligible(e)||!m?.trained||!oiData?.ready||oiData.seed_status?.phase==="running"||!oiJPEG||!$("oi-approved").checked||!ip)return;
- const token=++oiGeneration,photo=oiJPEG.split(",")[1];oiBusy=true;$("oi-approved").checked=false;oiButtons();
+ const token=++oiGeneration,photo=oiJPEG.split(",")[1];oiUsedEvents.add(e.id);oiBusy=true;$("oi-approved").checked=false;oiButtons();
  $("oi-status").textContent="A analisar no NEXO…";$("oi-result").replaceChildren();
  try{
   const d=await oiCall({action:"test",name:m.name,image_b64:photo},ip);
@@ -406,6 +432,31 @@ $("oi-test").onclick=async()=>{
   $("oi-result").append(el("strong",valid?"Classe candidata · "+v.candidate:"Inconclusivo"),el("p","Modelo: "+m.name+" · Câmara: "+e.camera+" · Evento: "+e.id),el("p","Resultado experimental associado ao evento aberto. Não guardado e sem alteração do NVR.","muted"));
   $("oi-status").textContent="Análise concluída.";
  }catch(err){if(token===oiGeneration)$("oi-status").textContent=err.message;}
+ finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
+};
+
+$("oi-validate").onclick=async()=>{
+ const e=selected,m=oiModel(),ip=$("oi-server").value,truth=$("oi-truth").value;
+ if(oiBusy||!oiEligible(e)||oiUsedEvents.has(e.id)||!m?.trained||!oiData?.ready||oiData.independent_validation_api!==true||oiData.seed_status?.phase==="running"||!oiJPEG||!$("oi-approved").checked||!$("oi-independent").checked||!ip)return;
+ const unknown=truth==="unknown",label=truth.startsWith("class:")?truth.slice(6):null;
+ if(!unknown&&(!label||!Object.hasOwn(m.classes||{},label)))return;
+ const body={action:"validate",name:m.name,category:e.label,image_b64:oiJPEG.split(",")[1],unknown};
+ if(!unknown)body.label=label;
+ const token=++oiGeneration;oiUsedEvents.add(e.id);oiBusy=true;$("oi-approved").checked=false;$("oi-independent").checked=false;oiButtons();
+ $("oi-result").replaceChildren();$("oi-status").textContent="A registar validação no NEXO…";
+ try{
+  const d=await oiCall(body,ip);
+  if(token!==oiGeneration||selected!==e)return;
+  const v=d?.result,returned=d?.models?.find(x=>x&&x.name===m.name&&x.category===e.label),summary=v?.independent;
+  if(!returned?.trained||!v||v.expected!==(unknown?null:label)||typeof v.correct!=="boolean"||
+     !(v.candidate===null||typeof v.candidate==="string"&&Object.hasOwn(returned.classes||{},v.candidate))||
+     v.correct!==(v.candidate===v.expected)||!Number.isInteger(summary?.total)||summary.total<1)
+    throw Error("Resposta de validação incompatível. Consulta o estado do modelo antes de repetir.");
+  oiData=d;
+  $("oi-result").append(el("strong",v.correct?"Validação registada · acerto":"Validação registada · erro"),el("p","Classe indicada: "+(unknown?"Desconhecido":label)+" · Previsão: "+(v.candidate??"Rejeitada")),el("p","Modelo: "+m.name+" · Evento: "+e.id),el("p","Validações registadas neste treino: "+summary.total+". A classificação original permanece inalterada.","muted"));
+  $("oi-status").textContent="Validação concluída.";
+  oiReadiness();
+ }catch(err){if(token===oiGeneration)$("oi-status").textContent=err.message+" A passagem fica bloqueada nesta sessão; consulta os contadores do modelo.";}
  finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
 };
 
