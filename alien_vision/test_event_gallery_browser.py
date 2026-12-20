@@ -30,6 +30,16 @@ with sync_playwright() as p:
     page.route("**/api/Norte/recordings?*",lambda r:r.fulfill(json=[{"start_time":1796999990,"end_time":1797000020}]))
     stats={"service":{"last_updated":time.time()},"cameras":{"Norte":{"camera_fps":5,"process_fps":5,"detection_fps":0},"Sul":{"camera_fps":0,"process_fps":0,"detection_fps":0}}}
     page.route("**/api/stats",lambda r:r.fulfill(json=stats))
+    zone_requests=[]; zone_limited=False
+    def zone_api(route):
+        q=parse_qs(urlparse(route.request.url).query)
+        zone_requests.append(q)
+        route.fulfill(json={"schema":"alien.vision.zone-counts.v1","camera":q["camera"][0],
+                            "view":q["view"][0],"category":q["category"][0],"after":1796900000,
+                            "before":1797000000,"tracks":2,"limited":zone_limited,"ignored_rows":0,
+                            "zones":[{"zone":"Estrada","label":"car","tracks":2},{"zone":"Entrada","label":"car","tracks":1}]})
+    page.route("**/api/alien-vision/zone-counts?*",zone_api)
+
     def plates(r):
         if denied["plates"]:r.fulfill(status=403,json={})
         else:r.fulfill(json={"known":[{"plate":"AB12CD","label":"Veículo A"}],
@@ -113,6 +123,26 @@ with sync_playwright() as p:
     expect(page.locator("h1")).to_have_text("Veículos")
     expect(page.locator(".event")).to_have_count(3)
     assert "car" in requests[-1]["labels"][0]
+    assert not zone_requests
+    page.locator("#zone-counts summary").click()
+    expect(page.locator("#zone-run")).to_be_disabled()
+    page.locator("#camera").select_option("Norte")
+    expect(page.locator("#zone-run")).to_be_enabled()
+    page.locator("#zone-run").click()
+    expect(page.locator("#zone-status")).to_contain_text("2 IDs distintos")
+    expect(page.locator("#zone-rows")).to_contain_text("Estrada · Automóvel")
+    expect(page.locator("#zone-rows")).to_contain_text("Entrada · Automóvel")
+    assert zone_requests[-1]=={"camera":["Norte"],"hours":["24"],"view":["vehicles"],"category":["all"]}
+    zone_limited=True
+    page.locator("#zone-hours").select_option("1")
+    expect(page.locator("#zone-rows")).to_be_empty()
+    page.locator("#zone-run").click()
+    expect(page.locator("#zone-status")).to_contain_text("Resultado parcial")
+    page.locator("#camera").select_option("all")
+    expect(page.locator("#zone-rows")).to_be_empty()
+    expect(page.locator("#zone-run")).to_be_disabled()
+    page.locator("#zone-counts summary").click()
+
     page.locator("#detection-health summary").click()
     expect(page.locator("#health-rows")).to_contain_text("sem inferência nesta amostra")
     expect(page.locator("#health-rows")).to_contain_text("Sem imagens na entrada")
