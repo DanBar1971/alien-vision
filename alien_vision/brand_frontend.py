@@ -81,13 +81,13 @@ def brand(root):
 def product_text(value):
     """Translate display prose, not external brands, code, identifiers or links."""
     protected = re.compile(
-        r"""https?://[^\s<>"']+|(?:[A-Za-z]+://)[^\s<>"']+|<code\b[^>]*>.*?</code>|</?[A-Za-z][^>]*>|""" 
+        r"""https?://[^\s<>"']+|(?:[A-Za-z]+://)[^\s<>"']+|<code\b[^>]*>.*?</code>|</?[A-Za-z][^>]*>|"""
         r"""`[^`]*`|\{\{[^}]+\}\}|Frigate(?:\s+Plus\b|\s*,\s*Inc\.|\s*™|\+)|"""
         r"""(?<![\w])Frigate(?:[-_/][\w./-]+|\.[a-z0-9]+)|"""
         r"""(?:[\w.-]+[/_])Frigate\b""",
         re.IGNORECASE | re.DOTALL,
     )
-    product = re.compile(r"(?<![\w/_.-])Frigate(?: NVR)?(?![\w/_-]|\.[a-z0-9])", re.IGNORECASE)
+    product = re.compile(r"(?<![\w/_.-])(?:Frigate|FRIGATE)(?: NVR)?(?![\w/_-]|\.[a-z0-9])")
     parts = []
     pos = 0
     for m in protected.finditer(value):
