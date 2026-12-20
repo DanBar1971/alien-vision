@@ -8,6 +8,7 @@ on:
       - 'alien_vision/av_dispatch.py'
       - 'alien_vision/av_zone_counts.py'
       - 'alien_vision/tests/test_av_zone_counts.py'
+      - 'alien_vision/tests/test_av_zone_counts_db.py'
       - 'alien_vision/av_objects.py'
       - 'alien_vision/tests/test_av_objects_holdout.py'
       - 'alien_vision/av_plate_multiframe.py'
@@ -55,6 +56,9 @@ jobs:
       - name: Verify packaged detector
         run: |
           docker run --rm --network none --entrypoint python3 av-the-eyes-candidate:local -c 'from pathlib import Path; s=Path("/opt/frigate/frigate/detectors/plugins/openvino.py").read_text(); assert "combined_conf = image_pred[:, 4] * class_conf[:, 0]" in s'
+      - name: Verify native ORM zone counts in a disposable local database
+        run: |
+          docker run --rm --network none --mount "type=bind,src=$PWD/alien_vision/tests/test_av_zone_counts_db.py,dst=/tmp/test_av_zone_counts_db.py,readonly" --entrypoint python3 av-the-eyes-candidate:local /tmp/test_av_zone_counts_db.py
       - name: Isolated HTTPS runtime smoke
         shell: bash
         run: |
