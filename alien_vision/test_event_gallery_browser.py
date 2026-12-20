@@ -8,10 +8,10 @@ import time
 html=(Path(__file__).parent/"alien-vision-events.html").read_text()
 pixel=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=")
 events=[
-    {"id":"vehicle1","camera":"Norte","label":"car","start_time":1797000000,"has_clip":True,"has_snapshot":True,"zones":["Estrada"],"data":{"type":"object","recognized_license_plate":"AB12CD","average_estimated_speed":36.2,"velocity_angle":90,"recognized_license_plate_score":.92,"score":.91,"vehicle_kind":"Carrinha"}},
+    {"id":"vehicle1","camera":"Norte","label":"car","start_time":1797000000,"end_time":1797000002,"has_clip":True,"has_snapshot":True,"zones":["Estrada"],"data":{"type":"object","recognized_license_plate":"AB12CD","average_estimated_speed":36.2,"velocity_angle":90,"recognized_license_plate_score":.92,"score":.91,"vehicle_kind":"Carrinha"}},
     {"id":"vehicle2","camera":"Sul","label":"truck","start_time":1796999900,"has_clip":False,"has_snapshot":False,"data":{"type":"object","average_estimated_speed":0}},
     {"id":"vehicle3","camera":"Norte","label":"car","start_time":1796999800,"has_clip":False,"has_snapshot":False,"data":{"type":"object"}},
-    {"id":"cat1","camera":"Norte","label":"cat","start_time":1796999700,"has_clip":True,"has_snapshot":True,"data":{"type":"object","score":.82}},
+    {"id":"cat1","camera":"Norte","label":"cat","start_time":1796999700,"end_time":1796999702,"has_clip":True,"has_snapshot":True,"data":{"type":"object","score":.82}},
     {"id":"reject","camera":"Norte","label":"car","start_time":1796999600,"false_positive":True,"data":{"type":"object"}},
 ]
 config={"detectors":{"usb":{"model":{"labelmap":{"2":"car","7":"car"}}}},"ui":{"unit_system":"metric"},"cameras":{"Norte":{"enabled":True,"detect":{"enabled":True,"fps":5},"objects":{"track":["car","cat"]}},"Sul":{"enabled":True,"detect":{"enabled":True,"fps":5},"objects":{"track":["truck"]}}},"classification":{"custom":{"vehicle_kind":{}}}}
@@ -46,6 +46,35 @@ with sync_playwright() as p:
     page.route("**/api/events/*/thumbnail.jpg",lambda r:r.fulfill(body=pixel,content_type="image/png"))
     page.route("**/api/events/*/snapshot.jpg",lambda r:r.fulfill(body=pixel,content_type="image/png"))
     page.route("**/api/events/*/clip.mp4",lambda r:r.fulfill(status=404))
+    # A generated PNG is safe to decode and re-encode on the test browser.
+    image=base64.b64decode(page.evaluate("()=>{const c=document.createElement('canvas');c.width=32;c.height=24;const x=c.getContext('2d');x.fillStyle='#22aa55';x.fillRect(0,0,32,24);return c.toDataURL('image/png').split(',')[1]}"))
+    crops=[]; sent=[]; inventory=[]; object_denied=False
+    def crop(route):
+        q=parse_qs(urlparse(route.request.url).query)
+        crops.append(q)
+        route.fulfill(body=image,content_type="image/png")
+    page.route("**/api/events/*/snapshot.jpg?*",crop)
+    models=[{"name":"Tipos de veículos","category":"car","trained":True,"classes":{"Ligeiro":4,"Carrinha":4},"independent_validation":{"total":0}},
+            {"name":"Motas","category":"motorcycle","trained":True,"classes":{"Mota":4}},
+            {"name":"Caixas","category":"package","trained":False,"classes":{"Caixa":0}}]
+    def event_objects(route):
+        if object_denied:
+            route.fulfill(status=403,json={});return
+        if route.request.method=="POST":
+            body=route.request.post_data_json
+            assert route.request.headers.get("x-csrf-token")=="1"
+            assert body["ip"]=="127.0.0.1"
+            assert body["request"]["action"]=="test" and body["request"]["name"]=="Tipos de veículos"
+            assert base64.b64decode(body["request"]["image_b64"]).startswith(b"\\xff\\xd8\\xff")
+            sent.append(body["request"]["name"])
+            route.fulfill(json={"ready":True,"models":models,"result":{"candidate":"Carrinha","margin":.1,"distance":.05}})
+        elif "?" in route.request.url:
+            inventory.append("models")
+            route.fulfill(json={"ready":True,"models":models})
+        else:
+            inventory.append("servers")
+            route.fulfill(json={"servers":[{"name":"NEXO","ip":"127.0.0.1"}]})
+    page.route("**/api/alien-vision/objects*",event_objects)
     page.goto("http://127.0.0.1/alien-vision-events.html?view=vehicles")
     expect(page.locator("h1")).to_have_text("Veículos")
     expect(page.locator(".event")).to_have_count(3)
@@ -74,9 +103,30 @@ with sync_playwright() as p:
     expect(page.locator("#facts")).not_to_contain_text("Outro veículo")
     expect(page.locator("#play")).to_be_enabled()
     expect(page.locator("#download")).to_have_attribute("href","http://127.0.0.1/api/events/vehicle1/clip.mp4")
+    assert not inventory and not crops and not sent
+    expect(page.locator("#object-intelligence")).to_be_visible()
+    page.locator("#oi-load").click()
+    expect(page.locator("#oi-model")).to_have_value("Tipos de veículos")
+    expect(page.locator("#oi-model option")).to_have_count(1)
+    expect(page.locator("#oi-readiness")).to_contain_text("Sem testes independentes")
+    page.locator("#oi-preview").click()
+    expect(page.locator("#oi-image")).to_be_visible()
+    expect(page.locator("#oi-test")).to_be_disabled()
+    assert crops[-1]=={"crop":["1"],"bbox":["0"],"timestamp":["0"],"height":["512"],"quality":["85"]}
+    assert not sent
+    page.locator("#oi-approved").check()
+    page.locator("#oi-test").click()
+    expect(page.locator("#oi-result")).to_contain_text("Classe candidata · Carrinha")
+    expect(page.locator("#oi-result")).to_contain_text("vehicle1")
+    expect(page.locator("#oi-result")).to_contain_text("Não guardado")
+    expect(page.locator("#oi-test")).to_be_disabled()
+    assert sent==["Tipos de veículos"]
     page.locator("#back").click()
     page.locator(".event").nth(1).click()
     expect(page.locator("#facts")).to_contain_text("EF34GH")
+    expect(page.locator("#object-intelligence")).to_be_hidden()
+    expect(page.locator("#oi-result")).to_be_empty()
+    assert sent==["Tipos de veículos"]
     expect(page.locator("#facts")).to_contain_text("OCR NEXO")
     expect(page.locator("#facts")).to_contain_text("confirmada manualmente")
     expect(page.locator("#facts")).to_contain_text("Não medida")
@@ -121,6 +171,11 @@ with sync_playwright() as p:
     page.locator(".event").click()
     expect(page.locator("#facts")).to_contain_text("Gato")
     expect(page.locator("#facts")).not_to_contain_text("Matrícula")
+    object_denied=True
+    page.locator("#oi-load").click()
+    expect(page.locator("#oi-status")).to_contain_text("HTTP 403")
+    expect(page.locator("#oi-controls")).to_be_hidden()
+    assert sent==["Tipos de veículos"]
     denied["events"]=True
     page.locator("#refresh").click()
     expect(page.locator("#status")).to_contain_text("HTTP 503")
