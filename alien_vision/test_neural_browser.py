@@ -57,6 +57,7 @@ with sync_playwright() as p:
     page.route("**/api/Norte/latest.jpg?*",lambda r:r.fulfill(body=jpeg,content_type="image/jpeg"))
     page.locator("#camera").select_option("Norte")
     expect(page.locator("#profile-status")).to_contain_text("Valores padrão")
+    page.locator("#advanced-model summary").click()
     page.locator("#fps").fill("7")
     page.locator("#save-profile").click()
     expect(page.locator("#profile-status")).to_contain_text("Configuração guardada")
@@ -69,6 +70,48 @@ with sync_playwright() as p:
     expect(page.locator("#download")).to_be_enabled()
     assert len(requests)==1 and "camera=Norte" in requests[0]
     expect(page.locator("#live-stream")).to_have_value("Norte_sub")
+    zone_config={"ui":{"unit_system":"metric"},"cameras":{"Norte":{"objects":{"track":["car","person"]},"zones":{"other":{"coordinates":"0,0,1,1,1,0"}}}}}
+    safety={"cameras":[{"name":"Norte","mode":"fixed","speed_eligible":False}]}
+    changes=[]
+    def read_zone(route):
+        assert route.request.headers.get("x-cache-bypass")=="1"
+        route.fulfill(json=zone_config)
+    page.route("**/api/config",read_zone)
+    page.route("**/api/alien-vision/ptz?*",lambda r:r.fulfill(json=safety))
+    def save_zone(route):
+        assert route.request.method=="PUT" and route.request.headers["x-csrf-token"]=="1"
+        body=route.request.post_data_json
+        assert body["update_topic"]=="config/cameras/Norte/zones" and body["requires_restart"]==0
+        delta=body["config_data"]["cameras"]["Norte"]["zones"]
+        assert list(delta)==["av_speed_Norte"]
+        changes.append(delta)
+        zone_config["cameras"]["Norte"]["zones"].update(delta)
+        route.fulfill(json={"success":True})
+    page.route("**/api/config/set",save_zone)
+    page.locator("#speed-frame").click()
+    expect(page.locator("#speed-canvas")).to_be_visible()
+    page.evaluate("()=>{speedPoints=[[.1,.2],[.8,.2],[.9,.9],[.1,.8]];drawSpeed()}")
+    page.locator("#speed-width").fill("3")
+    page.locator("#speed-length").fill("10")
+    page.locator("#speed-fixed").check()
+    page.locator("#zone-save").click()
+    expect(page.locator("#speed-status")).to_contain_text("Define o tipo Fixa")
+    assert not changes
+    safety["cameras"][0].update(mode="auto", physical_type="fixed", speed_eligible=True)
+    zone_config["cameras"]["Norte"]["objects"]["track"]=["person"]
+    page.locator("#zone-save").click()
+    expect(page.locator("#speed-status")).to_contain_text("classe de veículo")
+    assert not changes
+    zone_config["cameras"]["Norte"]["objects"]["track"].append("car")
+    page.once("dialog",lambda d:d.accept())
+    page.locator("#zone-save").click()
+    expect(page.locator("#speed-status")).to_contain_text("Zona guardada e relida")
+    assert changes[0]["av_speed_Norte"]["objects"]==["car"]
+    assert changes[0]["av_speed_Norte"]["distances"]==["3","10","3","10"]
+    assert page.evaluate("()=>{try{zoneGeometry([[0,0],[1,1],[0,1],[1,0]],1,1);return false}catch{return true}}")
+    expect(page.locator("#benchmark")).to_be_hidden()
+    page.locator("#technical summary").click()
+    expect(page.locator("#benchmark")).to_be_visible()
     page.locator("#live-start").click()
     expect(page.locator("#live-status")).to_contain_text("Em direto")
     expect(page.locator("#live-metrics")).to_contain_text("FPS reais: 4.9")
@@ -110,5 +153,24 @@ with sync_playwright() as p:
     assert json.loads(Path(downloaded.value.path()).read_text())["direction_counts"]["total"]==1
     page.locator("#speed-length").fill("21")
     expect(page.locator("#speed-export")).to_be_disabled()
+    page.locator("#file").set_input_files({"name":"test.mp4","mimeType":"video/mp4","buffer":b"synthetic"})
+    expect(page.locator("#span-mode")).to_have_value("full")
+    expect(page.locator("#zone-save")).to_be_hidden()
+    page.locator("#span-mode").select_option("interval")
+    page.locator("#span-from").fill("34")
+    page.locator("#span-to").fill("12")
+    count=len(requests)
+    page.locator("#run").click()
+    expect(page.locator("#span-hint")).to_contain_text("válidos")
+    assert len(requests)==count
+    page.locator("#span-to").fill("48")
+    page.locator("#run").click()
+    expect(page.locator("#download")).to_be_enabled(timeout=10000)
+    assert "start_s=34" in requests[-1] and "end_s=48" in requests[-1]
+    page.locator("#span-mode").select_option("full")
+    expect(page.locator("#download")).to_be_disabled()
+    page.locator("#run").click()
+    expect(page.locator("#download")).to_be_enabled(timeout=10000)
+    assert "start_s" not in requests[-1] and "end_s" not in requests[-1]
     assert not errors,errors
     browser.close()

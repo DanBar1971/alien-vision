@@ -2,7 +2,7 @@
 import math
 from collections import deque
 
-VEHICLES={"vehicle","car","motorcycle","bus","truck","bike"}
+VEHICLES={"vehicle","car","motorcycle","bus","truck","bike","bicycle","van"}
 def number(x):
     return type(x) in (int,float) and math.isfinite(x)
 
@@ -54,6 +54,9 @@ def homography(points,width,length):
 def estimate(report,points,width,length,fixed_camera):
     if fixed_camera is not True:raise ValueError("Confirma que a câmara ficou imóvel durante todo o vídeo.")
     if report.get("summary",{}).get("kind")!="video":raise ValueError("Analisa primeiro um vídeo MP4.")
+    window = report["summary"].get("window")
+    if window and (not window.get("coverage_complete") or window["sample_fps"] < 2):
+        raise ValueError("Cobertura insuficiente para medir. Analisa um intervalo mais curto com pelo menos 2 FPS.")
     project=homography(points,width,length)
     frames=report.get("frames",[])
     if not isinstance(frames,list) or len(frames)>300:raise ValueError("Relatório inválido.")
@@ -119,6 +122,8 @@ def estimate(report,points,width,length,fixed_camera):
                 sides.pop(key,None)
                 if not windows[key] or t-windows[key][-1][0]>=max_gap:del windows[key]
     diagnostics.update(vehicle_tracks=len(seen),inside_tracks=len(inside))
+    if window:
+        diagnostics["window"] = window
     if results:diagnostics["reason"]="ok"
     elif not diagnostics["vehicle_detections"] and not seen:diagnostics["reason"]="no_vehicle_detections"
     elif not seen:diagnostics["reason"]="no_vehicle_tracks"

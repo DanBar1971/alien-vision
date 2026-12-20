@@ -27,10 +27,30 @@ def public():
             if v.get("time",0)<now-d.RETENTION or v.get("status")!="candidate":continue
             try:p=normalize(v.get("candidate"))
             except ValueError:continue
-            rows.append({**{k:v.get(k) for k in ("event_id","camera","candidate","event_time","time","mode","ms","detect_ms")},"known":p in labels,"label":labels.get(p,{}).get("label","")})
+            rows.append({**{k:v.get(k) for k in ("event_id","camera","candidate","event_time","time","mode","ms","detect_ms")},"known":p in labels,"label":labels.get(p,{}).get("label",""),"confirmed":v.get("confirmed") is True})
         return {"known":[{"plate":p,**v} for p,v in sorted(labels.items())],"history":sorted(rows,key=lambda x:x["time"],reverse=True)[:d.MAX_RESULTS],"retention_hours":d.RETENTION//3600,"max_results":d.MAX_RESULTS,"dispatch_enabled":d.config()["enabled"] and d.standalone_authorized(d.config()),"mode":d.registry.read().get("processing_mode","B")}
 
 def change(value):
+    if isinstance(value,dict) and value.get("action")=="confirm":
+        if (set(value)!={"action","event_id","camera","candidate","confirmed"}
+                or type(value["confirmed"]) is not bool
+                or not isinstance(value["event_id"],str)
+                or not d.EVENT_RE.fullmatch(value["event_id"])
+                or not isinstance(value["camera"],str)):
+            raise ValueError("Confirmação inválida.")
+        candidate = normalize(value["candidate"])
+        with d.LOCK:
+            results = d.state()
+            row = results.get(value["event_id"], {})
+            if (row.get("status") != "candidate" or row.get("camera") != value["camera"]
+                    or row.get("event_id") != value["event_id"]
+                    or row.get("time",0) < time.time() - d.RETENTION
+                    or normalize(row.get("candidate")) != candidate):
+                raise ValueError("A leitura mudou ou expirou. Atualiza o histórico.")
+            # Keep the original timestamp so review never extends retention.
+            row["confirmed"] = value["confirmed"]
+            d.atomic(d.ROOT/"av_dispatch_results.json", results)
+            return public()
     if not isinstance(value,dict) or value.get("action") not in ("save","remove"):raise ValueError("Operação inválida.")
     action=value["action"]
     if set(value)!=({"action","plate","label","previous"} if action=="save" else {"action","plate"}):raise ValueError("Operação inválida.")

@@ -77,10 +77,21 @@ def public(owner,cameras,include_result=False):
             result["busy"]=bool(JOB and JOB["state"] in ("uploading","running"))
         return result
 
-def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras,benchmark=False):
+def validate_window(kind: str, start_s: float, end_s: float | None) -> None:
+    """Reject ambiguous ranges before allocating the job or receiving media."""
+    if start_s == 0 and end_s is None:
+        return
+    if (kind != "video" or end_s is None or not math.isfinite(start_s)
+            or not math.isfinite(end_s) or not 0 <= start_s < end_s):
+        raise ValueError("Indica o início e o fim do intervalo em segundos.")
+
+
+def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras,benchmark=False,
+            start_s=0.0,end_s=None):
     if benchmark and kind!='snapshot': raise ValueError('Benchmark requires a snapshot.')
     global JOB
     validate(camera,model,device,kind,confidence,fps,classes,cameras)
+    validate_window(kind, start_s, end_s)
     if not owner: raise ValueError("Administrador autenticado necessário.")
     if not available(): raise ValueError("Motor Neural indisponível neste equipamento.")
     free=memory_kib("/proc/meminfo","MemAvailable")
@@ -105,7 +116,8 @@ def reserve(owner,camera,model,device,kind,confidence,fps,classes,cameras,benchm
             raise
         JOB=dict(id=uuid.uuid4().hex,owner=owner,camera=camera,model=model,device=device,kind=kind,
                  confidence=confidence,fps=fps,classes=classes,state="uploading",message="A receber ficheiro.",
-                 folder=folder,fd=fd,proc=None,result=None,benchmark=benchmark)
+                 folder=folder,fd=fd,proc=None,result=None,benchmark=benchmark,
+                 start_s=start_s,end_s=end_s)
         return JOB
 
 def finish(job,state,message,result=None):
@@ -155,6 +167,8 @@ def worker(job):
                  "--error-file",str(job["folder"]/"error.json"),"--kind",job["kind"],"--device",job["device"],"--fps",str(job["fps"]),
                  "--confidence",str(job["confidence"]),"--classes",*job["classes"]]
         if job.get("benchmark"): command.append("--benchmark")
+        if job.get("end_s") is not None:
+            command.extend(["--start-s", str(job["start_s"]), "--end-s", str(job["end_s"])])
         with LOCK:
             if job["state"]!="running": return
             proc=subprocess.Popen(command,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
@@ -174,7 +188,11 @@ def worker(job):
             if path.stat().st_size>8*1024*1024:
                 raise ValueError("Resultado demasiado grande.")
             result=json.loads(path.read_text())
-            finish(job,"complete","Análise concluída. Precisão ainda não validada.",result)
+            window = result["summary"].get("window", {})
+            message = "Análise concluída. Precisão ainda não validada."
+            if window.get("coverage_complete") is False:
+                message = "Cobertura parcial. Confirma o intervalo e o último instante analisado."
+            finish(job,"complete",message,result)
     except Exception:
         finish(job,"error","Não foi possível concluir a análise local.")
 
@@ -364,7 +382,7 @@ def worker_error(job,code):
         p=job["folder"]/"error.json"
         if p.stat().st_size<=1024:
             e=json.loads(p.read_text()).get("code")
-            if e in ("model_init","inference","media","no_frames","runtime"):return e
+            if e in ("model_init","inference","media","no_frames","runtime","video_range","timeout"):return e
     except (OSError,ValueError,TypeError):pass
     return "worker_killed" if code<0 else "runtime"
 
@@ -374,7 +392,8 @@ def error_message(code):
             "media":"Erro na leitura da imagem ou vídeo.",
             "no_frames":"Sem frames válidos do stream.",
             "memory_limit":"Proteção de memória ativada.",
-            "timeout":"Tempo limite excedido.",
+            "video_range":"Intervalo inválido ou duração do vídeo indisponível. Confirma os tempos do MP4.",
+            "timeout":"Tempo limite excedido. Escolhe um intervalo mais curto.",
             "watchdog":"Motor sem resposta.",
             "worker_killed":"Processo interrompido pelo sistema."}.get(code,"Falha no motor local. Consulta o relatório.")
 

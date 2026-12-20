@@ -2,11 +2,88 @@
 import argparse
 import ctypes
 import json
+import math
 import os
 from pathlib import Path
 import resource
 import signal
 import time
+
+MAX_SAMPLES = 300
+
+
+class VideoRangeError(ValueError):
+    """The requested span cannot be sampled reliably."""
+
+
+def video_window(duration: float, fps: int, start: float = 0, end: float | None = None) -> dict:
+    """Plan a bounded sample across the requested extent, in source seconds."""
+    finish = duration if end is None else end
+    if not all(math.isfinite(x) for x in (duration, start, finish, fps)):
+        raise VideoRangeError("Invalid timeline")
+    if not 0 <= start < finish <= duration + 0.001 or start >= duration or not 2 <= fps <= 10:
+        raise VideoRangeError("Outside video")
+    finish = min(finish, duration)
+    span = finish - start
+    rate = min(float(fps), MAX_SAMPLES / span)
+    return {
+        "mode": "full" if start == 0 and end is None else "interval",
+        "video_duration_s": round(duration, 6),
+        "start_s": start,
+        "end_s": finish,
+        "requested_fps": fps,
+        "sample_fps": rate,
+        "sample_limit": MAX_SAMPLES,
+    }
+
+
+def sample_video(frames, window: dict, started: float, origin: float | None = None):
+    """Select by source PTS. Keep original times for overlays and speed estimates."""
+    begin, finish = window["start_s"], window["end_s"]
+    rate = window["sample_fps"]
+    previous = last_sample = None
+    count = 0
+    next_slot = 0
+    largest_gap = 0.0
+    for frame in frames:
+        if time.monotonic() - started > 160:
+            raise TimeoutError("Inference timeout")
+        if frame.pts is None or frame.time_base is None:
+            continue
+        stamp = float(frame.pts * frame.time_base)
+        if origin is None:
+            origin = stamp
+        t = stamp - origin
+        if not math.isfinite(t) or (previous is not None and t < previous):
+            raise VideoRangeError("Invalid presentation times")
+        previous = t
+        if t >= finish - 1e-7:
+            break
+        if t < begin - 1e-7:
+            continue
+        # Pick the first frame of each time slot rather than accumulating
+        # rounding drift when camera FPS is not divisible by requested FPS.
+        slot = math.floor((t - begin) * rate + 1e-6)
+        if slot < next_slot or slot >= MAX_SAMPLES:
+            continue
+        next_slot = slot + 1
+        count += 1
+        if last_sample is not None:
+            largest_gap = max(largest_gap, t - last_sample)
+        last_sample = t
+        if count == 1:
+            window["first_t_s"] = round(t, 4)
+        yield t, frame
+    if last_sample is None:
+        raise VideoRangeError("Empty interval")
+    window["last_t_s"] = round(last_sample, 4)
+    window["samples"] = count
+    window["largest_gap_s"] = round(largest_gap, 4)
+    window["coverage_complete"] = (
+        window["first_t_s"] - begin <= max(0.75, 1 / rate)
+        and largest_gap <= max(0.75, 1 / rate + 0.25)
+        and finish - last_sample <= max(0.75, 1 / rate + 0.25)
+    )
 
 def limits():
     # Parent death stops an orphaned inference process; verify race after prctl.
@@ -73,9 +150,6 @@ def process(a):
                     save_error(a,'inference');raise
                 repeated.append(ms)
     else:
-        def make_trackers():
-            return {c:ByteTrackTracker(frame_rate=a.fps,track_activation_threshold=a.confidence) for c in a.classes}
-        trackers=make_trackers()
         epoch=0
         with av.open(str(a.input),format="mov",mode="r",options={"protocol_whitelist":"file","enable_drefs":"0"}) as source:
             if len(source.streams.video)!=1:
@@ -84,19 +158,20 @@ def process(a):
             stream.thread_count=2
             if stream.codec_context.width*stream.codec_context.height>8294400 or max(stream.codec_context.width,stream.codec_context.height)>4096:
                 raise ValueError("Video too large")
-            origin=last=None
-            for frame in source.decode(stream):
-                if time.monotonic()-start>160:
-                    raise TimeoutError("Inference timeout")
-                if frame.pts is None or frame.time_base is None:
-                    continue
-                t=float(frame.pts*frame.time_base)
-                if origin is None: origin=t
-                t-=origin
-                if t>30 or len(results)>=300: break
-                if last is not None and t<last:
-                    raise ValueError("Nonmonotonic source timestamps")
-                if last is not None and t-last<1/a.fps-1e-6: continue
+            duration = (float(stream.duration * stream.time_base) if stream.duration
+                        else (source.duration or 0) / av.time_base)
+            window = video_window(duration, a.fps, getattr(a, "start_s", 0), getattr(a, "end_s", None))
+            tracking_rate = max(1, round(window["sample_fps"]))
+            def make_trackers():
+                return {c:ByteTrackTracker(frame_rate=tracking_rate,track_activation_threshold=a.confidence) for c in a.classes}
+            trackers = make_trackers()
+            origin = None
+            if window["start_s"] and stream.start_time is not None:
+                origin = float(stream.start_time * stream.time_base)
+                source.seek(stream.start_time + int(window["start_s"] / stream.time_base),
+                            stream=stream, backward=True, any_frame=False)
+            last=None
+            for t,frame in sample_video(source.decode(stream), window, start, origin):
                 if last is not None and t-last>.75:
                     trackers=make_trackers();epoch+=1
                 last=t
@@ -113,6 +188,8 @@ def process(a):
              "steady_samples":len(times),"steady_p50_ms":round(float(np.percentile(times,50)),2) if times else None,
              "steady_p95_ms":round(float(np.percentile(times,95)),2) if times else None,
              "note":"Experimental detections; not a measured precision or vehicle count."}
+    if a.kind == "video":
+        summary["window"] = window
     a.output.write_text(json.dumps({"summary":summary,"frames":results},allow_nan=False),encoding="utf-8")
 
 def main():
@@ -125,6 +202,8 @@ def main():
     p.add_argument("--device",choices=("CPU","GPU"),required=True)
     p.add_argument("--confidence",type=float,required=True)
     p.add_argument("--fps",type=int,required=True)
+    p.add_argument("--start-s",type=float,default=0)
+    p.add_argument("--end-s",type=float)
     p.add_argument("--classes",nargs="+",required=True)
     p.add_argument("--benchmark",action="store_true")
     a=p.parse_args()
@@ -137,6 +216,12 @@ def main():
     if not a.classes or not set(a.classes)<=allowed or len(set(a.classes))!=len(a.classes):p.error("Unsupported classes")
     limits()
     try:process(a)
+    except VideoRangeError:
+        save_error(a,"video_range")
+        raise
+    except TimeoutError:
+        save_error(a,"timeout")
+        raise
     except Exception:
         if a.error_file and not a.error_file.exists():save_error(a,'media')
         raise

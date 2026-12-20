@@ -13,6 +13,15 @@ class BrokerTests(unittest.TestCase):
         if n.JOB and n.JOB.get("fd") is not None:
             n.finish(n.JOB,"cancelled","cleanup")
         n.JOB=None
+    def test_video_range(self):
+        n.validate_window("snapshot", 0, None)
+        n.validate_window("video", 0, None)
+        n.validate_window("video", 34, 46)
+        for args in [("snapshot", 0, 1), ("video", -1, 2), ("video", 1, None),
+                     ("video", 2, 1), ("video", 0, float("inf")), ("video", float("nan"), 1)]:
+            with self.assertRaises(ValueError):
+                n.validate_window(*args)
+
     def test_profile_save_restore_reset(self):
         with tempfile.TemporaryDirectory() as d,patch.object(n,"PROFILE_PATH",Path(d)/"profiles.json"):
             cams={"a":1,"b":1}

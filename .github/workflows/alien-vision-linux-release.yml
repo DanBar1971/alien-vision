@@ -90,6 +90,7 @@ jobs:
       - run: python alien_vision/test_ha_camera_controls.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_lights.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_patrol.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_dispatch.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plates.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_objects.py
       - run: python alien_vision/test_update_autocheck_browser.py
@@ -121,7 +122,7 @@ jobs:
           set -Eeuo pipefail
           work=$(mktemp -d)
           mkdir "$work/config" "$work/media" "$work/tls"
-          printf 'mqtt:\n  enabled: false\ngo2rtc:\n  streams:\n    av_neural_fixture: rtsp://127.0.0.1:18554/synthetic\ncameras:\n  av_neural_fixture:\n    enabled: false\n    ffmpeg:\n      inputs:\n        - path: rtsp://127.0.0.1:8554/av_neural_fixture\n          roles: [detect]\n    detect:\n      enabled: false\n      width: 320\n      height: 240\nauth:\n  enabled: true\n' > "$work/config/config.yml"
+          printf 'mqtt:\n  enabled: false\ngo2rtc:\n  streams:\n    av_neural_fixture: rtsp://127.0.0.1:18554/synthetic\ncameras:\n  av_neural_fixture:\n    enabled: false\n    objects:\n      track: [person, car]\n      filters:\n        car:\n          min_area: 5000\n          threshold: 0.8\n    ffmpeg:\n      inputs:\n        - path: rtsp://127.0.0.1:8554/av_neural_fixture\n          roles: [detect]\n    detect:\n      enabled: false\n      width: 320\n      height: 240\nauth:\n  enabled: true\n' > "$work/config/config.yml"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=av-smoke' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls/privkey.pem" -out "$work/tls/fullchain.pem" >/dev/null 2>&1
           cleanup() {
             local rc=$?
@@ -243,7 +244,7 @@ jobs:
           }
           find_draft > "$RUNNER_TEMP/av-target.json"
           if [[ $(jq length "$RUNNER_TEMP/av-target.json") == 0 ]]; then
-            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Product branding normalized in native locales, restart confirmation, cached navigation and ALIEN modules. Existing native event galleries retained. Real-world detector accuracy, automatic fine-grained classification and per-camera speed calibration remain pending. Upstream compatibility and license notices preserved. Install from ALIEN UPDATE CENTER."
+            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Passage checks in existing event galleries, bounded full-video or interval sampling, fixed-camera calibration and explicit OCR candidate review. Field accuracy, independent classification and delivery to Sentinel require validation. No detector, private image forwarding or automatic camera changes. Install from ALIEN UPDATE CENTER."
             # The draft can be briefly absent from the releases listing immediately
             # after creation. Retry lookup only; never recreate or overwrite assets.
             for attempt in $(seq 1 15); do

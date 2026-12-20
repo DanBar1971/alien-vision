@@ -146,10 +146,32 @@ def av_standalone_settings_denied(request: AVRequest):
 
 
 @router.get("/alien-vision/ptz", dependencies=[Depends(require_role(["admin"]))])
-def alien_vision_ptz_get(request: AVRequest):
+def alien_vision_ptz_get(request: AVRequest, speed_safety: bool = False):
     if av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
-    return JSONResponse(content=av_ptz_public(request.app.frigate_config.cameras))
+    cameras = request.app.frigate_config.cameras
+    data = av_ptz_public(cameras)
+    if speed_safety:
+        from frigate.api import av_camera_profiles
+        from frigate.ptz.av_ptz import speed_eligible
+        if av_environ.get("ALIEN_VISION_STANDALONE") == "1":
+            from frigate.api.av_local_patrol import control_public
+        else:
+            from frigate.api.av_patrol import control_public
+        try:
+            profiles = av_camera_profiles.read()
+            for row in data["cameras"]:
+                name = row["name"]
+                tracking = getattr(cameras[name].onvif, "autotracking", None)
+                profile = profiles.get(name, {})
+                row["physical_type"] = profile.get("type", "auto")
+                row["speed_eligible"] = speed_eligible(
+                    row["mode"], profile, control_public(name, cameras),
+                    bool(getattr(tracking, "enabled", False)),
+                )
+        except (ValueError, OSError, AttributeError, TypeError):
+            return JSONResponse(status_code=503,content={"message":"Não foi possível confirmar as câmaras fixas."})
+    return JSONResponse(content=data,headers={"Cache-Control":"no-store"})
 
 @router.put("/alien-vision/ptz", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
@@ -174,7 +196,7 @@ def alien_vision_plates_get(request: AVRequest):
 
 @router.put("/alien-vision/plates", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_plates_save(request: AVRequest, body: dict = Body(...)):
-    if av_standalone_settings_denied(request):
+    if av_standalone_settings_denied(request) or (body.get("action")=="confirm" and request.headers.get("x-csrf-token")!="1"):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:return JSONResponse(content=av_plates_change(body))
     except (ValueError,TypeError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
@@ -891,7 +913,7 @@ def alien_vision_neural_status(request: AVRequest, result: bool = False):
     return JSONResponse(content=av_neural.public(request.headers.get("remote-user"),request.app.frigate_config.cameras,result),headers={"Cache-Control":"no-store"})
 
 @router.post("/alien-vision/neural/run", dependencies=[Depends(require_role(["admin"]))])
-async def alien_vision_neural_run(request: AVRequest,camera: str,model: str,device: str,kind: str,confidence: float,fps: int,classes: str,benchmark: bool = False):
+async def alien_vision_neural_run(request: AVRequest,camera: str,model: str,device: str,kind: str,confidence: float,fps: int,classes: str,benchmark: bool = False,start_s: float = 0.0,end_s: float | None = None):
     if av_environ.get("ALIEN_VISION_STANDALONE")!="1" or av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     job=None
@@ -901,7 +923,7 @@ async def alien_vision_neural_run(request: AVRequest,camera: str,model: str,devi
         length=int(request.headers.get("content-length","0"))
         if not 0<length<=limit or request.headers.get("content-type","").split(";")[0]!=("image/jpeg" if kind=="snapshot" else "video/mp4"):
             raise ValueError("Tipo ou tamanho de ficheiro inválido.")
-        job=av_neural.reserve(request.headers.get("remote-user"),camera,model,device,kind,confidence,fps,classes.split(","),request.app.frigate_config.cameras,benchmark)
+        job=av_neural.reserve(request.headers.get("remote-user"),camera,model,device,kind,confidence,fps,classes.split(","),request.app.frigate_config.cameras,benchmark,start_s,end_s)
         async def receive():
             total=0
             with (job["folder"]/"input").open("xb") as f:

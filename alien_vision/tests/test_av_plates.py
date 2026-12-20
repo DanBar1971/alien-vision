@@ -16,6 +16,18 @@ class PlateTests(unittest.TestCase):
             r=p.public()
             self.assertEqual(len(r["history"]),1)
             self.assertTrue(r["history"][0]["known"])
+            self.assertFalse(r["history"][0]["confirmed"])
+            request={"action":"confirm","event_id":"e","candidate":"AB12CD","camera":"Sul","confirmed":True}
+            for wrong in ({"event_id":"missing"},{"camera":"Outra"},{"candidate":"CD34AB"},{"confirmed":1},{"extra":1}):
+                with self.assertRaises(ValueError):
+                    p.change({**request,**wrong})
+            self.assertTrue(p.change(request)["history"][0]["confirmed"])
+            self.assertEqual(p.d.state()["e"]["time"],now)
+            self.assertFalse(p.change({**request,"confirmed":False})["history"][0]["confirmed"])
+            with patch.object(p.time, "time", return_value=now+p.d.RETENTION+1):
+                with self.assertRaises(ValueError):
+                    p.change(request)
+                self.assertEqual(p.public()["history"],[])
             self.assertEqual(r["history"][0]["label"],"Teste")
             p.change({"action":"remove","plate":"AB12CD"})
             self.assertFalse(p.public()["history"][0]["known"])

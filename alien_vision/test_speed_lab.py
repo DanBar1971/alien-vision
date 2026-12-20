@@ -57,6 +57,12 @@ class SpeedLabTests(unittest.TestCase):
         self.assertEqual(run([.3,.4,None,.6,.7])["total"],0)
         self.assertEqual(run([.3,.4,.6,.7],gap_at=2)["total"],0)
         self.assertEqual(run([.3,.4,.6,.7],epoch_at=2)["total"],0)
+    def test_insufficient_temporal_coverage(self):
+        for rate, complete in [(1.5, True), (4, False)]:
+            window = {"sample_fps":rate, "coverage_complete":complete}
+            with self.assertRaises(ValueError):
+                estimate({"summary":{"kind":"video","window":window},"frames":[]},P,3,20,True)
+
     def test_reject(self):
         for points in (P[::-1]+[P[0]],[[0,0],[1,1],[0,1],[1,0]]):
             with self.assertRaises(ValueError):homography(points,10,20)
