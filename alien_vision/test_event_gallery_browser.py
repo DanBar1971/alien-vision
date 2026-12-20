@@ -77,6 +77,28 @@ with sync_playwright() as p:
             inventory.append("servers")
             route.fulfill(json={"servers":[{"name":"NEXO","ip":"127.0.0.1"}]})
     page.route("**/api/alien-vision/objects*",event_objects)
+    # Synthetic local JPEG crops with distinct visual content.
+    mf_images=page.evaluate("()=>[0,1,2].map(n=>{const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');x.fillStyle=['#aacc22','#22aacc','#cc22aa'][n];x.fillRect(0,0,64,32);return c.toDataURL('image/jpeg',.9).split(',')[1]})")
+    mf_requests=[]; mf_sent=[]; mf_conflict=False
+    def mf_frames(route):
+        assert route.request.method=="POST"
+        assert route.request.post_data_json=={"event_id":"vehicle1","camera":"Norte"}
+        assert route.request.headers.get("x-csrf-token")=="1"
+        mf_requests.append(True)
+        route.fulfill(json={"event_id":"vehicle1","camera":"Norte","frames":[
+            {"timestamp":1797000000.1,"image_b64":mf_images[0]},
+            {"timestamp":1797000001.1,"image_b64":mf_images[1]}],
+            "selected":2,"unavailable":0})
+    def mf_probe(route):
+        body=route.request.post_data_json
+        assert body["ip"]=="127.0.0.1" and body["port"]==8098 and body["mode"]=="vehicle"
+        assert body["image_b64"] in mf_images[:2]
+        mf_sent.append(body["image_b64"])
+        candidate="XY98ZZ" if mf_conflict and body["image_b64"]==mf_images[1] else "AB12CD"
+        route.fulfill(json={"ok":True,"found":True,"candidate":candidate})
+    page.route("**/api/alien-vision/plate-frames",mf_frames)
+    page.route("**/api/alien-vision/agents/dispatch",lambda r:r.fulfill(json={"mode":"B","servers":[{"name":"Local","ip":"127.0.0.1"}],"config":{"server":"127.0.0.1"}}))
+    page.route("**/api/alien-vision/agents/test",mf_probe)
     page.goto("http://127.0.0.1/alien-vision-events.html?view=vehicles")
     expect(page.locator("h1")).to_have_text("Veículos")
     expect(page.locator(".event")).to_have_count(3)
@@ -108,6 +130,27 @@ with sync_playwright() as p:
     expect(page.locator("#play")).to_be_enabled()
     expect(page.locator("#download")).to_have_attribute("href","http://127.0.0.1/api/events/vehicle1/clip.mp4")
     assert not inventory and not crops and not sent
+    assert not mf_requests and not mf_sent
+    page.locator("#plate-multiframe summary").click()
+    page.locator("#mf-prepare").click()
+    expect(page.locator("#mf-frames img")).to_have_count(2)
+    expect(page.locator("#mf-send")).to_be_disabled()
+    assert not mf_sent
+    page.locator("#mf-frames input").nth(0).check()
+    expect(page.locator("#mf-send")).to_be_disabled()
+    page.locator("#mf-frames input").nth(1).check()
+    page.locator("#mf-send").click()
+    expect(page.locator("#mf-result")).to_contain_text("Candidato por consenso · AB-12-CD · 2/2 imagens")
+    expect(page.locator("#mf-result")).to_contain_text("não confirmado nem guardado")
+    assert mf_sent==mf_images[:2]
+    expect(page.locator("#mf-send")).to_be_disabled()
+    mf_conflict=True
+    for checkbox in page.locator("#mf-frames input").all():
+        checkbox.check()
+    page.locator("#mf-send").click()
+    expect(page.locator("#mf-result")).to_contain_text("Leituras divergentes · sem consenso")
+    assert len(mf_sent)==4
+    page.locator("#plate-multiframe summary").click()
     expect(page.locator("#object-intelligence")).to_be_visible()
     page.locator("#oi-load").click()
     expect(page.locator("#oi-model")).to_have_value("Tipos de veículos")
