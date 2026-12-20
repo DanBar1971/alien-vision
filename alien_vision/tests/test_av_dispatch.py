@@ -65,6 +65,54 @@ class DispatchTests(unittest.TestCase):
                 d.vehicle_crop({"id":"evt1","data":{"box":[0,0,2,2]}})
             p.assert_not_called()
 
+    def test_fairness_serves_other_camera_even_with_older_backlog(self):
+        cams=["Camera-Norte","Camera-Sul"]
+        d.save({"enabled":True,"cameras":cams,"server":"192.168.1.175"},cams)
+        now=time.time()
+        rows={cams[0]:[{"id":"n"+str(i),"camera":cams[0],"end_time":now-100+i} for i in range(3)],
+              cams[1]:[{"id":"s1","camera":cams[1],"end_time":now-1}]}
+        with patch.object(d,"event_list",side_effect=lambda camera,*args:rows[camera]),patch.object(d,"vehicle_crop",return_value=b"synthetic-image") as crop,patch.object(d.registry,"probe",return_value={"ok":True,"found":False}) as probe:
+            for _ in range(4):d.run_once()
+            self.assertEqual([x.args[0]["id"] for x in crop.call_args_list],["n0","s1","n1","n2"])
+            self.assertEqual(probe.call_count,4)
+            d.run_once()
+            self.assertEqual(probe.call_count,4)
+
+    def test_camera_scan_failure_does_not_block_healthy_camera(self):
+        cams=["Camera-Norte","Camera-Sul"]
+        d.save({"enabled":True,"cameras":cams,"server":"192.168.1.175"},cams)
+        ev={"id":"s1","camera":cams[1],"end_time":time.time()}
+        def scan(camera,*args):
+            if camera==cams[0]:raise OSError("Synthetic camera query failure")
+            return [ev]
+        with patch.object(d,"event_list",side_effect=scan),patch.object(d,"vehicle_crop",return_value=b"synthetic-image"),patch.object(d.registry,"probe",return_value={"ok":True,"found":False}) as probe:
+            d.run_once()
+            self.assertEqual(probe.call_count,1)
+            self.assertEqual(d.STATUS["scan"]["unavailable_cameras"],[cams[0]])
+            self.assertEqual(d.STATUS["scan"]["eligible_by_camera"],{cams[1]:1})
+            d.run_once()
+            self.assertEqual(probe.call_count,1)
+            self.assertEqual(d.STATUS["state"],"error")
+
+    def test_all_camera_scans_fail_without_transfer(self):
+        cams=["Camera-Norte","Camera-Sul"]
+        d.save({"enabled":True,"cameras":cams,"server":"192.168.1.175"},cams)
+        with patch.object(d,"event_list",side_effect=ValueError("Synthetic failure")),patch.object(d.registry,"probe") as probe:
+            d.run_once()
+            probe.assert_not_called()
+            self.assertEqual(d.STATUS["scan"]["unavailable_cameras"],cams)
+            self.assertEqual(d.STATUS["scan"]["eligible_by_camera"],{})
+            self.assertEqual(d.STATUS["state"],"error")
+
+    def test_fair_queue_preserves_retry_limits(self):
+        now=1000
+        events=[{"id":name,"camera":"Camera-Norte","end_time":900+i} for i,name in enumerate(["done","recent","exhausted","retry","fresh"])]
+        rows={"done":{"camera":"Camera-Norte","status":"candidate","attempt":1,"time":990},
+              "recent":{"camera":"Camera-Norte","status":"error","attempt":1,"time":990},
+              "exhausted":{"camera":"Camera-Norte","status":"error","attempt":2,"time":900},
+              "retry":{"camera":"Camera-Norte","status":"error","attempt":1,"time":900}}
+        self.assertEqual([e["id"] for e in d.pending_events(events,rows,["Camera-Norte"],now)],["retry","fresh"])
+
     def test_partial_camera_selection_preserves_global_state(self):
         cams=["Camera-Norte","Camera-Sul"]
         d.save({"enabled":True,"cameras":["Camera-Norte"],"server":"192.168.1.175"},cams)
