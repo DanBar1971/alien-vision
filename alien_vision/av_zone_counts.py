@@ -8,6 +8,7 @@ import time
 
 VEHICLES = frozenset(("car","truck","bus","motorcycle","bicycle","bike","vehicle","van"))
 MAX_ROWS = 10000
+MAX_GROUPS = 256
 HOURS = (1, 24, 168)
 
 
@@ -52,8 +53,12 @@ def summarize(rows, camera, start, end, view, category="all"):
             ignored+=1
             continue
         seen.add(event_id)
-        for zone in set(zones):
-            by_zone.setdefault((zone,label),set()).add(event_id)
+        for zone in sorted(set(zones)):
+            key=(zone,label)
+            if key not in by_zone and len(by_zone)>=MAX_GROUPS:
+                limited=True
+                continue
+            by_zone.setdefault(key,set()).add(event_id)
     return {"schema":"alien.vision.zone-counts.v1","camera":camera,
             "after":start,"before":end,"view":view,"category":category,
             "tracks":len(seen),"rows_scanned":min(len(rows),MAX_ROWS),
