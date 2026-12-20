@@ -28,6 +28,20 @@
 </details>
 <p id="status" role="status">A consultar os eventos…</p>
 <section id="detail" class="detail" hidden><div class="actions"><button id="back">← Voltar à lista</button><h2 id="detail-title"></h2></div><div class="media"><img id="photo" alt="Imagem do evento"><video id="video" controls playsinline preload="none" hidden></video><p id="media-status" role="status"></p></div><div id="facts" class="facts"></div><div class="actions"><button id="play">Ver vídeo</button><a id="original" target="_parent">Abrir evento original</a><a id="download" download>Descarregar vídeo</a></div>
+<details id="person-local" hidden style="margin-top:16px">
+ <summary>Reconhecimento facial local</summary>
+ <p class="muted">Diagnóstico manual através do motor facial existente no ALIEN VISION. Não envia imagens ao NEXO, não altera eventos nem inscreve pessoas na biblioteca.</p>
+ <p id="person-ready" role="status"></p>
+ <button id="person-preview" type="button" disabled>Mostrar recorte da deteção</button>
+ <div id="person-consent" hidden>
+  <img id="person-image" alt="Recorte para diagnóstico local" style="display:block;max-width:100%;max-height:300px;object-fit:contain;margin:12px 0">
+  <label><input id="person-approved" type="checkbox"> Confirmo que este recorte é autorizado para análise facial local.</label>
+  <button id="person-test" type="button" disabled>Verificar motor facial local</button>
+ </div>
+ <p id="person-status" role="status"></p>
+ <p id="person-result" role="status"></p>
+ <a href="./faces" target="_parent">Abrir biblioteca facial local</a>
+</details>
 <details id="plate-multiframe" hidden style="margin-top:16px">
  <summary>Matrícula · comparar imagens da mesma passagem</summary>
  <p class="muted">Usa até três instantes registados pelo seguimento original. As imagens da gravação podem não coincidir exatamente com as da deteção: confirma cada recorte antes de enviar. Não altera a matrícula original.</p>
@@ -597,8 +611,70 @@ $("mf-send").onclick=async()=>{
  }catch(err){if(token===mfGeneration)$("mf-status").textContent=err.message;}
  finally{if(token===mfGeneration){mfBusy=false;mfController=null;mfButtons();}}
 };
-function closeDetail(){mfReset();oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;$("zone-counts").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
-function open(e){closeDetail();selected=e;oiOpen(e);$("plate-multiframe").hidden=!mfEligible(e);$("passage").hidden=true;$("detection-health").hidden=true;$("zone-counts").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
+let faceGeneration=0,faceBusy=false,faceBlob=null,faceURL=null,faceController=null;
+function faceClear(){
+ faceGeneration++;faceController?.abort();faceController=null;faceBusy=false;faceBlob=null;
+ if(faceURL)URL.revokeObjectURL(faceURL);faceURL=null;
+ $("person-local").hidden=true;$("person-local").open=false;$("person-consent").hidden=true;
+ $("person-image").removeAttribute("src");$("person-approved").checked=false;
+ $("person-ready").textContent="";$("person-status").textContent="";$("person-result").textContent="";
+ $("person-preview").disabled=true;$("person-test").disabled=true;
+}
+function faceEligible(e){
+ return mode==="objects"&&e?.label==="person"&&e.has_snapshot===true&&Number.isFinite(e.end_time)&&
+ healthConfig?.face_recognition?.enabled===true&&healthConfig?.cameras?.[e.camera]?.face_recognition?.enabled===true;
+}
+function faceButtons(){
+ const ready=faceEligible(selected);
+ $("person-preview").disabled=faceBusy||!ready;
+ $("person-test").disabled=faceBusy||!ready||!faceBlob||!$("person-approved").checked;
+ $("person-approved").disabled=faceBusy;
+}
+function faceOpen(e){
+ if(mode!=="objects"||e?.label!=="person")return;
+ $("person-local").hidden=false;
+ $("person-ready").textContent=faceEligible(e)?"Motor facial local configurado nesta câmara. Disponibilidade real a confirmar no teste.":!e.has_snapshot?"Evento sem fotografia.":!Number.isFinite(e.end_time)?"Aguarda o fim do evento.":"Reconhecimento facial não confirmado na configuração global e da câmara.";
+ faceButtons();
+}
+$("person-approved").onchange=faceButtons;
+$("person-preview").onclick=async()=>{
+ if(faceBusy||!faceEligible(selected))return;
+ const event=selected,token=++faceGeneration,ctrl=new AbortController();faceController=ctrl;faceBusy=true;
+ if(faceURL)URL.revokeObjectURL(faceURL);faceURL=null;faceBlob=null;
+ $("person-image").removeAttribute("src");$("person-consent").hidden=true;$("person-approved").checked=false;
+ $("person-status").textContent="A preparar fotografia local…";$("person-result").textContent="";faceButtons();
+ try{
+  const r=await fetch(api("events/"+encodeURIComponent(event.id)+"/snapshot.jpg",{crop:1,bbox:0,timestamp:0,height:768,quality:90}),{credentials:"same-origin",cache:"no-store",signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(10000)])});
+  if(!r.ok||!/^image\/(jpeg|png)(;|$)/i.test(r.headers.get("content-type")||""))throw Error("Recorte indisponível.");
+  const b=await r.blob();if(!b.size||b.size>8*1024*1024||!["image/jpeg","image/png"].includes(b.type))throw Error("Recorte inválido.");
+  if(token!==faceGeneration||selected!==event)return;
+  faceBlob=b;faceURL=URL.createObjectURL(b);$("person-image").src=faceURL;$("person-consent").hidden=false;
+  $("person-status").textContent="Verifica a fotografia antes de autorizar o diagnóstico.";
+ }catch(err){if(token===faceGeneration)$("person-status").textContent=err.message;}
+ finally{if(token===faceGeneration){faceBusy=false;faceController=null;faceButtons();}}
+};
+$("person-test").onclick=async()=>{
+ if(faceBusy||!faceEligible(selected)||!faceBlob||!$("person-approved").checked)return;
+ const event=selected,token=++faceGeneration,ctrl=new AbortController(),photo=faceBlob;
+ faceController=ctrl;faceBusy=true;$("person-approved").checked=false;faceButtons();
+ $("person-status").textContent="A verificar o motor existente no ALIEN VISION…";$("person-result").textContent="";
+ try{
+  const cfg=await json(api("config"));
+  if(token!==faceGeneration||selected!==event)return;
+  if(cfg?.face_recognition?.enabled!==true||cfg?.cameras?.[event.camera]?.face_recognition?.enabled!==true)throw Error("Reconhecimento facial desativado; diagnóstico cancelado.");
+  const r=await fetch(api("alien-vision/face-lab"),{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":photo.type,"X-CSRF-Token":"1"},body:photo,signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(50000)])});
+  if(!r.ok)throw Error("Diagnóstico indisponível (HTTP "+r.status+").");
+  const d=await r.json();
+  if(token!==faceGeneration||selected!==event)return;
+  const states={no_face:"Sem face detetada",no_match:"Sem correspondência",unknown:"Desconhecido",library_match:"Correspondência candidata na biblioteca local",engine_unavailable:"Motor indisponível",engine_error:"Falha no motor",invalid_result:"Resposta inválida"};
+  if(d?.schema!=="alien.vision.face.lab.v1"||d.source!=="photo"||d.samples_tested!==1||!Array.isArray(d.results)||d.results.length!==1||!Object.hasOwn(states,d.results[0]?.state))throw Error("Diagnóstico incompatível.");
+  $("person-result").textContent=states[d.results[0].state]+" · diagnóstico local, não confirmação de identidade.";
+  $("person-status").textContent="Diagnóstico concluído; evento original inalterado.";
+ }catch(err){if(token===faceGeneration)$("person-status").textContent=err.message;}
+ finally{if(token===faceGeneration){faceBusy=false;faceController=null;faceButtons();}}
+};
+function closeDetail(){faceClear();mfReset();oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;$("zone-counts").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
+function open(e){closeDetail();selected=e;faceOpen(e);oiOpen(e);$("plate-multiframe").hidden=!mfEligible(e);$("passage").hidden=true;$("detection-health").hidden=true;$("zone-counts").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
 if(typeof e.sub_label==="string"&&e.sub_label.trim()&&e.label!=="person"){
  fact("Classificação registada",e.sub_label);
  if(percent(e.data?.sub_label_score))fact("Confiança da classificação",percent(e.data.sub_label_score));
