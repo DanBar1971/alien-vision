@@ -13,7 +13,7 @@ def connection_setup():
             "setup": [{"name": s["name"], "ip": s["ip"], "port": s["port"], "state": "wrong_port" if s["port"] != 8098 else "missing_key" if not s["key_configured"] else "configured"} for s in entries]}
 
 def servers():
-    return [{"name":s["name"],"ip":s["ip"]} for s in registry.read()["servers"] if s["key_configured"] and s["port"]==8098]
+    return connection_setup()["servers"]
 
 def request(ip,body=None):
     if not isinstance(ip,str):raise ValueError("Seleciona um servidor registado.")
@@ -42,8 +42,8 @@ def request(ip,body=None):
         res=conn.getresponse()
         raw=res.read(1024*1024+1)
         if len(raw)>1024*1024:raise ValueError("Resposta demasiado grande.")
-        if res.status==403:raise ValueError("Acesso recusado. Autoriza objetos no NEXO e guarda as autorizações.")
-        if res.status==404:raise ValueError("Atualiza o NEXO para v0.5.17.")
+        if res.status==403:raise ValueError("Acesso recusado. Confirma a chave API, o IPv4 do ALIEN VISION autorizado no CORE e a permissão de objetos; guarda a ligação.")
+        if res.status==404:raise ValueError("API de objetos indisponível nesta versão do NEXO. Consulta as atualizações do CORE.")
         data=json.loads(raw)
         if res.status!=200:raise ValueError(str(data.get("error","Erro no motor NEXO"))[:200])
         if not isinstance(data,dict) or not isinstance(data.get("models"),list) or len(data["models"])>16:raise ValueError("Resposta incompatível.")
