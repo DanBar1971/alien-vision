@@ -65,7 +65,7 @@ with sync_playwright() as p:
             assert route.request.headers.get("x-csrf-token")=="1"
             assert body["ip"]=="127.0.0.1"
             assert body["request"]["action"]=="test" and body["request"]["name"]=="Tipos de veículos"
-            assert base64.b64decode(body["request"]["image_b64"]).startswith(b"\\xff\\xd8\\xff")
+            assert base64.b64decode(body["request"]["image_b64"]).startswith(bytes.fromhex("ffd8ff"))
             sent.append(body["request"]["name"])
             route.fulfill(json={"ready":True,"models":models,"result":{"candidate":"Carrinha","margin":.1,"distance":.05}})
         elif "?" in route.request.url:
