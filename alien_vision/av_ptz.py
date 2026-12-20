@@ -26,9 +26,14 @@ MODES={"auto","fixed","ptz"}
 
 def speed_eligible(mode_name: str, profile: dict, patrol: dict, tracking: bool) -> bool:
     """Require a declared fixed view and reject conflicting movement settings."""
+    kind = profile.get("type", "auto")
+    caps = profile.get("capabilities", {})
     return (
-        mode_name == "fixed"
-        and profile.get("type", "auto") in ("fixed", "auto")
+        mode_name in ("auto", "fixed")
+        and kind in ("auto", "fixed")
+        and "fixed" in (mode_name, kind)
+        and isinstance(caps, dict)
+        and not any(caps.get(k) for k in ("move", "patrol", "tracking", "presets", "zoom"))
         and not tracking
         and not any(patrol.get(k) for k in ("enabled", "master_enabled", "home_pending"))
     )

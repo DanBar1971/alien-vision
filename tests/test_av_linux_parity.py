@@ -48,6 +48,10 @@ class CameraModeTests(unittest.TestCase):
     def test_only_fixed_cameras_without_motion_conflicts(self):
         guard = ptz_modes.speed_eligible
         self.assertTrue(guard("fixed", {}, {}, False))
+        self.assertTrue(guard("auto", {"type":"fixed"}, {}, False))
+        self.assertFalse(guard("ptz", {"type":"fixed"}, {}, False))
+        for cap in ("move", "patrol", "tracking", "presets", "zoom"):
+            self.assertFalse(guard("auto", {"type":"fixed","capabilities":{cap:True}}, {}, False))
         for mode in ("auto","ptz"):
             self.assertFalse(guard(mode, {}, {}, False))
         self.assertFalse(guard("fixed", {"type":"ptz"}, {}, False))

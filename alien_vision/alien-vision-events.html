@@ -205,7 +205,7 @@ async function metadata(){
  plateMap.clear();knownPlates.clear();fixedCameras.clear();
  cameraMeta={};custom=[];unit="";
  if(Array.isArray(motion.value?.cameras)&&cfg.status==="fulfilled"){
-  for(const entry of motion.value.cameras)if(entry.speed_eligible===true&&entry.mode==="fixed"&&cfg.value.cameras?.[entry.name])fixedCameras.add(entry.name);
+  for(const entry of motion.value.cameras)if(entry.speed_eligible===true&&(entry.mode==="fixed"||(entry.mode==="auto"&&entry.physical_type==="fixed"))&&cfg.value.cameras?.[entry.name])fixedCameras.add(entry.name);
  }
  if(Array.isArray(ocr.value?.known))for(const x of ocr.value.known)if(x.plate&&x.label)knownPlates.set(normalized(x.plate),x.label);
  const classes=new Set(labels.status==="fulfilled"&&Array.isArray(labels.value)?labels.value.filter(x=>typeof x==="string"):[]);

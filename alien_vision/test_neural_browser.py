@@ -97,7 +97,12 @@ with sync_playwright() as p:
     page.locator("#zone-save").click()
     expect(page.locator("#speed-status")).to_contain_text("Define o tipo Fixa")
     assert not changes
-    safety["cameras"][0]["speed_eligible"]=True
+    safety["cameras"][0].update(mode="auto", physical_type="fixed", speed_eligible=True)
+    zone_config["cameras"]["Norte"]["objects"]["track"]=["person"]
+    page.locator("#zone-save").click()
+    expect(page.locator("#speed-status")).to_contain_text("classe de veículo")
+    assert not changes
+    zone_config["cameras"]["Norte"]["objects"]["track"].append("car")
     page.once("dialog",lambda d:d.accept())
     page.locator("#zone-save").click()
     expect(page.locator("#speed-status")).to_contain_text("Zona guardada e relida")

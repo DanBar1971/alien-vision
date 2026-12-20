@@ -163,8 +163,10 @@ def alien_vision_ptz_get(request: AVRequest, speed_safety: bool = False):
             for row in data["cameras"]:
                 name = row["name"]
                 tracking = getattr(cameras[name].onvif, "autotracking", None)
-                row["speed_eligible"] = row["mode"] == "fixed" and speed_eligible(
-                    row["mode"], profiles.get(name, {}), control_public(name, cameras),
+                profile = profiles.get(name, {})
+                row["physical_type"] = profile.get("type", "auto")
+                row["speed_eligible"] = speed_eligible(
+                    row["mode"], profile, control_public(name, cameras),
                     bool(getattr(tracking, "enabled", False)),
                 )
         except (ValueError, OSError, AttributeError, TypeError):
