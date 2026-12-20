@@ -2,13 +2,13 @@
 from pathlib import Path
 import json
 import re
-from PIL import Image, ImageDraw
 
 ROOT = Path("/opt/frigate/web")
 OLD = "M130 446.5C131.6 459.3 145 468 137 470C129 472 94 406.5 86 378.5C78 350.5 73.5 319 75.5 301C77.4999 283 181 255 181 247.5C181 240 147.5 247 146 241C144.5 235 171.3 238.6 178.5 229C189.75 214 204 216.5 213 208.5C222 200.5 233 170 235 157C237 144 215 129 209 119C203 109 222 102 268 83C314 64 460 22 462 27C464 32 414 53 379 66C344 79 287 104 287 111C287 118 290 123.5 288 139.5C286 155.5 285.76 162.971 282 173.5C279.5 180.5 277 197 282 212C286 224 299 233 305 235C310 235.333 323.8 235.8 339 235C358 234 385 236 385 241C385 246 344 243 344 250C344 257 386 249 385 256C384 263 350 260 332 260C317.6 260 296.333 259.333 287 256L285 263C281.667 263 274.7 265 267.5 265C258.5 265 258 268 241.5 268C225 268 230 267 215 266C200 265 144 308 134 322C124 336 130 370 130 385.5C130 399.428 128 430.5 130 446.5Z"
 NEW = "M24 256 Q112 88 256 88 Q400 88 488 256 Q400 424 256 424 Q112 424 24 256 Z M76 256 Q148 382 256 382 Q364 382 436 256 Q364 130 256 130 Q148 130 76 256 Z M256 158 A98 98 0 1 1 256 354 A98 98 0 1 1 256 158 Z M256 202 A54 54 0 1 0 256 310 A54 54 0 1 0 256 202 Z M256 230 A26 26 0 1 1 256 282 A26 26 0 1 1 256 230 Z"
 
 def brand(root):
+    from PIL import Image, ImageDraw
     count = 0
     for p in root.rglob("*.js"):
         if not p.is_file():
@@ -57,7 +57,7 @@ def brand(root):
         tags = '<link rel="icon" type="image/svg+xml" href="/BASE_PATH/alien-vision.svg"><link rel="apple-touch-icon" href="/BASE_PATH/alien-vision-180.png">'
         s = s.replace("</head>",tags+"</head>",1)
         if p.name == "index.html":
-            link = '<script src="/BASE_PATH/assets/av-tapo-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-vendor-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-sidebar-0199.js" defer></script><script src="/BASE_PATH/assets/av-sensor-osd-0179.js" defer></script>'
+            link = '<script src="/BASE_PATH/assets/av-tapo-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-vendor-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-sidebar-01100.js" defer></script><script src="/BASE_PATH/assets/av-sensor-osd-0179.js" defer></script>'
             if "</body>" not in s:
                 raise RuntimeError("Pinned frontend body not found")
             s = s.replace("</body>", link + "</body>", 1)
