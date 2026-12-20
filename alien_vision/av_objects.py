@@ -6,6 +6,12 @@ try:
 except ImportError:
     import av_agent_registry as registry
 
+def connection_setup():
+    """Read-only registry diagnostics; never expose tokens or contact unregistered hosts."""
+    entries = registry.read()["servers"]
+    return {"servers": [{"name": s["name"], "ip": s["ip"]} for s in entries if s["key_configured"] and s["port"] == 8098],
+            "setup": [{"name": s["name"], "ip": s["ip"], "port": s["port"], "state": "wrong_port" if s["port"] != 8098 else "missing_key" if not s["key_configured"] else "configured"} for s in entries]}
+
 def servers():
     return [{"name":s["name"],"ip":s["ip"]} for s in registry.read()["servers"] if s["key_configured"] and s["port"]==8098]
 
