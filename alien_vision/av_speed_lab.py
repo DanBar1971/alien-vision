@@ -51,11 +51,23 @@ def homography(points,width,length):
     project.inverse=inverse
     return project
 
+def valid_track(row):
+    """Only unambiguous, normalized, positive-area vehicle observations."""
+    if not isinstance(row,dict):return None
+    label,tid,epoch=row.get("class"),row.get("track_id"),row.get("epoch")
+    box=row.get("box")
+    if (not isinstance(label,str) or label not in VEHICLES or
+        type(tid) is not int or tid<0 or type(epoch) is not int or epoch<0 or
+        not isinstance(box,list) or len(box)!=4 or not all(number(v) and 0<=v<=1 for v in box) or
+        not (box[0]<box[2] and box[1]<box[3])):
+        return None
+    return (label,epoch,tid)
+
 def estimate(report,points,width,length,fixed_camera):
     if fixed_camera is not True:raise ValueError("Confirma que a câmara ficou imóvel durante todo o vídeo.")
     if report.get("summary",{}).get("kind")!="video":raise ValueError("Analisa primeiro um vídeo MP4.")
     window = report["summary"].get("window")
-    if window and (not window.get("coverage_complete") or window["sample_fps"] < 2):
+    if window is not None and (not isinstance(window,dict) or window.get("coverage_complete") is not True or not number(window.get("sample_fps")) or not 2<=window["sample_fps"]<=10):
         raise ValueError("Cobertura insuficiente para medir. Analisa um intervalo mais curto com pelo menos 2 FPS.")
     project=homography(points,width,length)
     frames=report.get("frames",[])
@@ -64,26 +76,54 @@ def estimate(report,points,width,length,fixed_camera):
     # The worker preserves IDs across sampled-frame intervals up to 0.75 s.
     # Four samples at 2 FPS (including source-frame quantization) need >1.5 s.
     max_gap=.75;speed_window=2.25
-    seen=set();inside=set();diagnostics={"frames":len(frames),"vehicle_detections":0,"vehicle_track_samples":0,"inside_samples":0,"outside_samples":0,"longest_window_samples":0,"timestamp_resets":0,"first_t_s":None,"last_t_s":None}
+    seen=set();inside=set();diagnostics={"frames":len(frames),"vehicle_detections":0,"vehicle_track_samples":0,"inside_samples":0,"outside_samples":0,"longest_window_samples":0,"timestamp_resets":0,"invalid_track_samples":0,"ambiguous_track_samples":0,"invalid_frames":0,"first_t_s":None,"last_t_s":None}
     # Count the first confirmed crossing per class/epoch/track of the transverse
     # centre line. No interpolation across missing detections, timestamp gaps,
     # or tracking resets; hysteresis avoids centre-line jitter.
     sides={};counted=set();crossings=[];margin=min(.25,length*.05);line=length/2
     for frame in frames:
-        t=frame.get("t_s")
-        if not number(t):continue
+        t=frame.get("t_s") if isinstance(frame,dict) else None
+        if not number(t) or t<0:
+            windows.clear();sides.clear();last=None
+            diagnostics["invalid_frames"]+=1
+            continue
+        tracks=frame.get("tracks",[])
+        objects=frame.get("objects",[])
+        if not isinstance(tracks,list) or len(tracks)>200 or not isinstance(objects,list):
+            windows.clear();sides.clear();last=None
+            diagnostics["invalid_frames"]+=1
+            continue
         if diagnostics["first_t_s"] is None:diagnostics["first_t_s"]=t
         diagnostics["last_t_s"]=t
-        diagnostics["vehicle_detections"]+=sum(isinstance(o,dict) and o.get("class") in VEHICLES for o in frame.get("objects",[]))
+        diagnostics["vehicle_detections"]+=sum(isinstance(o,dict) and isinstance(o.get("class"),str) and o["class"] in VEHICLES for o in objects)
         if last is not None and not 0<t-last<=max_gap:
             windows.clear();sides.clear();diagnostics["timestamp_resets"]+=1
         last=t;active=set()
-        for row in frame.get("tracks",[])[:200]:
+        observations={}
+        ambiguous=set()
+        for row in tracks:
+            if not isinstance(row,dict):
+                diagnostics["invalid_track_samples"]+=1
+                continue
             label,tid,epoch=row.get("class"),row.get("track_id"),row.get("epoch")
-            box=row.get("box")
-            if label not in VEHICLES or type(tid) is not int or type(epoch) is not int or not isinstance(box,list) or len(box)!=4 or not all(number(v) for v in box):continue
-            key=(label,epoch,tid)
-            if key in active:continue
+            if not isinstance(label,str) or label not in VEHICLES:
+                continue
+            key=valid_track(row)
+            # Even an invalid duplicate makes that ID's position ambiguous.
+            identity=(label,epoch,tid) if type(tid) is int and tid>=0 and type(epoch) is int and epoch>=0 else None
+            if key is None:
+                diagnostics["invalid_track_samples"]+=1
+                if identity is not None:ambiguous.add(identity)
+                continue
+            if key in observations:ambiguous.add(key)
+            else:observations[key]=row
+        for key in ambiguous:
+            windows.pop(key,None);sides.pop(key,None)
+        diagnostics["ambiguous_track_samples"]+=len(ambiguous)
+        for key,row in observations.items():
+            if key in ambiguous:continue
+            label,epoch,tid=key
+            box=row["box"]
             seen.add(key);diagnostics["vehicle_track_samples"]+=1
             pos=project(((box[0]+box[2])/2,box[3]))
             if pos is None:
