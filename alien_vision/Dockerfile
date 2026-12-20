@@ -16,6 +16,7 @@ RUN if [ "$AV_STANDALONE" = 1 ] && [ "$BUILD_ARCH" = amd64 ] && ! command -v int
 # Batch 1: 12 original operations
 RUN --mount=type=bind,source=.,target=/av-build-context \
     ( python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher; from cryptography.fernet import Fernet' ) \
+    && ( python3 /av-build-context/patch_yolox_confidence.py && python3 -m py_compile /opt/frigate/frigate/detectors/plugins/openvino.py ) \
     && ( mkdir -p '/opt/frigate' && cp -a --no-preserve=ownership '/av-build-context/LICENSE.icsee-ptz' '/opt/frigate/LICENSE.icsee-ptz' ) \
     && ( mkdir -p '/opt/frigate' && cp -a --no-preserve=ownership '/av-build-context/LICENSE.icsee-playback' '/opt/frigate/LICENSE.icsee-playback' ) \
     && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_import.py' '/opt/frigate/frigate/api/av_import.py' ) \
