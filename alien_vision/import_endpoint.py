@@ -263,7 +263,9 @@ def alien_vision_objects_post(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         if set(body)!={"ip","request"}:raise ValueError("Pedido inválido.")
-        return JSONResponse(content=av_object_request(body["ip"],body["request"]))
+        if isinstance(body["request"],dict) and body["request"].get("action")=="validate" and request.headers.get("x-csrf-token")!="1":
+            return JSONResponse(status_code=403,content={"message":"Explicit authenticated validation required."})
+        return JSONResponse(content=av_object_request(body["ip"],body["request"]),headers={"Cache-Control":"no-store"})
     except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 # PTZ patrol, limited to verified exterior HA camera entities.
