@@ -253,7 +253,7 @@ def probe(value):
             raise ValueError("Protocolo incompatível.")
         caps = data.get("capabilities", {})
         version = data.get("version", "")
-        return {"ok": True, "version": version if isinstance(version,str) and re.fullmatch(r"[0-9.]{1,20}",version) else "?", "ms": ms, "face": caps.get("face",{}).get("ready") is True, "plate": caps.get("plate",{}).get("ready") is True,"detector":caps.get("plate",{}).get("detector_ready") is True}
+        return {"ok": True, "version": version if isinstance(version,str) and re.fullmatch(r"[0-9.]{1,20}",version) else "?", "ms": ms, "face": caps.get("face",{}).get("ready") is True, "plate": caps.get("plate",{}).get("ready") is True,"detector":caps.get("plate",{}).get("detector_ready") is True, "objects":caps.get("objects",{}).get("ready") is True, "objects_enabled":caps.get("objects",{}).get("enabled") is True}
     except (OSError, http.client.HTTPException, ValueError, AttributeError, TypeError):
         return {"ok": False, "message": "Sem resposta válida. Confirma o IP, a porta 8098, firewall e estado do NEXO."}
     finally:
