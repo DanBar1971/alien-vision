@@ -33,6 +33,8 @@ with sync_playwright() as p:
     def plates(r):
         if denied["plates"]:r.fulfill(status=403,json={})
         else:r.fulfill(json={"known":[{"plate":"AB12CD","label":"Veículo A"}],
+             "dispatch_enabled":True,"mode":"B","dispatch_scope":{"since":1796990000,"cameras":["Norte","Sul"]},
+             "attempts":[{"event_id":"vehicle1","camera":"Norte","status":"error","message":"Recorte indisponível","attempt":1},{"event_id":"vehicle3","camera":"Sul","status":"candidate"}],
              "history":[{"event_id":"vehicle2","camera":"Sul","candidate":"EF34GH","known":False,"confirmed":True},
                         {"event_id":"vehicle1","camera":"Norte","candidate":"EF34GH","label":"Outro veículo","known":True},
                         {"event_id":"vehicle3","camera":"Sul","candidate":"XX12YY"}]})
@@ -94,6 +96,8 @@ with sync_playwright() as p:
     page.locator("#detection-health summary").click()
     page.locator(".event").first.click()
     expect(page.locator("#facts")).to_contain_text("AB12CD")
+    expect(page.locator("#facts")).to_contain_text("Falha no processamento")
+    expect(page.locator("#facts")).to_contain_text("Recorte indisponível")
     expect(page.locator("#facts")).to_contain_text("36,2 km/h")
     expect(page.locator("#facts")).to_contain_text("Carrinha")
     expect(page.locator("#facts")).to_contain_text("Baixo")
@@ -159,6 +163,8 @@ with sync_playwright() as p:
     expect(page.locator(".event").nth(1)).to_contain_text("Não lida")
     page.locator(".event").first.click()
     expect(page.locator("#facts")).not_to_contain_text("36,2")
+    expect(page.locator("#facts")).to_contain_text("Estado OCR indisponível nesta sessão")
+    expect(page.locator("#facts")).not_to_contain_text("Recorte indisponível")
     expect(page.locator("#facts")).not_to_contain_text("Veículo A")
     page.locator("#back").click()
     page.goto("http://127.0.0.1/alien-vision-events.html?view=vehicles")
