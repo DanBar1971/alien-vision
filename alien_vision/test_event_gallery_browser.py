@@ -196,11 +196,23 @@ with sync_playwright() as p:
     page.route("**/alien-vision-objects.html",lambda r:r.fulfill(body=classify,content_type="text/html; charset=utf-8"))
     model={"name":"Test","category":"package","trained":True,"classes":{"A":3,"B":3},"independent_validation":{"total":0}}
     payload={"ready":True,"models":[model,{"name":"New","classes":{},"readiness":{"missing_minimum":6}}]}
+    registration={"servers":[],"setup":[]}
     def classify_api(route):
         assert route.request.method=="GET"
-        route.fulfill(json=payload if "?" in route.request.url else {"servers":[{"name":"Local","ip":"127.0.0.1"}]})
+        route.fulfill(json=payload if "?" in route.request.url else registration)
     page.route("**/api/alien-vision/objects*",classify_api)
     page.goto("http://127.0.0.1/alien-vision-objects.html")
+    expect(page.locator("#status")).to_contain_text("Nenhum servidor registado")
+    expect(page.get_by_text("Configurar ligação NEXO",exact=True)).to_have_attribute("href","./alien-vision-agents.html")
+    expect(page.locator("#name")).to_have_attribute("autocomplete","off")
+    expect(page.locator("#train")).to_be_disabled()
+    registration["setup"]=[{"name":"Acer","ip":"192.168.1.175","port":8098,"state":"missing_key"},{"name":"RP4","ip":"192.168.1.176","port":80,"state":"wrong_port"}]
+    page.locator("#reload-servers").click()
+    expect(page.locator("#status")).to_contain_text("chave API em falta")
+    expect(page.locator("#status")).to_contain_text("porta 80")
+    expect(page.locator("#train")).to_be_disabled()
+    registration["servers"]=[{"name":"Local","ip":"127.0.0.1"}]
+    page.locator("#reload-servers").click()
     expect(page.locator("#models")).to_contain_text("Sem testes independentes")
     expect(page.locator("#models")).to_contain_text("Faltam 6 exemplos")
     expect(page.locator("#models")).to_contain_text("Validação independente indisponível")
