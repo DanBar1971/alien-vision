@@ -3,6 +3,7 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright, expect
 import base64
+import time
 
 html=(Path(__file__).parent/"alien-vision-events.html").read_text()
 pixel=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=")
@@ -13,7 +14,7 @@ events=[
     {"id":"cat1","camera":"Norte","label":"cat","start_time":1796999700,"has_clip":True,"has_snapshot":True,"data":{"type":"object","score":.82}},
     {"id":"reject","camera":"Norte","label":"car","start_time":1796999600,"false_positive":True,"data":{"type":"object"}},
 ]
-config={"detectors":{"usb":{"model":{"labelmap":{"2":"car","7":"car"}}}},"ui":{"unit_system":"metric"},"cameras":{"Norte":{"objects":{"track":["car","cat"]}},"Sul":{"objects":{"track":["truck"]}}},"classification":{"custom":{"vehicle_kind":{}}}}
+config={"detectors":{"usb":{"model":{"labelmap":{"2":"car","7":"car"}}}},"ui":{"unit_system":"metric"},"cameras":{"Norte":{"enabled":True,"detect":{"enabled":True,"fps":5},"objects":{"track":["car","cat"]}},"Sul":{"enabled":True,"detect":{"enabled":True,"fps":5},"objects":{"track":["truck"]}}},"classification":{"custom":{"vehicle_kind":{}}}}
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1000,"height":780})
@@ -27,7 +28,8 @@ with sync_playwright() as p:
     page.route("**/api/alien-vision/ptz?*",lambda r:r.fulfill(json=ptz))
     page.route("**/api/review?*",lambda r:r.fulfill(json=[{"camera":"Norte","data":{"detections":["vehicle1"]}}]))
     page.route("**/api/Norte/recordings?*",lambda r:r.fulfill(json=[{"start_time":1796999990,"end_time":1797000020}]))
-    page.route("**/api/stats",lambda r:r.fulfill(json={"cameras":{"Norte":{"camera_fps":5,"process_fps":5,"detection_fps":0}}}))
+    stats={"service":{"last_updated":time.time()},"cameras":{"Norte":{"camera_fps":5,"process_fps":5,"detection_fps":0},"Sul":{"camera_fps":0,"process_fps":0,"detection_fps":0}}}
+    page.route("**/api/stats",lambda r:r.fulfill(json=stats))
     def plates(r):
         if denied["plates"]:r.fulfill(status=403,json={})
         else:r.fulfill(json={"known":[{"plate":"AB12CD","label":"Veículo A"}],
@@ -48,6 +50,19 @@ with sync_playwright() as p:
     expect(page.locator("h1")).to_have_text("Veículos")
     expect(page.locator(".event")).to_have_count(3)
     assert "car" in requests[-1]["labels"][0]
+    page.locator("#detection-health summary").click()
+    expect(page.locator("#health-rows")).to_contain_text("sem inferência nesta amostra")
+    expect(page.locator("#health-rows")).to_contain_text("Sem imagens na entrada")
+    expect(page.locator("#health-summary")).to_contain_text("1 alertas")
+    expect(page.locator("#health-rows a").first).to_have_attribute("href","./alien-vision-cameras.html?camera=Norte")
+    stats["service"]["last_updated"]=time.time()-3600
+    page.locator("#refresh").click()
+    expect(page.locator("#health-note")).to_contain_text("Estatísticas antigas")
+    expect(page.locator("#health-rows")).not_to_contain_text("Sem imagens na entrada")
+    stats["service"]["last_updated"]=time.time()
+    page.locator("#refresh").click()
+    expect(page.locator("#health-rows")).to_contain_text("Sem imagens na entrada")
+    page.locator("#detection-health summary").click()
     page.locator(".event").first.click()
     expect(page.locator("#facts")).to_contain_text("AB12CD")
     expect(page.locator("#facts")).to_contain_text("36,2 km/h")
