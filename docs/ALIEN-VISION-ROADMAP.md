@@ -10,7 +10,8 @@ O percurso diário começa nas câmaras e termina no evento original. Veículos,
 | --- | --- | --- | --- | --- | --- | --- |
 | 0.1.99 | Integrado | Ensaios de galeria | AMD64 | [Publicada](https://github.com/DanBar1971/alien-vision/releases/tag/av-linux-v0.1.99) | Por confirmar | Pendente |
 | 0.1.100 | [#27](https://github.com/DanBar1971/alien-vision/pull/27) integrado | Release e galeria aprovadas | Linux e HAOS AMD64, 23 camadas por imagem | Três ficheiros verificados | Por confirmar | Pendente |
-| 0.1.101 | [#28](https://github.com/DanBar1971/alien-vision/pull/28) em revisão | Consultar as verificações da revisão atual | Verificar ambas as imagens em cada revisão | Reservada ao ramo de produção | Pendente | Pendente |
+| 0.1.101 | #28 integrado | Testes aprovados | Linux e HAOS AMD64 | [Publicada](https://github.com/DanBar1971/alien-vision/releases/tag/av-linux-v0.1.101) | Por confirmar | Pendente |
+| 0.1.102 | Candidato em desenvolvimento | A executar | A verificar | Pendente | Pendente | Pendente |
 
 A versão 0.18.3 identifica o motor Frigate. A versão do produto deve ser lida no ALIEN UPDATE CENTER. O instalador fixa o código de origem e o antecessor. Preservar autenticação, assinatura, SHA-256, cópia anterior à aplicação, reversão e limite de 100 camadas. Testar com dados sintéticos e rede isolada. Qualquer instalação, reinício ou intervenção física exige autorização prévia.
 
@@ -41,6 +42,13 @@ A versão 0.18.3 identifica o motor Frigate. A versão do produto deve ser lida 
 | Gateway | Serviços alcançáveis | Estado do Gateway | Sessão e permissões | Acesso autenticado completo por comprovar | Verificar caminhos relativos e autorização | Entrar pelo Gateway e abrir evento, imagem e vídeo sem abrir portas | 0.1.104 |
 | Update Center | Publicação verificada | [Processo de release](../.github/workflows/alien-vision-linux-release.yml) | Ambiente protegido, antecessor e cópia | Restauro no destino por provar | Validar assinatura, preparação, aplicação e reversão em réplica | Rejeitar pacote inválido e recuperar a versão anterior mantendo os dados | Cada versão |
 | HAOS ARM64 | Sem validação | Compilações AMD64 | Imagem e dispositivo ARM64 | Sem prova de compatibilidade | Manter a variante separada | Compilar e executar em ARM64 antes de anunciar suporte | A definir |
+
+## Entrega incremental 0.1.102
+
+- Todas as traduções instaladas do reinício recebem a marca ALIEN VISION. Atualização do namespace dos módulos JavaScript nativos, fallback de texto compilado e mapa de rótulos antigos; licenças e identificadores técnicos preservados.
+- Veículos e Objetos: estado atual por câmara, classes seguidas, FPS de entrada/processamento/deteção e contadores de interrupções. Estatísticas antigas ou ausentes não são apresentadas como falha atual. Atalho para eventos e configuração da câmara existente.
+- Verificar passagem: abrir o leitor de histórico original na câmara e instante pesquisados, quando existe gravação, mesmo sem evento. Reprodução continua manual.
+- Não se alteram limiares, classes, zonas nem firmware de câmaras. A precisão, deteções perdidas, retoma Lavandaria e receção Sentinel exigem evidência real adicional. Não se considera Detection Engine finalizado.
 
 ## Como localizar uma passagem perdida
 

@@ -2,7 +2,8 @@
 import json
 from pathlib import Path
 import unittest
-from brand_frontend import product_text, rebrand_locale_values
+import tempfile
+from brand_frontend import product_text, rebrand_locale_values, brand_locales, brand_native_restart_literals
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,6 +39,31 @@ class BrandingTests(unittest.TestCase):
         self.assertEqual(rebrand_locale_values({"Frigate":"Restart Frigate","telemetry":{"version_check":{"description":"Check for a newer Frigate version"}}}),
                          {"Frigate":"Restart ALIEN VISION","telemetry":{"version_check":{"description":"Check for a newer Frigate version"}}})
     
+    def test_multilingual_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for lang, old in {"en":"Restart Frigate","pt":"Reiniciar","de":"Frigate neu starten","ja":"Frigateを再起動","fr":"Redémarrer Frigate"}.items():
+                locale = root / "locales" / lang
+                (locale / "components").mkdir(parents=True)
+                (locale / "common.json").write_text(json.dumps({"menu":{"restart":old},"path":"frigate/events"}))
+                (locale / "components/dialog.json").write_text(json.dumps({"restart":{"title":old+"?","description":"Frigate"}}))
+            assets = root / "assets"
+            assets.mkdir()
+            sidebar = assets / "av-sidebar-01102.js"
+            sidebar.write_text("const legacyLabels=new Map(); /* AV_LOCALE_RESTART_MAP */")
+            native = assets / "index-av01102.js"
+            native.write_text('const label="Restart Frigate",path="locales/{{lng}}/{{ns}}.json";')
+            brand_locales(root)
+            brand_native_restart_literals(root)
+            for p in (root/"locales").glob("*/common.json"):
+                data = json.loads(p.read_text())
+                self.assertIn("ALIEN VISION",data["menu"]["restart"])
+                self.assertNotIn("Frigate",data["menu"]["restart"])
+                self.assertEqual(data["path"],"frigate/events")
+            self.assertIn("Frigate neu starten",sidebar.read_text())
+            self.assertIn("Restart ALIEN VISION",native.read_text())
+            self.assertIn("?v=av01102",native.read_text())
+
     def test_portuguese_overlay(self):
         data = json.loads((ROOT / "alien_vision/pt_pt_overrides.json").read_text())
         common = {tuple(row["keys"]):row["value"] for row in data["common.json"]}

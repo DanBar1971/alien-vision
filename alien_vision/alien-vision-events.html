@@ -8,6 +8,12 @@
 </style></head><body><main>
 <header><h1 id="title"></h1><p class="muted" id="intro"></p><div class="actions"><a href="./alien-vision-plates.html" id="plates" hidden>Biblioteca de matrículas</a><a href="./explore" target="_parent">Explore</a><button id="close" hidden>Voltar</button></div></header>
 <div class="bar"><label>Câmara<select id="camera"><option value="all">Todas</option></select></label><label>Período<select id="period"><option value="0">Todo o histórico disponível</option><option value="1">Últimas 24 h</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select></label><label>Categoria<select id="category"><option value="all">Todas</option></select></label><label>Pesquisar nesta página<input id="query" type="search" placeholder="Categoria, matrícula ou nome"></label><button id="refresh">Atualizar</button></div>
+<details id="detection-health">
+ <summary>Estado da deteção por câmara <span id="health-summary" class="muted"></span></summary>
+ <p class="muted">Dados atuais do NVR. Deteção a 0 FPS sem movimento pode ser normal; não equivale a falha do stream.</p>
+ <div id="health-rows" class="facts"></div>
+ <p id="health-note" class="muted" role="status"></p>
+</details>
 <details id="passage">
  <summary>Verificar uma passagem</summary>
  <p class="muted">Escolhe a câmara no filtro acima e indica a hora local deste dispositivo. A consulta inclui o minuto anterior e o seguinte, em todas as categorias da galeria.</p>
@@ -30,7 +36,7 @@ const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.te
 const api=(path,params={})=>{const u=new URL("./api/"+path,location.href);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));return u;};
 const media=(e,kind)=>api("events/"+encodeURIComponent(e.id)+"/"+kind).href;
 const fmt=t=>Number.isFinite(t)?new Date(t*1000).toLocaleString("pt-PT"):"—";
-let knownPlates=new Map(),fixedCameras=new Set();
+let knownPlates=new Map(),fixedCameras=new Set(),healthConfig=null,healthStats=null;
 const percent=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0&&x<=1?Math.round(x*100)+"%":"";
 const validEvent=e=>e&&typeof e.id==="string"&&typeof e.camera==="string"&&!e.false_positive&&(!e.data?.type||e.data.type==="object");
 const normalized=x=>typeof x==="string"?x.replace(/[ -]/g,"").toUpperCase():"";
@@ -80,6 +86,53 @@ function resetTrace(){
  traceToken++;
  $("passage-result").replaceChildren();
  $("passage-run").disabled=false;
+}
+function cameraDetectionState(c,s,fresh){
+ const track=c.objects?.track||healthConfig?.objects?.track||[];
+ const suitable=track.some(x=>isVehicle(x)===(mode==="vehicles"));
+ if(c.enabled===false)return ["Câmara desativada","disabled"];
+ if(c.detect?.enabled===false||s?.detection_enabled===false||s?.detection_enabled===0)return ["Deteção desativada","disabled"];
+ if(c.detect?.enabled!==true)return ["Deteção por confirmar","unknown"];
+ if(!suitable)return ["Sem classes desta galeria","disabled"];
+ if(!fresh||!s)return ["Estatísticas indisponíveis ou antigas","unknown"];
+ if(!Number.isFinite(s.camera_fps)||!Number.isFinite(s.process_fps))return ["FPS indisponíveis","unknown"];
+ if(s.camera_fps<=0)return ["Sem imagens na entrada","warning"];
+ if(s.process_fps<=0)return ["Sem processamento","warning"];
+ if(s.camera_fps<Number(c.detect?.fps||0)*.8)return ["Entrada abaixo do alvo","warning"];
+ if(!Number.isFinite(s.detection_fps))return ["Deteção por confirmar","unknown"];
+ if(s.detection_fps<=0)return ["A receber vídeo · sem inferência nesta amostra","ok"];
+ return ["A receber vídeo · inferência ativa","ok"];
+}
+function renderDetectionHealth(){
+ const root=$("health-rows");root.replaceChildren();
+ const summary=$("health-summary"),note=$("health-note");
+ if(!healthConfig){summary.textContent="· indisponível";note.textContent="Configuração não disponível para esta sessão.";return;}
+ const ts=healthStats?.service?.last_updated;
+ const interval=Number(healthConfig.mqtt?.stats_interval)||60;
+ const fresh=Number.isFinite(ts)&&ts<=Date.now()/1000+5&&Date.now()/1000-ts<=Math.max(120,interval*3);
+ const cams=Object.entries(healthConfig.cameras||{}).filter(([name])=>["all",name].includes($("camera").value));
+ let warnings=0,disabled=0,unknown=0;
+ for(const [name,c] of cams){
+  const s=healthStats?.cameras?.[name];
+  const [status,state]=cameraDetectionState(c,s,fresh);
+  if(state==="warning")warnings++;if(state==="disabled")disabled++;if(state==="unknown")unknown++;
+  const item=el("div",null,"fact");
+  item.append(el("small",name),el("strong",status));
+  if(fresh&&s){
+   const fps=k=>Number.isFinite(s[k])?s[k].toLocaleString("pt-PT",{maximumFractionDigits:1}):"—";
+   item.append(el("p","Entrada "+fps("camera_fps")+" · processamento "+fps("process_fps")+" · deteção "+fps("detection_fps")+" FPS","muted"));
+   const count=k=>Number.isFinite(s[k])?String(s[k]):"—";
+   item.append(el("small","Interrupções/h "+count("stalls_last_hour")+" · reconexões/h "+count("reconnects_last_hour")));
+  }
+  const track=c.objects?.track||healthConfig.objects?.track||[];
+  item.append(el("small","Classes desta galeria: "+(track.filter(x=>isVehicle(x)===(mode==="vehicles")).map(label).join(", ")||"nenhuma")));
+  const actions=el("div",null,"actions"),choose=el("button","Ver eventos"),settings=el("a","Configurar câmara");
+  choose.type="button";choose.onclick=()=>{$("camera").value=name;resetTrace();renderDetectionHealth();load(true);};
+  settings.href="./alien-vision-cameras.html?camera="+encodeURIComponent(name);settings.target="_parent";
+  actions.append(choose,settings);item.append(actions);root.append(item);
+ }
+ summary.textContent="· "+cams.length+" câmaras · "+warnings+" alertas · "+disabled+" desativadas/sem classes · "+unknown+" por confirmar";
+ note.textContent=fresh?"Amostra de "+fmt(ts)+". Estado atual, não comprova deteção de uma passagem nem entrega MQTT.":"Estatísticas antigas ou indisponíveis; nenhum estado de stream foi inferido.";
 }
 function currentSettings(root,cam,cfg,stats){
  const c=cfg?.cameras?.[cam],s=stats?.cameras?.[cam];
@@ -147,6 +200,11 @@ async function inspectPassage(){
  const total=(a,limit=false)=>a===null?"indisponível":String(a.length)+(limit&&a.length===100?" ou mais":"");
  line("Janela de ±1 minuto · eventos iniciados "+total(ev,true)+" · segmentos Review "+total(rev,true)+" · segmentos de gravação "+total(rec));
  if(rec)line(rec.some(r=>r.start_time<=at&&r.end_time>=at)?"Há um segmento de gravação no instante indicado.":"Sem segmento de gravação nesse instante. Confirma a retenção e o horário.");
+ if(rec?.some(r=>r.start_time<=at&&r.end_time>=at)){
+  const link=el("a","Abrir gravação neste instante");
+  link.href="./alien-vision-history.html?camera="+encodeURIComponent(cam)+"&timestamp="+encodeURIComponent(at)+"&locked=1";
+  link.target="_blank";link.rel="noopener";section.append(link);
+ }
  if(ev&&!matches.length){
   const others=[...new Set(ev.filter(validEvent).map(e=>label(e.label)))];
   line("Sem evento desta galeria nos resultados."+(others.length?" Outras categorias · "+others.join(", "):""));
@@ -187,8 +245,8 @@ function render(){const root=$("grid");root.replaceChildren();const term=$("quer
  else if(typeof e.sub_label==="string"&&e.label!=="person")c.append(el("span",e.sub_label));
  const score=percent(e.data?.top_score??e.top_score??e.data?.score);
  if(score)c.append(el("span","Confiança "+score,"muted"));a.append(im,c);imageFallback(im,e);a.onclick=()=>open(e);root.append(a);}if(term&&rows.length&&!hits.length)root.append(el("p","Sem correspondência nesta página.","muted"));if(!rows.length)root.append(el("p",more?"Nenhum evento desta categoria nesta página. Consulta a página seguinte.":"Nenhum evento registado neste filtro. Confirma a deteção da câmara no Review.","muted"));$("page").textContent="Página "+(Math.floor(offset/PAGE)+1);$("prev").disabled=busy||offset===0;$("next").disabled=busy||!more;}
-function closeDetail(){selected=null;$("passage").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
-function open(e){closeDetail();selected=e;$("passage").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
+function closeDetail(){selected=null;$("passage").hidden=false;$("detection-health").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
+function open(e){closeDetail();selected=e;$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
 if(typeof e.sub_label==="string"&&e.sub_label.trim()&&e.label!=="person"){
  fact("Classificação registada",e.sub_label);
  if(percent(e.data?.sub_label_score))fact("Confiança da classificação",percent(e.data.sub_label_score));
@@ -200,7 +258,8 @@ if(e.zones?.length)fact("Zonas",e.zones.join(", "));for(const key of custom){con
 $("play").onclick=()=>{if(!selected?.has_clip)return;const v=$("video");v.hidden=false;$("photo").hidden=true;v.src=media(selected,"clip.mp4");$("media-status").textContent="";v.play().catch(()=>{$("media-status").textContent="Carrega em Play ou abre o evento original.";});};$("video").onerror=()=>{if(selected){$("media-status").textContent="Vídeo indisponível neste formato. Usa Abrir evento original.";}};$("back").onclick=closeDetail;
 async function load(reset=false){if(reset){offset=0;anchor=Date.now()/1000;closeDetail();}const token=++seq;busy=true;$("refresh").disabled=true;$("prev").disabled=$("next").disabled=true;$("status").textContent="A consultar eventos…";const p={limit:PAGE,offset,sort:"date_desc",include_thumbnails:0,before:anchor};if($("camera").value!=="all")p.cameras=$("camera").value;const days=Number($("period").value);if(days)p.after=anchor-days*86400;const cat=$("category").value;if(cat!=="all")p.labels=cat;else if(mode==="vehicles")p.labels=vehicles.join(",");else if(objectLabels.length)p.labels=objectLabels.join(",");try{const data=await json(api("events",p));if(token!==seq)return;if(!Array.isArray(data))throw Error("Resposta inválida");more=data.length===PAGE;rows=data.filter(e=>validEvent(e)&&(mode==="vehicles"?isVehicle(e.label):!isVehicle(e.label)));$("status").textContent=rows.length+" eventos nesta página · imagens e vídeos do NVR · atualização automática";}catch(e){if(token!==seq)return;rows=[];more=false;$("status").textContent="Não foi possível consultar os eventos: "+e.message;}finally{if(token===seq){busy=false;$("refresh").disabled=false;render();}}}
 async function metadata(){
- const [cfg,labels,ocr,motion]=await Promise.allSettled([json(api("config")),json(api("labels")),mode==="vehicles"?json(api("alien-vision/plates")):Promise.resolve(null),mode==="vehicles"?json(api("alien-vision/ptz",{speed_safety:true})):Promise.resolve(null)]);
+ const [cfg,labels,ocr,motion,stats]=await Promise.allSettled([json(api("config")),json(api("labels")),mode==="vehicles"?json(api("alien-vision/plates")):Promise.resolve(null),mode==="vehicles"?json(api("alien-vision/ptz",{speed_safety:true})):Promise.resolve(null),json(api("stats"))]);
+ healthConfig=cfg.status==="fulfilled"?cfg.value:null;healthStats=stats.status==="fulfilled"?stats.value:null;
  // Never reuse protected data after a permission change or an expired session.
  plateMap.clear();knownPlates.clear();fixedCameras.clear();
  cameraMeta={};custom=[];unit="";
@@ -215,11 +274,12 @@ async function metadata(){
  if(mode==="vehicles"&&Array.isArray(ocr.value?.history)){
   for(const x of ocr.value.history)if(typeof x.event_id==="string"&&typeof x.candidate==="string"&&x.candidate.trim()&&!plateMap.has(x.event_id))plateMap.set(x.event_id,x);
  }
+ renderDetectionHealth();
 }
 $("title").textContent=mode==="vehicles"?"Veículos":"Objetos";$("intro").textContent=mode==="vehicles"?"Eventos registados automaticamente pelo detetor do NVR. Seleciona um para ver imagem, vídeo, matrícula e velocidade disponível. Cada evento não equivale necessariamente a um veículo distinto.":"Objetos detetados automaticamente pelas câmaras. Seleciona uma deteção para consultar os detalhes e a gravação.";$("plates").hidden=mode!=="vehicles";if(parent!==window){$("close").hidden=false;$("close").onclick=()=>parent.postMessage({type:"av-close-panel"},location.origin);}
 async function refresh(auto=false){if(refreshing||busy)return;refreshing=true;try{await metadata();if(!auto||(!selected&&offset===0&&!busy))await load(true);}finally{refreshing=false;}}$("query").oninput=render;
 $("refresh").onclick=()=>{resetTrace();refresh();};
-for(const id of ["camera","period","category"])$(id).onchange=()=>{resetTrace();load(true);};$("prev").onclick=()=>{offset=Math.max(0,offset-PAGE);load();};$("next").onclick=()=>{offset+=PAGE;load();};
+for(const id of ["camera","period","category"])$(id).onchange=()=>{resetTrace();renderDetectionHealth();load(true);};$("prev").onclick=()=>{offset=Math.max(0,offset-PAGE);load();};$("next").onclick=()=>{offset+=PAGE;load();};
 if(mode==="objects")$("query").placeholder="Categoria ou classificação";
 void refresh();setInterval(()=>{if(!document.hidden&&!busy&&!selected&&offset===0&&!$("passage").open)void refresh(true);},30000);
 </script></body></html>

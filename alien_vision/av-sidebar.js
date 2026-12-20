@@ -24,8 +24,9 @@
     ["Frigate Github","ALIEN VISION GitHub"],
     ["Frigate GitHub","ALIEN VISION GitHub"]
   ]);
+  /* AV_LOCALE_RESTART_MAP */
   function reconcileProductLabels(){
-    for(const root of document.querySelectorAll('[role="menu"],[role="dialog"],[role="alertdialog"]')){
+    for(const root of document.querySelectorAll('[role="menu"],[role="dialog"],[role="alertdialog"],[role="menuitem"],[data-radix-collection-item]')){
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
       let node;
       while((node=walker.nextNode())){
@@ -66,7 +67,7 @@
   if(new URLSearchParams(location.search).get("avNative")==="1"&&(inSettings()||window.parent!==window)){
     let queued=false;
     const check=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;hideFrigatePlus();productDocs();reconcileProductLabels();});};
-    new MutationObserver(check).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["data-active","data-state","aria-label","title"]});
+    new MutationObserver(check).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["data-active","data-state","aria-label","title"]});
     check();return;
   }
   const avStandalone = false;

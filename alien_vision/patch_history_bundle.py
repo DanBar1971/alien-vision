@@ -128,7 +128,7 @@ def version_native_assets(root):
     # their contents. Give the entire native JS graph a new namespace
     # so cached imports from 0.1.39–0.1.46 cannot be reused.
     files=[p for p in (root/"assets").rglob("*.js") if not p.name.startswith("av-")]
-    names={p.name:p.stem+"-av0149.js" for p in files}
+    names={p.name:p.stem+"-av01102.js" for p in files}
     if not files or len(names)!=len(files):
         raise RuntimeError("Missing or duplicate native asset basename")
     pattern=re.compile(r'(?<![A-Za-z0-9_.-])(?:'+"|".join(re.escape(n) for n in sorted(names,key=len,reverse=True))+r')(?![A-Za-z0-9_.-])')

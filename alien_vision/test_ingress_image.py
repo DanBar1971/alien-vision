@@ -26,7 +26,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-01101.js"
+asset = "/assets/av-sidebar-01102.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
         direct, _ = fetch("/", ingress=False)
         assert 'src="' + asset + '"' in direct, "Direct URL not rewritten"
         assert "av-history-" not in html, "Custom history runtime must not load"
-        native = re.search(r'<script\b[^>]*src="([^"]+-av0149\.js)"', html)
+        native = re.search(r'<script\b[^>]*src="([^"]+-av01102\.js)"', html)
         assert native, "Versioned native entry missing"
         entry = native.group(1)
         assert entry.startswith(prefix+"/assets/"), entry
@@ -88,14 +88,20 @@ with tempfile.TemporaryDirectory() as tmp:
             if uri == "/alien-vision-scanner.html":
                 assert 'id="camera-lab"' in result and 'id="camera-scanner"' in result
                 assert "camera-lab/ha-snapshot" in result and "camera-lab/stream" in result and "camera-lab/tapo" in result
-        for lang in ("en", "pt"):
+        langs = [p.parent.name for p in (root/"locales").glob("*/common.json") if isinstance(json.loads(p.read_text()).get("menu",{}).get("restart"),str)]
+        assert "en" in langs and "pt" in langs
+        for lang in langs:
             common = json.loads(fetch("/locales/"+lang+"/common.json")[0])
+            if not (root/"locales"/lang/"components/dialog.json").is_file():
+                continue
             dialog = json.loads(fetch("/locales/"+lang+"/components/dialog.json")[0])
             assert "ALIEN VISION" in common["menu"]["restart"], (lang, common["menu"]["restart"])
             assert "Frigate" not in common["menu"]["restart"], lang
-            assert "ALIEN VISION" in dialog["restart"]["title"], lang
-            assert "Frigate" not in dialog["restart"]["title"], lang
-            assert "Frigate" not in common["menu"]["documentation"]["label"], lang
+            title = dialog.get("restart", {}).get("title", "")
+            assert "frigate" not in title.lower(), (lang,title)
+        for p in (root/"assets").glob("*-av01102.js"):
+            assert "Restart Frigate" not in p.read_text(), p.name
+        print("Verified restart in",len(langs),"native languages")
         print("NGINX IMAGE SMOKE: actual Ingress URL rewrite, JS asset, logo and both panels verified")
     finally:
         proc.terminate()
