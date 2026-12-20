@@ -37,6 +37,17 @@ class DispatchTests(unittest.TestCase):
             self.assertEqual(d.state()["evt1"]["candidate"],"AB-12-CD")
             self.assertNotIn("private",(d.ROOT/"av_dispatch_results.json").read_text())
 
+    def test_scan_and_crop_error_visible_without_transfer(self):
+        d.save({"enabled":True,"cameras":["Camera-Sul"],"server":"192.168.1.175"},["Camera-Sul"])
+        ev={"id":"evt1","camera":"Camera-Sul","label":"car","end_time":time.time()}
+        with patch.object(d,"event_list",return_value=[ev]),patch.object(d,"vehicle_crop",side_effect=ValueError("Snapshot limpo indisponível.")),patch.object(d.registry,"probe") as probe:
+            d.run_once()
+            probe.assert_not_called()
+            self.assertEqual(d.STATUS["state"],"error")
+            self.assertEqual(d.STATUS["scan"]["eligible_by_camera"],{"Camera-Sul":1})
+            self.assertEqual(d.state()["evt1"]["status"],"error")
+            self.assertEqual(d.STATUS["message"],"Snapshot limpo indisponível.")
+
     def test_local_mode_never_sends(self):
         d.save({"enabled":True,"cameras":["Camera-Sul"],"server":"192.168.1.175"},["Camera-Sul"])
         d.registry.read.return_value["processing_mode"]="local"
