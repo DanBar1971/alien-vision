@@ -224,10 +224,11 @@ class OvDetector(DetectionApi):
             class_pred = np.argmax(image_pred[:, 5 : 5 + self.num_classes], axis=1)
             class_pred = np.expand_dims(class_pred, axis=1)
 
-            conf_mask = (image_pred[:, 4] * class_conf.squeeze() >= 0.3).squeeze()
-            # Detections ordered as (x1, y1, x2, y2, obj_conf, class_conf, class_pred)
+            combined_conf = image_pred[:, 4] * class_conf[:, 0]
+            conf_mask = combined_conf >= 0.3
+            # Detections ordered as (x1, y1, x2, y2, obj_conf, combined_conf, class_pred)
             predictions = np.concatenate(
-                (image_pred[:, :5], class_conf, class_pred), axis=1
+                (image_pred[:, :5], combined_conf[:, None], class_pred), axis=1
             )
             predictions = predictions[conf_mask]
 
