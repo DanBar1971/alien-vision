@@ -184,6 +184,26 @@ def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
     except OSError:
         return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
 
+# Read-only zone statistics for one authorized camera; no image or identity data.
+@router.get("/alien-vision/zone-counts", dependencies=[Depends(require_role(["admin"]))])
+async def alien_vision_zone_counts(request: AVRequest, camera: str, hours: int = 24, view: str = "vehicles", category: str = "all"):
+    from frigate.api.auth import require_camera_access
+    from frigate.api.av_zone_counts import validate, query
+    import asyncio
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    cameras = request.app.frigate_config.cameras
+    try:
+        validate(camera,hours,view,category,cameras)
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+    await require_camera_access(camera,request=request)
+    try:
+        result = await asyncio.to_thread(query,camera,hours,view,category,cameras)
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError):
+        return JSONResponse(status_code=503,content={"message":"Histórico de zonas indisponível."})
+
 # Explicit, local-only event-linked OCR crops. No automatic forwarding.
 @router.post("/alien-vision/plate-frames", dependencies=[Depends(require_role(["admin"]))])
 async def alien_vision_plate_frames(request: AVRequest, body: dict = Body(...)):
