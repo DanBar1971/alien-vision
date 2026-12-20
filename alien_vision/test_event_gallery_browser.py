@@ -124,7 +124,8 @@ with sync_playwright() as p:
     page.locator("#back").click()
     page.locator(".event").nth(1).click()
     expect(page.locator("#facts")).to_contain_text("EF34GH")
-    expect(page.locator("#object-intelligence")).to_be_hidden()
+    expect(page.locator("#oi-status")).to_contain_text("Sem fotografia disponível")
+    expect(page.locator("#oi-load")).to_be_disabled()
     expect(page.locator("#oi-result")).to_be_empty()
     assert sent==["Tipos de veículos"]
     expect(page.locator("#facts")).to_contain_text("OCR NEXO")
