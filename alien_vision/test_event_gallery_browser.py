@@ -94,6 +94,7 @@ with sync_playwright() as p:
     page.locator("#passage-run").click()
     expect(page.locator("#passage-result")).to_contain_text("ID associado ao Review")
     expect(page.locator("#passage-result")).to_contain_text("segmento de gravação no instante")
+    expect(page.get_by_text("Abrir gravação neste instante",exact=True)).to_have_attribute("href","./alien-vision-history.html?camera=Norte&timestamp=1797000000&locked=1")
     expect(page.locator("#passage-result")).to_contain_text("índices 2 e 7")
     expect(page.locator("#passage-result")).to_contain_text("Entrada 5 FPS")
     assert requests[-1]["after"]==["1796999940"] and requests[-1]["before"]==["1797000060"]
