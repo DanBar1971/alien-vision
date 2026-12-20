@@ -21,7 +21,26 @@
  <div id="passage-result" role="status"></div>
 </details>
 <p id="status" role="status">A consultar os eventos…</p>
-<section id="detail" class="detail" hidden><div class="actions"><button id="back">← Voltar à lista</button><h2 id="detail-title"></h2></div><div class="media"><img id="photo" alt="Imagem do evento"><video id="video" controls playsinline preload="none" hidden></video><p id="media-status" role="status"></p></div><div id="facts" class="facts"></div><div class="actions"><button id="play">Ver vídeo</button><a id="original" target="_parent">Abrir evento original</a><a id="download" download>Descarregar vídeo</a></div></section>
+<section id="detail" class="detail" hidden><div class="actions"><button id="back">← Voltar à lista</button><h2 id="detail-title"></h2></div><div class="media"><img id="photo" alt="Imagem do evento"><video id="video" controls playsinline preload="none" hidden></video><p id="media-status" role="status"></p></div><div id="facts" class="facts"></div><div class="actions"><button id="play">Ver vídeo</button><a id="original" target="_parent">Abrir evento original</a><a id="download" download>Descarregar vídeo</a></div>
+<section id="object-intelligence" hidden style="margin-top:20px">
+ <h2>OBJECT INTELLIGENCE · NEXO CLASSIFY</h2>
+ <p class="muted">Analisa o objeto deste evento com um modelo do NEXO. O resultado é uma candidatura experimental, não altera a categoria original nem é guardado como classificação. Não há envio automático.</p>
+ <button id="oi-load" type="button">Preparar análise</button>
+ <div id="oi-controls" hidden>
+  <div class="bar"><label>Servidor NEXO<select id="oi-server"></select></label><label>Modelo<select id="oi-model"></select></label></div>
+  <p id="oi-readiness" class="muted"></p>
+  <button id="oi-preview" type="button">Mostrar recorte do evento</button>
+  <div id="oi-consent" hidden>
+   <img id="oi-image" alt="Recorte a enviar ao NEXO" style="display:block;max-width:100%;max-height:300px;object-fit:contain;margin:12px 0">
+   <label><input id="oi-approved" type="checkbox"> Confirmei que o recorte contém apenas o objeto, sem pessoas, e autorizo o envio ao Acer na rede local.</label>
+   <p class="muted">O agente usa HTTP local. Utiliza uma rede protegida. A imagem abaixo é a que será enviada.</p>
+   <button id="oi-test" disabled type="button">Analisar este objeto</button>
+  </div>
+ </div>
+ <p id="oi-status" role="status"></p><div id="oi-result" role="status"></div>
+ <a href="./alien-vision-objects.html" target="_blank" rel="noopener">Gerir e treinar modelos no NEXO CLASSIFY</a>
+</section>
+</section>
 <div id="list"><div id="grid" class="grid"></div><div class="nav"><button id="prev" disabled>Anterior</button><span id="page"></span><button id="next" disabled>Seguinte</button></div></div>
 </main><script>
 "use strict";
@@ -245,8 +264,121 @@ function render(){const root=$("grid");root.replaceChildren();const term=$("quer
  else if(typeof e.sub_label==="string"&&e.label!=="person")c.append(el("span",e.sub_label));
  const score=percent(e.data?.top_score??e.top_score??e.data?.score);
  if(score)c.append(el("span","Confiança "+score,"muted"));a.append(im,c);imageFallback(im,e);a.onclick=()=>open(e);root.append(a);}if(term&&rows.length&&!hits.length)root.append(el("p","Sem correspondência nesta página.","muted"));if(!rows.length)root.append(el("p",more?"Nenhum evento desta categoria nesta página. Consulta a página seguinte.":"Nenhum evento registado neste filtro. Confirma a deteção da câmara no Review.","muted"));$("page").textContent="Página "+(Math.floor(offset/PAGE)+1);$("prev").disabled=busy||offset===0;$("next").disabled=busy||!more;}
-function closeDetail(){selected=null;$("passage").hidden=false;$("detection-health").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
-function open(e){closeDetail();selected=e;$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
+
+let oiGeneration=0,oiData=null,oiJPEG="",oiBusy=false;
+const oiCategories=new Set(["car","truck","motorcycle","bicycle","dog","cat","bird","package","other"]);
+function oiReset(){
+ oiGeneration++;oiData=null;oiJPEG="";oiBusy=false;
+ $("object-intelligence").hidden=true;$("oi-controls").hidden=true;$("oi-consent").hidden=true;
+ $("oi-server").replaceChildren();$("oi-model").replaceChildren();
+ $("oi-image").removeAttribute("src");$("oi-approved").checked=false;
+ $("oi-status").textContent="";$("oi-result").replaceChildren();$("oi-readiness").textContent="";
+ $("oi-load").disabled=false;$("oi-test").disabled=true;$("oi-preview").disabled=true;
+}
+function oiEligible(e){return !!e&&e.has_snapshot===true&&Number.isFinite(e.end_time)&&oiCategories.has(e.label);}
+function oiOpen(e){if(!oiCategories.has(e.label))return;$("object-intelligence").hidden=false;if(!oiEligible(e)){$("oi-load").disabled=true;$("oi-status").textContent=e.has_snapshot?"Aguarda o fim do evento para analisar a fotografia.":"Sem fotografia disponível para análise.";}}
+function oiModel(){return oiData?.models?.find(m=>m&&m.name===$("oi-model").value&&m.category===selected?.label);}
+function oiButtons(){
+ const m=oiModel();
+ $("oi-load").disabled=oiBusy;
+ $("oi-server").disabled=oiBusy;
+ $("oi-model").disabled=oiBusy;
+ $("oi-preview").disabled=oiBusy||!m?.trained||!oiData?.ready||oiData.seed_status?.phase==="running";
+ $("oi-test").disabled=$("oi-preview").disabled||!oiJPEG||!$("oi-approved").checked;
+}
+function oiClearPreview(){
+ oiJPEG="";$("oi-consent").hidden=true;$("oi-image").removeAttribute("src");
+ $("oi-approved").checked=false;$("oi-result").replaceChildren();
+}
+function oiReadiness(){
+ const m=oiModel(),v=m?.independent_validation;
+ $("oi-readiness").textContent=m?(m.trained?"Treinado":"Por treinar")+" · "+(Number.isInteger(v?.total)&&v.total>0?v.total+" testes independentes registados":"Sem testes independentes")+" · uso manual experimental.": "Sem modelo correspondente à categoria deste evento.";
+ oiButtons();
+}
+async function oiCall(body=null,ip=""){
+ const url=api("alien-vision/objects",ip&&!body?{ip}:{});
+ const opts={credentials:"same-origin",cache:"no-store",headers:{"X-Cache-Bypass":"1"},signal:AbortSignal.timeout(30000)};
+ if(body){opts.method="POST";opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify({ip,request:body});}
+ const r=await fetch(url,opts);
+ if(!r.ok)throw Error("NEXO indisponível ou acesso recusado (HTTP "+r.status+").");
+ return r.json();
+}
+async function oiModels(token){
+ oiData=null;oiClearPreview();$("oi-model").replaceChildren();
+ const ip=$("oi-server").value;
+ if(!ip){$("oi-status").textContent="Regista um servidor no NEXO IA.";oiReadiness();return;}
+ const data=await oiCall(null,ip);
+ if(token!==oiGeneration)return;
+ if(!data||!Array.isArray(data.models)||!data.ready)throw Error("Motor de objetos indisponível.");
+ oiData=data;
+ for(const m of data.models.filter(m=>m&&m.category===selected?.label&&typeof m.name==="string"&&m.name.length<=60)){
+  const o=new Option(m.name+(m.trained?"":" (por treinar)"),m.name);o.disabled=m.trained!==true;$("oi-model").add(o);
+ }
+ $("oi-status").textContent="Modelo disponível para seleção.";
+ if(!oiModel()?.trained)$("oi-status").textContent="Nenhum modelo treinado para esta categoria.";
+ oiReadiness();
+}
+$("oi-load").onclick=async()=>{
+ if(!oiEligible(selected)||oiBusy)return;
+ const token=++oiGeneration;oiBusy=true;oiData=null;oiClearPreview();$("oi-controls").hidden=true;$("oi-status").textContent="A consultar servidores autorizados…";oiButtons();
+ try{
+  const d=await oiCall();
+  if(token!==oiGeneration)return;
+  $("oi-server").replaceChildren();
+  for(const s of Array.isArray(d?.servers)?d.servers:[])if(typeof s.ip==="string"&&typeof s.name==="string")$("oi-server").add(new Option(s.name,s.ip));
+  if(!$("oi-server").options.length)throw Error("Nenhum servidor NEXO registado.");
+  if($("oi-server").options.length>1){const empty=new Option("Selecionar servidor","",true,true);empty.disabled=true;$("oi-server").prepend(empty);$("oi-server").value="";}
+  $("oi-controls").hidden=false;
+  await oiModels(token);
+ }catch(e){if(token===oiGeneration)$("oi-status").textContent=e.message;}
+ finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
+};
+$("oi-server").onchange=async()=>{
+ if(oiBusy||!oiEligible(selected))return;
+ const token=++oiGeneration;oiBusy=true;oiButtons();
+ try{await oiModels(token);}catch(e){if(token===oiGeneration)$("oi-status").textContent=e.message;}
+ finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
+};
+$("oi-model").onchange=()=>{oiClearPreview();oiReadiness();};
+$("oi-preview").onclick=async()=>{
+ if(oiBusy||!oiEligible(selected)||!oiModel()?.trained||!oiData?.ready)return;
+ const e=selected,token=++oiGeneration;oiBusy=true;oiClearPreview();oiButtons();$("oi-status").textContent="A preparar recorte local…";
+ let objectURL=null;
+ try{
+  const u=api("events/"+encodeURIComponent(e.id)+"/snapshot.jpg",{crop:1,bbox:0,timestamp:0,height:512,quality:85});
+  const r=await fetch(u,{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(10000)});
+  if(!r.ok||!/^image\/(jpeg|png|webp)(;|$)/i.test(r.headers.get("content-type")||""))throw Error("Recorte indisponível.");
+  const blob=await r.blob();if(!blob.size||blob.size>8*1024*1024)throw Error("Recorte inválido ou demasiado grande.");
+  objectURL=URL.createObjectURL(blob);const img=new Image();img.src=objectURL;await img.decode();
+  if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>16000000)throw Error("Dimensões inválidas.");
+  const scale=Math.min(1,768/Math.max(img.naturalWidth,img.naturalHeight)),canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const jpeg=canvas.toDataURL("image/jpeg",.8);
+  if(!jpeg.startsWith("data:image/jpeg;base64,")||jpeg.split(",")[1].length>699052)throw Error("Recorte JPEG demasiado grande.");
+  if(token!==oiGeneration||selected!==e)return;
+  oiJPEG=jpeg;$("oi-image").src=jpeg;$("oi-consent").hidden=false;$("oi-status").textContent="Confirma visualmente o recorte antes de enviar.";
+ }catch(e){if(token===oiGeneration)$("oi-status").textContent=e.message;}
+ finally{if(objectURL)URL.revokeObjectURL(objectURL);if(token===oiGeneration){oiBusy=false;oiButtons();}}
+};
+$("oi-approved").onchange=oiButtons;
+$("oi-test").onclick=async()=>{
+ const e=selected,m=oiModel(),ip=$("oi-server").value;
+ if(oiBusy||!oiEligible(e)||!m?.trained||!oiData?.ready||oiData.seed_status?.phase==="running"||!oiJPEG||!$("oi-approved").checked||!ip)return;
+ const token=++oiGeneration,photo=oiJPEG.split(",")[1];oiBusy=true;$("oi-approved").checked=false;oiButtons();
+ $("oi-status").textContent="A analisar no NEXO…";$("oi-result").replaceChildren();
+ try{
+  const d=await oiCall({action:"test",name:m.name,image_b64:photo},ip);
+  if(token!==oiGeneration||selected!==e)return;
+  const v=d?.result,returned=d?.models?.find(x=>x&&x.name===m.name&&x.category===e.label);
+  const valid=returned?.trained===true&&typeof v?.candidate==="string"&&Object.hasOwn(returned.classes||{},v.candidate)&&Number.isFinite(v.margin)&&v.margin>=.035&&Number.isFinite(v.distance)&&v.distance>=0;
+  $("oi-result").append(el("strong",valid?"Classe candidata · "+v.candidate:"Inconclusivo"),el("p","Modelo: "+m.name+" · Câmara: "+e.camera+" · Evento: "+e.id),el("p","Resultado experimental associado ao evento aberto. Não guardado e sem alteração do NVR.","muted"));
+  $("oi-status").textContent="Análise concluída.";
+ }catch(err){if(token===oiGeneration)$("oi-status").textContent=err.message;}
+ finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
+};
+function closeDetail(){oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
+function open(e){closeDetail();selected=e;oiOpen(e);$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
 if(typeof e.sub_label==="string"&&e.sub_label.trim()&&e.label!=="person"){
  fact("Classificação registada",e.sub_label);
  if(percent(e.data?.sub_label_score))fact("Confiança da classificação",percent(e.data.sub_label_score));

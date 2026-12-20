@@ -113,6 +113,7 @@ def event_gallery_smoke(session):
     code, raw = request(session, HTTPS.removesuffix("api/"), "alien-vision-events.html?view=vehicles")
     check("Packaged events page over HTTPS", code, (200,))
     assert b'id="detail"' in raw and "Veículos".encode() in raw
+    assert b'id="object-intelligence"' in raw and b'id="oi-approved"' in raw
     eid = f"{int(time.time())}.000000-avtest"
     rid = eid + "-r"
     start = time.time() - 10
@@ -301,6 +302,7 @@ def neural_live_smoke(session,model="person-vehicle-bike-detection-2001",label="
     check("Neural profile reset",request(session,HTTPS,profile,"PUT",{"reset":True},headers)[0],(200,))
 
 anonymous = client()
+check("anonymous object analysis denied",request(anonymous, HTTPS, "alien-vision/objects","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
 check("anonymous Face Lab denied",request(anonymous, HTTPS, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
 check("internal Face Lab denied",request(anonymous, HTTP, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1"})[0],(403,))
 for path in ("ptz", "camera-manager", "camera-lab/streams", "camera-scanner", "stream-probe", "update", "face-hd", "audio/library", "agents", "agents/dispatch", "objects", "neural", "neural/live", "plates", "ha-link", "lights", "patrol"):
@@ -375,6 +377,7 @@ for role in ("admin", "viewer"):
         for path in ("camera-lab/ha-snapshot", "audio/voices", "audio/announce"):
             check("HA-only denied " + path, request(session, HTTPS, "alien-vision/" + path)[0], (403,))
     else:
+        check("viewer object analysis denied",request(session, HTTPS, "alien-vision/objects","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
         check("viewer face settings denied", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1"})[0], (401,403))
         check("viewer update request denied", request(session, HTTPS, "alien-vision/update", "POST", {"action":"check","target":"","nonce":"test"}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (401,403))
         check("viewer save denied", request(session, HTTPS, "alien-vision/ptz", "PUT",
