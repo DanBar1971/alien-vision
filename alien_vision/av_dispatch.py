@@ -168,16 +168,27 @@ def run_once():
         cfg=config()
         mode=registry.read().get("processing_mode","B")
         if not cfg["enabled"] or not standalone_authorized(cfg) or mode=="local":
+            STATUS.pop("scan",None)
             STATUS.update(state="idle",message="Encaminhamento desativado ou modo local.")
             return
         if not any(s["ip"]==cfg["server"] for s in choices()):
+            STATUS.pop("scan",None)
             STATUS.update(state="error",message="Servidor OCR não configurado.")
             return
         results=state()
     now=time.time()
     events=[]
+    eligible_by_camera={}
     for camera in cfg["cameras"]:
-        events.extend(event_list(camera,cfg["since"],now))
+        current=event_list(camera,cfg["since"],now)
+        eligible_by_camera[camera]=len(current)
+        events.extend(current)
+    # This is a bounded current scan, not a count of physical passages.
+    with LOCK:
+        STATUS.update(scan={"time":now,"window_start":max(cfg["since"],now-MAX_AGE),
+                            "eligible_by_camera":eligible_by_camera,
+                            "unprocessed":sum(e["id"] not in results for e in events),
+                            "per_camera_limit":40})
     # One job per loop, bounded queue; errors retried once after 30 seconds.
     for event in sorted(events,key=lambda e:e["end_time"]):
         old=results.get(event["id"],{})
@@ -188,7 +199,8 @@ def run_once():
         try:
             image=vehicle_crop(event)
         except (ValueError,OSError) as exc:
-            update_result(event,mode,{"ok":False,"message":str(exc)[:160]},attempt)
+            row=update_result(event,mode,{"ok":False,"message":str(exc)[:160]},attempt)
+            STATUS.update(state="error",message=row["message"])
             return
         with LOCK:
             # Recheck just before transfer, including saved server permissions.
@@ -208,7 +220,10 @@ def worker():
             except BlockingIOError:return
             while True:
                 try:run_once()
-                except Exception:STATUS.update(state="error",message="Falha ao consultar eventos ou processar pedido; nova tentativa automática.")
+                except Exception:
+                    with LOCK:
+                        STATUS.pop("scan",None)
+                        STATUS.update(state="error",message="Falha ao consultar eventos ou processar pedido; nova tentativa automática.")
                 time.sleep(5)
     finally:
         RUN_LOCK.release()
