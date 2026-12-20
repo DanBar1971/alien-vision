@@ -21,14 +21,18 @@ def request(ip,body=None):
         server=next((s for s in registry._read()["servers"] if s["ip"]==ip and s["port"]==8098 and s["token"]),None)
     if not server:raise ValueError("Regista primeiro o servidor e a chave no NEXO IA.")
     if body is not None:
-        if not isinstance(body,dict) or body.get("action") not in ("defaults","seed","seed_all","add","train","test"):
+        if not isinstance(body,dict) or body.get("action") not in ("defaults","seed","seed_all","add","train","test","validate"):
             raise ValueError("Operação inválida.")
         action=body["action"]
         required={"action"} if action in ("defaults","seed_all") else {"action","name"}
-        if action in ("add","test"):required.add("image_b64")
+        if action in ("add","test","validate"):required.add("image_b64")
+        if action=="validate":
+            if type(body.get("unknown")) is not bool:raise ValueError("Tipo de validação inválido.")
+            required.update(("category","unknown"))
+            if not body["unknown"]:required.add("label")
         if action=="add":required.update(("category","label"))
         if set(body)!=required:raise ValueError("Campos inválidos.")
-        if action in ("add","test"):registry.manual_image(body)
+        if action in ("add","test","validate"):registry.manual_image(body)
         if "name" in body and (not isinstance(body["name"],str) or not 1<=len(body["name"])<=60):raise ValueError("Nome inválido.")
         if "label" in body and (not isinstance(body["label"],str) or not 1<=len(body["label"])<=60):raise ValueError("Classe inválida.")
         if "category" in body and body["category"] not in ("car","truck","motorcycle","bicycle","dog","cat","bird","package","other"):raise ValueError("Categoria inválida.")
