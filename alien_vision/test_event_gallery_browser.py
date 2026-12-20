@@ -109,4 +109,26 @@ with sync_playwright() as p:
     page.locator("#refresh").click()
     expect(page.locator("#status")).to_contain_text("HTTP 503")
     assert not errors,errors
+    # Existing manual Classify view reads only the counters returned by the agent.
+    classify=(Path(__file__).parent/"alien-vision-objects.html").read_text()
+    page.route("**/alien-vision-objects.html",lambda r:r.fulfill(body=classify,content_type="text/html; charset=utf-8"))
+    model={"name":"Test","category":"package","trained":True,"classes":{"A":3,"B":3},"independent_validation":{"total":0}}
+    payload={"ready":True,"models":[model,{"name":"New","classes":{},"readiness":{"missing_minimum":6}}]}
+    def classify_api(route):
+        assert route.request.method=="GET"
+        route.fulfill(json=payload if "?" in route.request.url else {"servers":[{"name":"Local","ip":"127.0.0.1"}]})
+    page.route("**/api/alien-vision/objects*",classify_api)
+    page.goto("http://127.0.0.1/alien-vision-objects.html")
+    expect(page.locator("#models")).to_contain_text("Sem testes independentes")
+    expect(page.locator("#models")).to_contain_text("Faltam 6 exemplos")
+    expect(page.locator("#models")).to_contain_text("Validação independente indisponível")
+    model["independent_validation"]={"total":4,"known_total":2,"known_correct":1,"unknown_total":2,
+                                     "unknown_rejected":1,"unknown_false_accepts":1,"by_class":{"A":{"total":2}}}
+    page.locator("#refresh").click()
+    expect(page.locator("#models")).to_contain_text("aceitações indevidas 1")
+    expect(page.locator("#models")).to_contain_text("Sem testes por classe · B")
+    for candidate,margin,expected in [(None,.7,False),("Z",.4,False),("A",.01,False),("A",.15,True)]:
+        summary=page.evaluate("v=>testSummary(data.models[0],v)",{"candidate":candidate,"distance":.05,"margin":margin})
+        assert summary.startswith("Classe candidata" if expected else "Inconclusivo")
+    assert not errors,errors
     browser.close()

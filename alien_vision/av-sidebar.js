@@ -713,7 +713,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
       group.append(list);
     }
     fill(by.interface,[["settings","Monitor e preferências"]]);
-    fill(by.ai,[["","Biblioteca de faces","faces"],["","Classificação de objetos","classification"],["objects","NEXO CLASSIFY"],...(avStandalone?[["neural","ALIEN AI LAB"]]:[]),["plates","Biblioteca de matrículas"]]);
+    fill(by.ai,[["","Biblioteca de faces","faces"],["","Classificação de objetos","classification"],["objects","NEXO CLASSIFY"],...(avStandalone?[["neural","Analisar vídeo e calibrar velocidade"]]:[]),["plates","Biblioteca de matrículas"]]);
     fill(by.maintenance,[["performance","Desempenho e diagnóstico"],...(avStandalone?[["update","ALIEN UPDATE CENTER"]]:[])]);
     if(!host.querySelector(":scope > [data-av-integration-category]")){
       const g=document.createElement(menu?"li":"div");g.dataset.avIntegrationCategory="1";g.dataset.avSettingsCategory="integrations";

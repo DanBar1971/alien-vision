@@ -73,7 +73,10 @@ with sync_playwright() as p:
     zone_config={"ui":{"unit_system":"metric"},"cameras":{"Norte":{"objects":{"track":["car","person"]},"zones":{"other":{"coordinates":"0,0,1,1,1,0"}}}}}
     safety={"cameras":[{"name":"Norte","mode":"fixed","speed_eligible":False}]}
     changes=[]
-    page.route("**/api/config",lambda r:r.fulfill(json=zone_config))
+    def read_zone(route):
+        assert route.request.headers.get("x-cache-bypass")=="1"
+        route.fulfill(json=zone_config)
+    page.route("**/api/config",read_zone)
     page.route("**/api/alien-vision/ptz?*",lambda r:r.fulfill(json=safety))
     def save_zone(route):
         assert route.request.method=="PUT" and route.request.headers["x-csrf-token"]=="1"
@@ -101,6 +104,9 @@ with sync_playwright() as p:
     assert changes[0]["av_speed_Norte"]["objects"]==["car"]
     assert changes[0]["av_speed_Norte"]["distances"]==["3","10","3","10"]
     assert page.evaluate("()=>{try{zoneGeometry([[0,0],[1,1],[0,1],[1,0]],1,1);return false}catch{return true}}")
+    expect(page.locator("#benchmark")).to_be_hidden()
+    page.locator("#technical summary").click()
+    expect(page.locator("#benchmark")).to_be_visible()
     page.locator("#live-start").click()
     expect(page.locator("#live-status")).to_contain_text("Em direto")
     expect(page.locator("#live-metrics")).to_contain_text("FPS reais: 4.9")

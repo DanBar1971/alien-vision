@@ -97,7 +97,12 @@ def event_gallery_smoke(session):
     code, raw = request(session, HTTPS, "config/set", "PUT", delta, headers)
     check("Native zone on isolated camera", code, (200,))
     assert json.loads(raw).get("success") is not False
-    code, raw = request(session, HTTPS, "config")
+    from ruamel.yaml import YAML
+    on_disk = YAML(typ="safe").load(Path("/config/config.yml").read_text())
+    stored = on_disk["cameras"][camera]["zones"][zone_key]
+    assert list(map(float, stored["distances"])) == [3,10,3,10] and stored["objects"] == ["car"]
+    print("PASS: native zone persisted on the isolated camera")
+    code, raw = request(session, HTTPS, "config", headers={"X-Cache-Bypass":"1"})
     check("Native zone readback",code,(200,))
     reloaded = json.loads(raw)["cameras"][camera]
     assert reloaded["objects"]["track"] == objects["track"]
