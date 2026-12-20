@@ -50,7 +50,7 @@ const vehicles=["car","truck","bus","motorcycle","bicycle","bike","vehicle","van
 const names={car:"Automóvel",truck:"Camião",bus:"Autocarro",motorcycle:"Mota",bicycle:"Bicicleta",bike:"Bicicleta",vehicle:"Veículo",van:"Carrinha",person:"Pessoa",cat:"Gato",dog:"Cão",bird:"Ave",mouse:"Rato",umbrella:"Guarda-chuva",package:"Encomenda"};
 const label=x=>names[x]||String(x||"Objeto");
 const isVehicle=x=>vehicles.includes(x);
-const PAGE=60;let offset=0,rows=[],more=false,busy=false,seq=0,selected=null,plateMap=new Map(),unit="",custom=[],objectLabels=[],cameraMeta={},refreshing=false,anchor=Date.now()/1000;
+const PAGE=60;let offset=0,rows=[],more=false,busy=false,seq=0,selected=null,plateMap=new Map(),ocrAttempts=new Map(),ocrInfo=null,unit="",custom=[],objectLabels=[],cameraMeta={},refreshing=false,anchor=Date.now()/1000;
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const api=(path,params={})=>{const u=new URL("./api/"+path,location.href);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));return u;};
 const media=(e,kind)=>api("events/"+encodeURIComponent(e.id)+"/"+kind).href;
@@ -87,7 +87,25 @@ function plate(e){
          other:conflict?(confirmed?"NVR · "+native:"OCR NEXO · "+r.candidate):"",
          confidence:native?percent(e.data?.recognized_license_plate_score):""};
 }
+function ocrTrace(e){
+ if(!ocrInfo)return "Estado OCR indisponível nesta sessão.";
+ const r=ocrAttempts.get(e.id);
+ if(r&&r.camera===e.camera){
+  const names={candidate:"Leitura candidata",no_plate:"Matrícula não localizada",no_read:"Leitura inconclusiva",error:"Falha no processamento"};
+  return (names[r.status]||"Resultado desconhecido")+(r.message?" · "+r.message:"")+(Number.isInteger(r.attempt)?" · tentativa "+r.attempt:"");
+ }
+ if(!ocrInfo.dispatch_enabled||ocrInfo.mode==="local")return "Encaminhamento OCR desativado.";
+ const scope=ocrInfo.dispatch_scope;
+ if(!scope||!Array.isArray(scope.cameras))return "Âmbito OCR por confirmar.";
+ if(!scope.cameras.includes(e.camera))return "Câmara não autorizada para OCR externo.";
+ if(e.label!=="car")return "Categoria não abrangida pelo encaminhamento OCR atual.";
+ if(!e.has_snapshot)return "Evento sem fotografia.";
+ if(!Number.isFinite(e.end_time))return "Evento ainda em curso.";
+ if(Number.isFinite(scope.since)&&e.start_time<scope.since)return "Evento anterior à ativação atual.";
+ return "Sem tentativa registada nesta consulta; pode estar a aguardar, fora da janela recente ou sem recorte válido.";
+}
 function vehicleFacts(e){
+ fact("Processamento OCR",ocrTrace(e));
  const p=plate(e);
  fact("Matrícula",p.value);fact("Origem da leitura",p.source);
  if(p.confidence)fact("Confiança da leitura nativa",p.confidence);
@@ -393,10 +411,14 @@ async function metadata(){
  const [cfg,labels,ocr,motion,stats]=await Promise.allSettled([json(api("config")),json(api("labels")),mode==="vehicles"?json(api("alien-vision/plates")):Promise.resolve(null),mode==="vehicles"?json(api("alien-vision/ptz",{speed_safety:true})):Promise.resolve(null),json(api("stats"))]);
  healthConfig=cfg.status==="fulfilled"?cfg.value:null;healthStats=stats.status==="fulfilled"?stats.value:null;
  // Never reuse protected data after a permission change or an expired session.
- plateMap.clear();knownPlates.clear();fixedCameras.clear();
+ plateMap.clear();ocrAttempts.clear();ocrInfo=null;knownPlates.clear();fixedCameras.clear();
  cameraMeta={};custom=[];unit="";
  if(Array.isArray(motion.value?.cameras)&&cfg.status==="fulfilled"){
   for(const entry of motion.value.cameras)if(entry.speed_eligible===true&&(entry.mode==="fixed"||(entry.mode==="auto"&&entry.physical_type==="fixed"))&&cfg.value.cameras?.[entry.name])fixedCameras.add(entry.name);
+ }
+ if(ocr.status==="fulfilled"&&ocr.value&&Array.isArray(ocr.value.attempts)){
+  ocrInfo=ocr.value;
+  for(const x of ocr.value.attempts)if(typeof x.event_id==="string"&&typeof x.camera==="string")ocrAttempts.set(x.event_id,x);
  }
  if(Array.isArray(ocr.value?.known))for(const x of ocr.value.known)if(x.plate&&x.label)knownPlates.set(normalized(x.plate),x.label);
  const classes=new Set(labels.status==="fulfilled"&&Array.isArray(labels.value)?labels.value.filter(x=>typeof x==="string"):[]);
