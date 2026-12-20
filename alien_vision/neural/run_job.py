@@ -44,6 +44,7 @@ def sample_video(frames, window: dict, started: float, origin: float | None = No
     previous = last_sample = None
     count = 0
     next_slot = 0
+    largest_gap = 0.0
     for frame in frames:
         if time.monotonic() - started > 160:
             raise TimeoutError("Inference timeout")
@@ -67,6 +68,8 @@ def sample_video(frames, window: dict, started: float, origin: float | None = No
             continue
         next_slot = slot + 1
         count += 1
+        if last_sample is not None:
+            largest_gap = max(largest_gap, t - last_sample)
         last_sample = t
         if count == 1:
             window["first_t_s"] = round(t, 4)
@@ -75,8 +78,10 @@ def sample_video(frames, window: dict, started: float, origin: float | None = No
         raise VideoRangeError("Empty interval")
     window["last_t_s"] = round(last_sample, 4)
     window["samples"] = count
+    window["largest_gap_s"] = round(largest_gap, 4)
     window["coverage_complete"] = (
         window["first_t_s"] - begin <= max(0.75, 1 / rate)
+        and largest_gap <= max(0.75, 1 / rate + 0.25)
         and finish - last_sample <= max(0.75, 1 / rate + 0.25)
     )
 

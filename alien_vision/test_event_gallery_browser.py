@@ -74,7 +74,7 @@ with sync_playwright() as p:
     expect(page.locator(".event")).to_have_count(1)
     page.locator("#query").fill("")
     page.locator("#passage summary").click()
-    instant=page.evaluate("()=>{const d=new Date(1797000000000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,19)}")
+    instant=page.evaluate("()=>{const d=new Date(1797000000000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}")
     page.locator("#passage-at").fill(instant)
     page.locator("#passage-run").click()
     expect(page.locator("#passage-result")).to_contain_text("ID associado ao Review")

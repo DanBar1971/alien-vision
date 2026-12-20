@@ -33,6 +33,14 @@ class VideoWindowTests(unittest.TestCase):
                   for pts in range(1200+30*12,1200+48*12)]
         self.assertEqual(samples,[t for t,_ in sample_video(seeked,plan,time.monotonic(),100)])
 
+    def test_internal_gap_is_not_complete_coverage(self):
+        plan = video_window(61, 4)
+        frames = (SimpleNamespace(pts=t, time_base=Fraction(1,4))
+                  for t in range(244) if not 120 <= t < 140)
+        list(sample_video(frames, plan, time.monotonic()))
+        self.assertEqual(plan["largest_gap_s"], 5.25)
+        self.assertFalse(plan["coverage_complete"])
+
     def test_partial_or_invalid_timeline(self):
         plan = video_window(61,5)
         self.samples(plan,360)

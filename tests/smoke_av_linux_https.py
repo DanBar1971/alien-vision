@@ -32,6 +32,9 @@ def request(opener, base, path, method="GET", body=None, headers=None):
         with opener.open(req, timeout=15) as response:
             return response.status, response.read(1024 * 1024)
     except urllib.error.HTTPError as error:
+        if path == "config/set" and method == "PUT" and error.code == 400:
+            detail = json.loads(error.read(4096)).get("message", "")
+            print("Isolated configuration validation:", str(detail)[:250])
         return error.code, b""
 def check(label, actual, expected):
     if actual not in expected:
@@ -75,6 +78,10 @@ def event_gallery_smoke(session):
     # Never seed a real installation. Only the single disabled CI camera is valid.
     assert set(cfg["cameras"]) == {camera} and cfg["cameras"][camera]["enabled"] is False
     assert cfg["mqtt"]["enabled"] is False
+    objects = cfg["cameras"][camera]["objects"]
+    assert "car" in objects["track"]
+    assert objects["filters"]["car"]["min_area"] == 5000
+    assert objects["filters"]["car"]["threshold"] == .8
     maps = [x.get("model",{}).get("labelmap",{}) for x in cfg.get("detectors",{}).values()]
     print("Fixture only: class mapping 2/7", [(m.get("2"),m.get("7")) for m in maps])
     code, raw = request(session, HTTPS, "alien-vision/ptz?speed_safety=true")
@@ -92,7 +99,11 @@ def event_gallery_smoke(session):
     assert json.loads(raw).get("success") is not False
     code, raw = request(session, HTTPS, "config")
     check("Native zone readback",code,(200,))
-    saved = json.loads(raw)["cameras"][camera]["zones"][zone_key]
+    reloaded = json.loads(raw)["cameras"][camera]
+    assert reloaded["objects"]["track"] == objects["track"]
+    assert reloaded["objects"]["filters"]["car"] == objects["filters"]["car"]
+    assert reloaded["enabled"] is False
+    saved = reloaded["zones"][zone_key]
     assert list(map(float,saved["distances"]))==[3,10,3,10] and saved["objects"]==["car"]
     code, raw = request(session, HTTPS.removesuffix("api/"), "alien-vision-events.html?view=vehicles")
     check("Packaged events page over HTTPS", code, (200,))
