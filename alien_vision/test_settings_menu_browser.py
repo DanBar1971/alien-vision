@@ -43,7 +43,7 @@ with sync_playwright() as p:
         expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("title",label)
         expect(page.locator("#av-nexo-panel iframe")).to_have_attribute("src",__import__("re").compile(r"/alien-vision-events\.html\?.*view="+view))
     page.evaluate("""() => {
-      const menu=document.createElement("div");menu.setAttribute("role","menu");
+      const menu=document.createElement("div");menu.setAttribute("role","menu");menu.style.cssText="position:fixed;top:10px;right:10px;z-index:100";
       menu.innerHTML='<button role="menuitem" aria-label="Restart Frigate" title="Restart Frigate"><span>Restart Frigate</span></button>';
       menu.firstChild.onclick=()=>window.legacyRestartClicks=(window.legacyRestartClicks||0)+1;
       document.body.append(menu);
@@ -56,7 +56,7 @@ with sync_playwright() as p:
     expect(restart.locator("span")).to_have_text("Restart ALIEN VISION")
     expect(page.locator('[role="dialog"] h2')).to_have_text("Are you sure you want to restart ALIEN VISION?")
     expect(page.locator('[role="dialog"] code')).to_have_text("Restart Frigate")
-    restart.click(force=True)
+    restart.click()
     assert page.evaluate("window.legacyRestartClicks")==1
     assert not errors,errors
     browser.close()
