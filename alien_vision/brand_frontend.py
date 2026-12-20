@@ -57,7 +57,7 @@ def brand(root):
         tags = '<link rel="icon" type="image/svg+xml" href="/BASE_PATH/alien-vision.svg"><link rel="apple-touch-icon" href="/BASE_PATH/alien-vision-180.png">'
         s = s.replace("</head>",tags+"</head>",1)
         if p.name == "index.html":
-            link = '<script src="/BASE_PATH/assets/av-tapo-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-vendor-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-sidebar-01102.js" defer></script><script src="/BASE_PATH/assets/av-sensor-osd-0179.js" defer></script>'
+            link = '<script src="/BASE_PATH/assets/av-tapo-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-vendor-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-sidebar-01104.js" defer></script><script src="/BASE_PATH/assets/av-sensor-osd-0179.js" defer></script>'
             if "</body>" not in s:
                 raise RuntimeError("Pinned frontend body not found")
             s = s.replace("</body>", link + "</body>", 1)
@@ -108,7 +108,7 @@ def brand_locales(root):
     if not count:
         raise RuntimeError("No native restart locales found")
     # Exact legacy strings for the browser fallback; no translations of API keys.
-    sidebar = root / "assets" / "av-sidebar-01102.js"
+    sidebar = root / "assets" / "av-sidebar-01104.js"
     marker = "/* AV_LOCALE_RESTART_MAP */"
     source = sidebar.read_text(encoding="utf-8")
     if source.count(marker) != 1:
