@@ -294,6 +294,49 @@ with sync_playwright() as p:
     expect(page.locator("#oi-status")).to_contain_text("HTTP 403")
     expect(page.locator("#oi-controls")).to_be_hidden()
     assert sent==["Tipos de veículos"]
+    # Synthetic person event added only for the local facial diagnostic fixture.
+    # No real image, name, or NEXO inference is used.
+    events.append({"id":"person1","camera":"Norte","label":"person","start_time":1796999600,
+                   "end_time":1796999602,"has_snapshot":True,"has_clip":False,"data":{"type":"object"}})
+    config["face_recognition"]={"enabled":True}
+    config["cameras"]["Norte"]["face_recognition"]={"enabled":True}
+    config["cameras"]["Norte"]["objects"]["track"].append("person")
+    face_requests=[]
+    def face_local(route):
+        assert route.request.method=="POST"
+        assert route.request.headers.get("x-csrf-token")=="1"
+        assert route.request.headers.get("content-type")=="image/png"
+        assert route.request.post_data_buffer==image
+        face_requests.append(True)
+        route.fulfill(json={"schema":"alien.vision.face.lab.v1","source":"photo","samples_tested":1,
+                           "results":[{"state":"no_face"}]})
+    page.route("**/api/alien-vision/face-lab",face_local)
+    page.locator("#refresh").click()
+    expect(page.locator(".event")).to_have_count(2)
+    page.locator(".event").nth(1).click()
+    expect(page.locator("#facts")).to_contain_text("Pessoa")
+    expect(page.locator("#person-local")).to_be_visible()
+    page.locator("#person-local summary").click()
+    expect(page.locator("#person-ready")).to_contain_text("Motor facial local configurado")
+    assert not face_requests
+    page.locator("#person-preview").click()
+    expect(page.locator("#person-image")).to_be_visible()
+    expect(page.locator("#person-test")).to_be_disabled()
+    assert not face_requests
+    page.locator("#person-approved").check()
+    page.locator("#person-test").click()
+    expect(page.locator("#person-result")).to_contain_text("Sem face detetada")
+    assert len(face_requests)==1
+    expect(page.locator("#person-test")).to_be_disabled()
+    page.locator("#person-approved").check()
+    config["cameras"]["Norte"]["face_recognition"]["enabled"]=False
+    page.locator("#person-test").click()
+    expect(page.locator("#person-status")).to_contain_text("desativado")
+    assert len(face_requests)==1
+    page.locator("#back").click()
+    page.locator(".event").first.click()
+    expect(page.locator("#person-local")).to_be_hidden()
+    assert sent==["Tipos de veículos"]
     denied["events"]=True
     page.locator("#refresh").click()
     expect(page.locator("#status")).to_contain_text("HTTP 503")
