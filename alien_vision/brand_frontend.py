@@ -72,23 +72,44 @@ def brand(root):
                 icon["src"]=f"/BASE_PATH/alien-vision-{size}.png"
                 icon["type"]="image/png"
         p.write_text(json.dumps(data,ensure_ascii=False,indent=2))
-    def title_values(value):
-        if isinstance(value,str):
-            return re.sub(r"Frigate(?!\+| Plus)", "ALIEN VISION", value)
-        if isinstance(value,dict):
-            return {k:title_values(v) for k,v in value.items()}
-        return value
-    def walk(value):
-        if isinstance(value,dict):
-            return {k:title_values(v) if k=="documentTitle" else walk(v) for k,v in value.items()}
-        if isinstance(value,list):
-            return [walk(v) for v in value]
-        return value
     for p in (root/"locales").rglob("*.json"):
-        data=json.loads(p.read_text())
-        updated=walk(data)
+        data=json.loads(p.read_text(encoding="utf-8"))
+        updated=rebrand_locale_values(data)
         if updated!=data:
-            p.write_text(json.dumps(updated,ensure_ascii=False,indent=2))
+            p.write_text(json.dumps(updated,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+
+def product_text(value):
+    """Translate display prose, not external brands, code, identifiers or links."""
+    protected = re.compile(
+        r"""https?://[^\s<>"']+|(?:[A-Za-z]+://)[^\s<>"']+|<code\b[^>]*>.*?</code>|</?[A-Za-z][^>]*>|""" 
+        r"""`[^`]*`|\{\{[^}]+\}\}|Frigate(?:\s+Plus\b|\s*,\s*Inc\.|\s*™|\+)|"""
+        r"""(?<![\w])Frigate(?:[-_/][\w./-]+|\.[a-z0-9]+)|"""
+        r"""(?:[\w.-]+[/_])Frigate\b""",
+        re.IGNORECASE | re.DOTALL,
+    )
+    product = re.compile(r"(?<![\w/_.-])Frigate(?: NVR)?(?![\w/_-]|\.[a-z0-9])", re.IGNORECASE)
+    parts = []
+    pos = 0
+    for m in protected.finditer(value):
+        parts.extend((product.sub("ALIEN VISION", value[pos:m.start()]), m.group()))
+        pos = m.end()
+    parts.append(product.sub("ALIEN VISION", value[pos:]))
+    return "".join(parts)
+
+
+def rebrand_locale_values(value, path=()):
+    if isinstance(value, dict):
+        return {k: rebrand_locale_values(v, (*path, k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [rebrand_locale_values(v, path) for v in value]
+    if not isinstance(value, str):
+        return value
+    # This is an upstream version check, not the signed ALIEN VISION updater.
+    if path == ("telemetry", "version_check", "description"):
+        return value
+    return product_text(value)
+
+
 
 if __name__=="__main__":
     brand(ROOT)
