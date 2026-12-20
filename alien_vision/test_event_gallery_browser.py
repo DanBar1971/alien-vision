@@ -7,13 +7,13 @@ import base64
 html=(Path(__file__).parent/"alien-vision-events.html").read_text()
 pixel=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM9sAAAAASUVORK5CYII=")
 events=[
-    {"id":"vehicle1","camera":"Norte","label":"car","start_time":1797000000,"has_clip":True,"has_snapshot":True,"zones":["Estrada"],"data":{"type":"object","recognized_license_plate":"AB12CD","average_estimated_speed":36.2,"score":.91,"vehicle_kind":"Carrinha"}},
+    {"id":"vehicle1","camera":"Norte","label":"car","start_time":1797000000,"has_clip":True,"has_snapshot":True,"zones":["Estrada"],"data":{"type":"object","recognized_license_plate":"AB12CD","average_estimated_speed":36.2,"velocity_angle":90,"recognized_license_plate_score":.92,"score":.91,"vehicle_kind":"Carrinha"}},
     {"id":"vehicle2","camera":"Sul","label":"truck","start_time":1796999900,"has_clip":False,"has_snapshot":False,"data":{"type":"object","average_estimated_speed":0}},
     {"id":"vehicle3","camera":"Norte","label":"car","start_time":1796999800,"has_clip":False,"has_snapshot":False,"data":{"type":"object"}},
     {"id":"cat1","camera":"Norte","label":"cat","start_time":1796999700,"has_clip":True,"has_snapshot":True,"data":{"type":"object","score":.82}},
     {"id":"reject","camera":"Norte","label":"car","start_time":1796999600,"false_positive":True,"data":{"type":"object"}},
 ]
-config={"ui":{"unit_system":"metric"},"cameras":{"Norte":{"objects":{"track":["car","cat"]}},"Sul":{"objects":{"track":["truck"]}}},"classification":{"custom":{"vehicle_kind":{}}}}
+config={"detectors":{"usb":{"model":{"labelmap":{"2":"car","7":"car"}}}},"ui":{"unit_system":"metric"},"cameras":{"Norte":{"objects":{"track":["car","cat"]}},"Sul":{"objects":{"track":["truck"]}}},"classification":{"custom":{"vehicle_kind":{}}}}
 with sync_playwright() as p:
     browser=p.chromium.launch()
     page=browser.new_page(viewport={"width":1000,"height":780})
@@ -23,9 +23,17 @@ with sync_playwright() as p:
     page.route("**/assets/*",lambda r:r.fulfill(status=200,body=""))
     page.route("**/api/config",lambda r:r.fulfill(json=config))
     page.route("**/api/labels",lambda r:r.fulfill(json=["car","truck","cat","bird"]))
+    ptz={"cameras":[{"name":"Norte","mode":"fixed","speed_eligible":True}]}
+    page.route("**/api/alien-vision/ptz?*",lambda r:r.fulfill(json=ptz))
+    page.route("**/api/review?*",lambda r:r.fulfill(json=[{"camera":"Norte","data":{"detections":["vehicle1"]}}]))
+    page.route("**/api/Norte/recordings?*",lambda r:r.fulfill(json=[{"start_time":1796999990,"end_time":1797000020}]))
+    page.route("**/api/stats",lambda r:r.fulfill(json={"cameras":{"Norte":{"camera_fps":5,"process_fps":5,"detection_fps":0}}}))
     def plates(r):
         if denied["plates"]:r.fulfill(status=403,json={})
-        else:r.fulfill(json={"history":[{"event_id":"vehicle2","candidate":"EF34GH","known":False}]})
+        else:r.fulfill(json={"known":[{"plate":"AB12CD","label":"Veículo A"}],
+             "history":[{"event_id":"vehicle2","camera":"Sul","candidate":"EF34GH","known":False,"confirmed":True},
+                        {"event_id":"vehicle1","camera":"Norte","candidate":"EF34GH","label":"Outro veículo","known":True},
+                        {"event_id":"vehicle3","camera":"Sul","candidate":"XX12YY"}]})
     page.route("**/api/alien-vision/plates",plates)
     def event_api(r):
         q=parse_qs(urlparse(r.request.url).query);requests.append(q)
@@ -44,19 +52,48 @@ with sync_playwright() as p:
     expect(page.locator("#facts")).to_contain_text("AB12CD")
     expect(page.locator("#facts")).to_contain_text("36,2 km/h")
     expect(page.locator("#facts")).to_contain_text("Carrinha")
+    expect(page.locator("#facts")).to_contain_text("Baixo")
+    expect(page.locator("#facts")).to_contain_text("92%")
+    expect(page.locator("#facts")).to_contain_text("Leituras divergentes")
+    expect(page.locator("#facts")).to_contain_text("Veículo A")
+    expect(page.locator("#facts")).not_to_contain_text("Outro veículo")
     expect(page.locator("#play")).to_be_enabled()
     expect(page.locator("#download")).to_have_attribute("href","http://127.0.0.1/api/events/vehicle1/clip.mp4")
     page.locator("#back").click()
     page.locator(".event").nth(1).click()
     expect(page.locator("#facts")).to_contain_text("EF34GH")
     expect(page.locator("#facts")).to_contain_text("OCR NEXO")
+    expect(page.locator("#facts")).to_contain_text("confirmada manualmente")
     expect(page.locator("#facts")).to_contain_text("Não medida")
     expect(page.locator("#facts")).to_contain_text("Câmara sem zona de velocidade calibrada")
     expect(page.locator("#play")).to_be_disabled()
     page.locator("#back").click()
     page.locator("#camera").select_option("Norte")
     expect(page.locator(".event")).to_have_count(2)
+    page.locator("#query").fill("AB-12-CD")
+    expect(page.locator(".event")).to_have_count(1)
+    page.locator("#query").fill("")
+    page.locator("#passage summary").click()
+    instant=page.evaluate("()=>{const d=new Date(1797000000000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,19)}")
+    page.locator("#passage-at").fill(instant)
+    page.locator("#passage-run").click()
+    expect(page.locator("#passage-result")).to_contain_text("ID associado ao Review")
+    expect(page.locator("#passage-result")).to_contain_text("segmento de gravação no instante")
+    expect(page.locator("#passage-result")).to_contain_text("índices 2 e 7")
+    expect(page.locator("#passage-result")).to_contain_text("Entrada 5 FPS")
+    assert requests[-1]["after"]==["1796999940"] and requests[-1]["before"]==["1797000060"]
+    page.locator("#passage-result button").first.click()
+    expect(page.locator("#facts")).to_contain_text("vehicle1")
+    page.locator("#back").click()
     denied["plates"]=True
+    ptz["cameras"][0]["speed_eligible"]=False
+    page.locator("#refresh").click()
+    expect(page.locator(".event").first).to_contain_text("Câmara fixa por confirmar")
+    expect(page.locator(".event").nth(1)).to_contain_text("Não lida")
+    page.locator(".event").first.click()
+    expect(page.locator("#facts")).not_to_contain_text("36,2")
+    expect(page.locator("#facts")).not_to_contain_text("Veículo A")
+    page.locator("#back").click()
     page.goto("http://127.0.0.1/alien-vision-events.html?view=vehicles")
     expect(page.locator(".event")).to_have_count(3)
     page.locator(".event").nth(1).click()

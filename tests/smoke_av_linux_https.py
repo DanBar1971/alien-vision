@@ -75,6 +75,25 @@ def event_gallery_smoke(session):
     # Never seed a real installation. Only the single disabled CI camera is valid.
     assert set(cfg["cameras"]) == {camera} and cfg["cameras"][camera]["enabled"] is False
     assert cfg["mqtt"]["enabled"] is False
+    maps = [x.get("model",{}).get("labelmap",{}) for x in cfg.get("detectors",{}).values()]
+    print("Fixture only: class mapping 2/7", [(m.get("2"),m.get("7")) for m in maps])
+    code, raw = request(session, HTTPS, "alien-vision/ptz?speed_safety=true")
+    check("Fixed-view status",code,(200,))
+    assert json.loads(raw)["cameras"][0]["speed_eligible"] is False
+    # Mutate only this isolated disabled fixture. Never alter a deployment.
+    zone_key = "av_speed_" + camera
+    zone = {"friendly_name":"Velocidade ALIEN VISION","coordinates":"0.1,0.2,0.8,0.2,0.9,0.8,0.1,0.8",
+            "distances":["3","10","3","10"],"objects":["car"]}
+    delta = {"requires_restart":0,"update_topic":"config/cameras/"+camera+"/zones",
+             "config_data":{"cameras":{camera:{"zones":{zone_key:zone}}}}}
+    headers = {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"}
+    code, raw = request(session, HTTPS, "config/set", "PUT", delta, headers)
+    check("Native zone on isolated camera", code, (200,))
+    assert json.loads(raw).get("success") is not False
+    code, raw = request(session, HTTPS, "config")
+    check("Native zone readback",code,(200,))
+    saved = json.loads(raw)["cameras"][camera]["zones"][zone_key]
+    assert list(map(float,saved["distances"]))==[3,10,3,10] and saved["objects"]==["car"]
     code, raw = request(session, HTTPS.removesuffix("api/"), "alien-vision-events.html?view=vehicles")
     check("Packaged events page over HTTPS", code, (200,))
     assert b'id="detail"' in raw and "Veículos".encode() in raw
@@ -111,6 +130,13 @@ def event_gallery_smoke(session):
             assert len(rows)==1 and rows[0]["id"]==eid and rows[0]["has_clip"]
             assert rows[0]["data"]["recognized_license_plate"]=="TEST123"
             assert rows[0]["data"]["average_estimated_speed"]==32.5
+            window = f"after={start-60}&before={end+60}"
+            code, raw = request(session, HTTPS, f"{camera}/recordings?{window}")
+            check("Passage recording metadata",code,(200,))
+            assert any(r["start_time"] <= start <= r["end_time"] for r in json.loads(raw))
+            code, raw = request(session, HTTPS, f"review?cameras={camera}&limit=100&{window}")
+            check("Passage review metadata",code,(200,))
+            assert isinstance(json.loads(raw), list)
             code, raw = request(session, HTTPS, "events?labels=cat&event_id="+eid)
             check("Native category filter", code, (200,))
             assert json.loads(raw)==[]
@@ -148,6 +174,9 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
         subprocess.run(["python3","-c",generator,clip],env={**os.environ,"PYTHONPATH":"/opt/av-neural/deps"},check=True,timeout=30)
         with open(clip,"rb") as f: data=f.read()
         endpoint=f"alien-vision/neural/run?camera=&model={model}&device=CPU&kind=video&confidence=.45&fps=5&classes={label}"
+        interval=label=="car"
+        if interval:
+            endpoint+="&start_s=0.2&end_s=1.1"
         req=urllib.request.Request(HTTPS+endpoint,data=data,method="POST",headers={"Content-Type":"video/mp4","X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})
         with session.open(req,timeout=20) as response:
             check("Neural video accepted",response.status,(202,))
@@ -163,6 +192,11 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
                 check("Neural result",code,(200,))
                 result=json.loads(raw)["job"]["result"]
                 assert result["summary"]["frames"]>=4
+                window = result["summary"]["window"]
+                assert window["coverage_complete"] and window["samples"] == len(result["frames"])
+                assert window["mode"] == ("interval" if interval else "full")
+                if interval:
+                    assert all(.2 <= f["t_s"] < 1.1 for f in result["frames"])
                 assert result["summary"]["device"]=="CPU" and result["summary"]["model"]==model
                 headers={"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"}
                 calibration={"job_id":job_id,"points":[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],"width_m":5,"length_m":10,"fixed_camera":True}
@@ -172,6 +206,7 @@ with av.open(sys.argv[1],"w",format="mp4") as c:
                 check("Speed Lab authenticated real video result",code,(200,))
                 result=json.loads(raw)
                 assert result["schema"]=="alien.vision.speed.lab.v1"
+                assert result["diagnostics"]["window"]==window
                 dc=result["direction_counts"];assert dc["line_m"]==5 and len(dc["image_line"])==2 and dc["total"]==len(dc["crossings"])
                 print("PASS: calibrated directional count response contract")
                 print("PASS: real local Neural model, authenticated synthetic video pipeline: "+model)
@@ -298,6 +333,7 @@ for role in ("admin", "viewer"):
     check(role + " invalid Tapo native rejected", request(session, HTTPS, "alien-vision/tapo-native", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role + " invalid Tapo enrollment rejected", request(session, HTTPS, "alien-vision/camera-lab/tapo/add", "POST", {"confirmed":False}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (400,) if role == "admin" else (401,403))
     check(role+" Face Lab rejects invalid/disabled request",request(session, HTTPS, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0],(400,) if role=="admin" else (401,403))
+    check(role+" cannot confirm plates without CSRF",request(session, HTTPS, "alien-vision/plates", "PUT", {"action":"confirm"}, {"Origin":"https://127.0.0.1:8971"})[0], (400,401,403))
     if role == "admin":
         code,raw=request(session,HTTPS,"alien-vision/neural")
         check("Neural runtime available",code,(200,))
