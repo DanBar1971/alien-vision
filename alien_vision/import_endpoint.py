@@ -226,13 +226,13 @@ def alien_vision_lights_command(request: AVRequest, body: dict = Body(...)):
     except OSError:return JSONResponse(status_code=503,content={"message":"Controlo indisponível."})
 
 # Object learning through the existing authenticated local NEXO agent.
-from frigate.api.av_objects import servers as av_object_servers, request as av_object_request
+from frigate.api.av_objects import connection_setup as av_object_setup, request as av_object_request
 
 @router.get("/alien-vision/objects", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_objects_get(request: AVRequest, ip: str = ""):
     if av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
-    try:return JSONResponse(content=av_object_request(ip) if ip else {"servers":av_object_servers()})
+    try:return JSONResponse(content=av_object_request(ip) if ip else av_object_setup())
     except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 @router.post("/alien-vision/objects", dependencies=[Depends(require_role(["admin"]))])
