@@ -10,6 +10,37 @@
       if(u.hostname==="docs.frigate.video"){a.href=docsURL;a.dataset.avProductDocs="1";}
     }
   }
+  // Only legacy, exact native menu/dialog labels; never touch user names,
+  // configuration editors, stream identifiers or the action handlers.
+  const legacyLabels = new Map([
+    ["Restart Frigate","Restart ALIEN VISION"],
+    ["Reiniciar Frigate","Reiniciar ALIEN VISION"],
+    ["Reiniciar o Frigate","Reiniciar o ALIEN VISION"],
+    ["Are you sure you want to restart Frigate?","Are you sure you want to restart ALIEN VISION?"],
+    ["This will briefly stop Frigate while it restarts.","This will briefly stop ALIEN VISION while it restarts."],
+    ["Frigate is Restarting","ALIEN VISION is Restarting"],
+    ["Frigate documentation","ALIEN VISION documentation"],
+    ["Documentação (Frigate)","Documentação ALIEN VISION"],
+    ["Frigate Github","ALIEN VISION GitHub"],
+    ["Frigate GitHub","ALIEN VISION GitHub"]
+  ]);
+  function reconcileProductLabels(){
+    for(const root of document.querySelectorAll('[role="menu"],[role="dialog"],[role="alertdialog"]')){
+      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+      let node;
+      while((node=walker.nextNode())){
+        if(node.parentElement?.closest('input,textarea,pre,code,[contenteditable]'))continue;
+        const old=node.nodeValue.trim(), replacement=legacyLabels.get(old);
+        if(replacement)node.nodeValue=node.nodeValue.replace(old,replacement);
+      }
+      for(const item of [root,...root.querySelectorAll('[aria-label],[title]')]){
+        for(const attr of ["aria-label","title"]){
+          const old=item.getAttribute(attr), replacement=legacyLabels.get(old);
+          if(replacement)item.setAttribute(attr,replacement);
+        }
+      }
+    }
+  }
   let plusReset=false;
   // Retire only the Frigate+ configuration UI. Do not remove upstream API,
   // attribution, or unrelated settings and image submission functions.
@@ -34,8 +65,8 @@
   }
   if(new URLSearchParams(location.search).get("avNative")==="1"&&(inSettings()||window.parent!==window)){
     let queued=false;
-    const check=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;hideFrigatePlus();productDocs();});};
-    new MutationObserver(check).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["data-active"]});
+    const check=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;hideFrigatePlus();productDocs();reconcileProductLabels();});};
+    new MutationObserver(check).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["data-active","data-state","aria-label","title"]});
     check();return;
   }
   const avStandalone = false;
@@ -591,7 +622,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
 `;
 
   function reconcile() {
-    hideFrigatePlus();productDocs();
+    hideFrigatePlus();productDocs();reconcileProductLabels();
     // Limit rebranding to the native menu; leave upstream credit elsewhere intact.
     for(const menu of document.querySelectorAll('[role="menu"]')){
       for(const a of menu.querySelectorAll('a[href]')){
@@ -601,11 +632,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
           if(a.getAttribute("aria-label")==="Frigate Github")a.setAttribute("aria-label","ALIEN VISION GitHub");
         }
       }
-      for(const item of menu.querySelectorAll('[role="menuitem"]')){
-        const label=item.getAttribute("aria-label");
-        if(label==="Reiniciar Frigate"||label==="Reiniciar ALIEN VISION")item.setAttribute("aria-label","Reiniciar");
-        for(const span of item.querySelectorAll("span"))if(["Reiniciar Frigate","Reiniciar ALIEN VISION"].includes(span.textContent.trim())&&span.children.length===0)span.textContent="Reiniciar";
-      }
+
     }
     reconcileLight();reconcilePatrol();reconcileMobile();reconcileControls();reconcilePtzStatus();reconcileFallback();
     document.querySelector(".av-hub-launch")?.remove();

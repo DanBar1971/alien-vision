@@ -97,6 +97,7 @@ jobs:
       - run: python -m unittest discover -s alien_vision/neural -p 'test_*.py'
       - run: python alien_vision/test_neural_browser.py
       - run: python alien_vision/test_event_gallery_browser.py
+      - run: python alien_vision/test_product_branding.py
       - run: node --check alien_vision/av-sidebar.js
       - run: bash -n "scripts/upgrade-alien-vision-${AV_VERSION//./}.sh"
       - run: python tests/test_av_linux_parity.py
@@ -242,7 +243,7 @@ jobs:
           }
           find_draft > "$RUNNER_TEMP/av-target.json"
           if [[ $(jq length "$RUNNER_TEMP/av-target.json") == 0 ]]; then
-            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Veículos and Objetos display existing native NVR events, images and clips, including available plate and estimated speed data. Missing measurements are explicit. Real-world detector accuracy, automatic fine-grained classification and per-camera speed calibration are not certified. Install from ALIEN UPDATE CENTER."
+            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Product branding normalized in native locales, restart confirmation, cached navigation and ALIEN modules. Existing native event galleries retained. Real-world detector accuracy, automatic fine-grained classification and per-camera speed calibration remain pending. Upstream compatibility and license notices preserved. Install from ALIEN UPDATE CENTER."
             # The draft can be briefly absent from the releases listing immediately
             # after creation. Retry lookup only; never recreate or overwrite assets.
             for attempt in $(seq 1 15); do

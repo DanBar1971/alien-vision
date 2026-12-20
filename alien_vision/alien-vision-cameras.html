@@ -32,7 +32,7 @@ function childState(child,native=false){
         if(native){
             // Pinned Frigate settings exposes real pending-change dots/badges.
             // Active edit dialogs must be completed/closed in the native UI.
-            const dirty=d.querySelector(".bg-unsaved,.text-unsaved")?["Configuração avançada do Frigate"]:[];
+            const dirty=d.querySelector(".bg-unsaved,.text-unsaved")?["Configuração avançada do ALIEN VISION"]:[];
             const busy=!!d.querySelector('[role="alertdialog"][data-state="open"],[role="dialog"][data-state="open"]');
             return {dirty,busy};
         }
@@ -504,7 +504,7 @@ async function directNeuralProfile(epoch){
   const catalog=await directRequest("alien-vision/neural"),endpoint="alien-vision/neural/profile?camera="+encodeURIComponent(name),saved=await directRequest(endpoint);
   if(!current())return;
   if(!catalog.available)throw Error("Motor Neural indisponível.");
-  directNode("p","Preferências partilhadas com ALIEN AI LAB. Guardar não altera os detetores Frigate nem inicia a análise Live.",root);
+  directNode("p","Preferências partilhadas com ALIEN AI LAB. Guardar não altera os detetores do NVR nem inicia a análise Live.",root);
   const form=directNode("div","",root);form.className="av-direct";
   const makeSelect=(title,choices)=>{const label=directNode("label",title,form),el=document.createElement("select");el.setAttribute("aria-label",title);for(const [v,t] of choices)el.add(new Option(t,v));label.append(el);return el;};
   const model=makeSelect("Modelo Neural",catalog.models.map(m=>[m,m==="rf-detr-nano-coco"?"RF-DETR Nano · COCO (LAB)":m==="ssd-mobilenet-v1-coco"?"SSD MobileNet · COCO":m.replace("person-vehicle-bike-detection-","Intel ")]));
