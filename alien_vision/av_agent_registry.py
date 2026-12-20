@@ -188,6 +188,21 @@ def clean_vehicle(data):
     result.update(box=box,score=score,crop_b64=base64.b64encode(crop).decode(),ocr_ms=ms("ocr_ms"))
     return result
 
+def plate_candidate(candidate, formatted=None):
+    """Keep raw candidates separate from a compatible PT-shaped display value."""
+    if not isinstance(candidate,str) or not re.fullmatch(r"[A-Z0-9]+(?:[ -]+[A-Z0-9]+)*",candidate) or len(candidate)>24:
+        return None,None
+    raw=re.sub(r"[ -]","",candidate)
+    if not 4<=len(raw)<=10 or not re.search(r"[0-9]",raw):
+        return None,None
+    if formatted is None:
+        return raw,None
+    if (not isinstance(formatted,str) or not re.fullmatch(r"[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}",formatted)
+            or formatted.replace("-","")!=raw
+            or not re.fullmatch(r"(?:[A-Z]{2}[0-9]{4}|[0-9]{4}[A-Z]{2}|[0-9]{2}[A-Z]{2}[0-9]{2}|[A-Z]{2}[0-9]{2}[A-Z]{2})",raw)):
+        raise ValueError("Leitura e formato de matrícula incompatíveis.")
+    return raw,formatted
+
 def probe(value):
     if not isinstance(value, dict) or value.get("mode") not in ("health","ocr","photo","vehicle","hybrid"):
         raise ValueError("Pedido inválido.")
@@ -241,12 +256,11 @@ def probe(value):
                 if not local["found"]:return {"ok":True,**local,"ms":ms}
             elif data.get("schema") != "nexo.agent.plate.v1":
                 raise ValueError("Protocolo incompatível.")
-            candidate = data.get("candidate")
-            if not isinstance(candidate, str) or not re.fullmatch(r"[A-Z0-9-]{1,16}", candidate):
-                candidate = None
+            try:
+                candidate,formatted=plate_candidate(data.get("candidate"),data.get("formatted"))
+            except ValueError:
+                return {"ok":False,"message":"Leitura e formato de matrícula incompatíveis."}
             if photo:
-                formatted=data.get("formatted")
-                if not isinstance(formatted,str) or not re.fullmatch(r"[A-Z0-9]{2}-[A-Z0-9]{2}-[A-Z0-9]{2}",formatted):formatted=None
                 return {"ok":True,**(local or {}),"candidate":candidate,"formatted":formatted,"verified":False,"ms":ms}
             return {"ok": True, "candidate": candidate, "expected": "AB1234", "match": candidate == "AB1234", "ms": ms}
         if data.get("schema") != "nexo.agent.health.v1" or data.get("ok") is not True:
