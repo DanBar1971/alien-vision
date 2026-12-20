@@ -125,6 +125,16 @@ with sync_playwright() as p:
     page.locator("#refresh").click()
     expect(page.locator("#status")).to_contain_text("HTTP 503")
     assert not errors,errors
+    history=(Path(__file__).parent/"alien-vision-history.html").read_text()
+    page.route("**/alien-vision-history.html?*",lambda r:r.fulfill(body=history,content_type="text/html; charset=utf-8"))
+    page.route("**/api/alien-vision/audio",lambda r:r.fulfill(json={"cameras":[{"name":"Norte"},{"name":"Sul"}]}))
+    page.route("**/api/alien-vision/history-index",lambda r:r.fulfill(json={"segments":[{"start_time":1796999990,"end_time":1797000020}]}))
+    page.goto("http://127.0.0.1/alien-vision-history.html?camera=Norte&timestamp=1797000000&locked=1")
+    expect(page.locator("#camera")).to_have_value("Norte")
+    expect(page.locator("#selected")).to_contain_text("gravação disponível")
+    assert page.locator("#video").is_hidden()
+    assert page.evaluate("()=>document.getElementById('position').value")==page.evaluate("()=>String(Math.floor(1797000000-new Date(document.getElementById('hour').value).getTime()/1000))")
+    assert not errors,errors
     # Existing manual Classify view reads only the counters returned by the agent.
     classify=(Path(__file__).parent/"alien-vision-objects.html").read_text()
     page.route("**/alien-vision-objects.html",lambda r:r.fulfill(body=classify,content_type="text/html; charset=utf-8"))
