@@ -38,7 +38,7 @@
   </div>
  </div>
  <p id="oi-status" role="status"></p><div id="oi-result" role="status"></div>
- <a href="./alien-vision-objects.html" target="_blank" rel="noopener">Gerir e treinar modelos no NEXO CLASSIFY</a>
+ <div class="actions"><a href="./alien-vision-objects.html" data-nexo-nav="objects">Modelos e aprendizagem</a><a href="./alien-vision-agents.html" data-nexo-nav="agents">Configurar ligação NEXO</a></div>
 </section>
 </section>
 <div id="list"><div id="grid" class="grid"></div><div class="nav"><button id="prev" disabled>Anterior</button><span id="page"></span><button id="next" disabled>Seguinte</button></div></div>
@@ -326,7 +326,7 @@ $("oi-load").onclick=async()=>{
   if(token!==oiGeneration)return;
   $("oi-server").replaceChildren();
   for(const s of Array.isArray(d?.servers)?d.servers:[])if(typeof s.ip==="string"&&typeof s.name==="string")$("oi-server").add(new Option(s.name,s.ip));
-  if(!$("oi-server").options.length)throw Error("Nenhum servidor NEXO registado.");
+  if(!$("oi-server").options.length)throw Error("Nenhum servidor com chave API e porta 8098. Usa Configurar ligação NEXO.");
   if($("oi-server").options.length>1){const empty=new Option("Selecionar servidor","",true,true);empty.disabled=true;$("oi-server").prepend(empty);$("oi-server").value="";}
   $("oi-controls").hidden=false;
   await oiModels(token);
@@ -414,4 +414,5 @@ $("refresh").onclick=()=>{resetTrace();refresh();};
 for(const id of ["camera","period","category"])$(id).onchange=()=>{resetTrace();renderDetectionHealth();load(true);};$("prev").onclick=()=>{offset=Math.max(0,offset-PAGE);load();};$("next").onclick=()=>{offset+=PAGE;load();};
 if(mode==="objects")$("query").placeholder="Categoria ou classificação";
 void refresh();setInterval(()=>{if(!document.hidden&&!busy&&!selected&&offset===0&&!$("passage").open)void refresh(true);},30000);
+for(const a of document.querySelectorAll("[data-nexo-nav]"))a.addEventListener("click",e=>{if(parent!==window){e.preventDefault();parent.postMessage({type:"av-nexo-navigate",kind:a.dataset.nexoNav},location.origin);}});
 </script></body></html>
