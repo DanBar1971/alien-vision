@@ -90,6 +90,16 @@ jobs:
       - run: python alien_vision/test_ha_camera_controls.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_lights.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_patrol.py
+      - name: Install dependencies for THE EYES regressions
+        run: |
+          pip install numpy opencv-python-headless
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng
+      - run: python tests/test_av_the_eyes_installer.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_agent_registry.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_plate_multiframe.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_objects_holdout.py
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_zone_counts.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_dispatch.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plates.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_objects.py
@@ -106,6 +116,15 @@ jobs:
       - run: python tests/test_av_release_verification.py
       - run: python tests/test_av_update_bridge.py
       - run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=1 -t alien-vision-ci:${AV_VERSION} alien_vision
+      - name: Verify packaged YOLOX confidence patch
+        run: |
+          docker run --rm --network none --entrypoint python3 "alien-vision-ci:$AV_VERSION" -c 'from pathlib import Path; s=Path("/opt/frigate/frigate/detectors/plugins/openvino.py").read_text(); assert "combined_conf = image_pred[:, 4] * class_conf[:, 0]" in s'
+      - name: Verify calibrated tracking regression against the packaged runtime
+        run: |
+          docker run --rm --network none --env PYTHONPATH=/opt/frigate/frigate/api --mount "type=bind,src=$PWD/alien_vision/test_speed_lab.py,dst=/tmp/test_speed_lab.py,readonly" --entrypoint python3 "alien-vision-ci:$AV_VERSION" /tmp/test_speed_lab.py
+      - name: Verify native ORM zone counts in a disposable local database
+        run: |
+          docker run --rm --network none --env PYTHONPATH=/opt/frigate --mount "type=bind,src=$PWD/alien_vision/tests/test_av_zone_counts_db.py,dst=/tmp/test_av_zone_counts_db.py,readonly" --entrypoint python3 "alien-vision-ci:$AV_VERSION" /tmp/test_av_zone_counts_db.py
       - name: Build HAOS variant from the same source
         run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=0 -t alien-vision-ha-ci:${AV_VERSION} alien_vision
       - name: Enforce Docker filesystem layer budget (both variants)
