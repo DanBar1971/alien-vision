@@ -5,6 +5,7 @@ No HA credentials, camera sources, or application data are involved.
 """
 from pathlib import Path
 import re
+import json
 import shutil
 import socket
 import subprocess
@@ -25,7 +26,7 @@ with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
 prefix = "/api/hassio_ingress/test"
-asset = "/assets/av-sidebar-0199.js"
+asset = "/assets/av-sidebar-01100.js"
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     config = path / "nginx.conf"
@@ -87,6 +88,14 @@ with tempfile.TemporaryDirectory() as tmp:
             if uri == "/alien-vision-scanner.html":
                 assert 'id="camera-lab"' in result and 'id="camera-scanner"' in result
                 assert "camera-lab/ha-snapshot" in result and "camera-lab/stream" in result and "camera-lab/tapo" in result
+        for lang in ("en", "pt"):
+            common = json.loads(fetch("/locales/"+lang+"/common.json")[0])
+            dialog = json.loads(fetch("/locales/"+lang+"/components/dialog.json")[0])
+            assert "ALIEN VISION" in common["menu"]["restart"], (lang, common["menu"]["restart"])
+            assert "Frigate" not in common["menu"]["restart"], lang
+            assert "ALIEN VISION" in dialog["restart"]["title"], lang
+            assert "Frigate" not in dialog["restart"]["title"], lang
+            assert "Frigate" not in common["menu"]["documentation"]["label"], lang
         print("NGINX IMAGE SMOKE: actual Ingress URL rewrite, JS asset, logo and both panels verified")
     finally:
         proc.terminate()
