@@ -7,6 +7,7 @@ on:
       - 'alien_vision/Dockerfile'
       - 'alien_vision/av_dispatch.py'
       - 'alien_vision/alien-vision-events.html'
+      - 'alien_vision/test_event_gallery_browser.py'
       - 'alien_vision/av_face_lab.py'
       - 'alien_vision/av_face_hd.py'
       - 'alien_vision/av_zone_counts.py'
