@@ -43,6 +43,10 @@ A versão 0.18.3 identifica o motor Frigate. A versão do produto deve ser lida 
 | Update Center | Publicação verificada | [Processo de release](../.github/workflows/alien-vision-linux-release.yml) | Ambiente protegido, antecessor e cópia | Restauro no destino por provar | Validar assinatura, preparação, aplicação e reversão em réplica | Rejeitar pacote inválido e recuperar a versão anterior mantendo os dados | Cada versão |
 | HAOS ARM64 | Sem validação | Compilações AMD64 | Imagem e dispositivo ARM64 | Sem prova de compatibilidade | Manter a variante separada | Compilar e executar em ARM64 antes de anunciar suporte | A definir |
 
+## Recuperação 0.1.103
+
+O instalador local 0.1.101/0.1.102 gerava uma configuração de teste diferente da usada pelo CI. O teste de calibração exige car, min_area 5000 e threshold 0.8; a configuração local omitia esses valores. A recuperação parte de 0.1.100, preserva todas as alterações de aplicação das duas versões seguintes e usa um único ficheiro tests/fixtures/av-linux-smoke.yaml no CI e no Dell. O instalador e o CI são verificados por teste de regressão antes da publicação. Após a verificação de todos os assets assinados, 0.1.101 e 0.1.102 deixam de ser oferecidas no canal estável, mantendo tags e assets originais. A recuperação destina-se exclusivamente ao predecessor 0.1.100. Não equivale à conclusão de Object Intelligence; a integração automática e os testes independentes continuam pendentes.
+
 ## Entrega incremental 0.1.102
 
 - Todas as traduções instaladas do reinício recebem a marca ALIEN VISION. Atualização do namespace dos módulos JavaScript nativos, fallback de texto compilado e mapa de rótulos antigos; licenças e identificadores técnicos preservados.
