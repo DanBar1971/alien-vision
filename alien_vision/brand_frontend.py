@@ -57,7 +57,7 @@ def brand(root):
         tags = '<link rel="icon" type="image/svg+xml" href="/BASE_PATH/alien-vision.svg"><link rel="apple-touch-icon" href="/BASE_PATH/alien-vision-180.png">'
         s = s.replace("</head>",tags+"</head>",1)
         if p.name == "index.html":
-            link = '<script src="/BASE_PATH/assets/av-tapo-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-vendor-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-sidebar-01101.js" defer></script><script src="/BASE_PATH/assets/av-sensor-osd-0179.js" defer></script>'
+            link = '<script src="/BASE_PATH/assets/av-tapo-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-vendor-panel-0189.js" defer></script><script src="/BASE_PATH/assets/av-sidebar-01102.js" defer></script><script src="/BASE_PATH/assets/av-sensor-osd-0179.js" defer></script>'
             if "</body>" not in s:
                 raise RuntimeError("Pinned frontend body not found")
             s = s.replace("</body>", link + "</body>", 1)
@@ -72,11 +72,77 @@ def brand(root):
                 icon["src"]=f"/BASE_PATH/alien-vision-{size}.png"
                 icon["type"]="image/png"
         p.write_text(json.dumps(data,ensure_ascii=False,indent=2))
-    for p in (root/"locales").rglob("*.json"):
-        data=json.loads(p.read_text(encoding="utf-8"))
-        updated=rebrand_locale_values(data)
-        if updated!=data:
-            p.write_text(json.dumps(updated,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    brand_locales(root)
+    brand_native_restart_literals(root)
+
+def brand_locales(root):
+    """Brand all installed locale values and collect exact old restart labels."""
+    replacements = {"Restart Frigate": "Restart ALIEN VISION"}
+    count = 0
+    for p in sorted((root / "locales").rglob("*.json")):
+        data = json.loads(p.read_text(encoding="utf-8"))
+        updated = rebrand_locale_values(data)
+        if p.name == "common.json":
+            old = data.get("menu", {}).get("restart")
+            if isinstance(old, str) and old:
+                new = re.sub(r"frigate", "ALIEN VISION", old, flags=re.I)
+                if "ALIEN VISION" not in new:
+                    new = new.rstrip() + " ALIEN VISION"
+                updated["menu"]["restart"] = new
+                if old != new and re.search("frigate", old, re.I):
+                    replacements[old] = new
+                count += 1
+        if p.name == "dialog.json" and isinstance(data.get("restart"), dict):
+            def restart_values(v):
+                if isinstance(v, dict):
+                    return {k: restart_values(x) for k, x in v.items()}
+                if isinstance(v, str):
+                    new = re.sub("frigate", "ALIEN VISION", v, flags=re.I)
+                    if new != v:
+                        replacements[v] = new
+                    return new
+                return v
+            updated["restart"] = restart_values(data["restart"])
+        if updated != data:
+            p.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if not count:
+        raise RuntimeError("No native restart locales found")
+    # Exact legacy strings for the browser fallback; no translations of API keys.
+    sidebar = root / "assets" / "av-sidebar-01102.js"
+    marker = "/* AV_LOCALE_RESTART_MAP */"
+    source = sidebar.read_text(encoding="utf-8")
+    if source.count(marker) != 1:
+        raise RuntimeError("Missing restart map injection point")
+    sidebar.write_text(source.replace(marker, "\n".join(
+        "legacyLabels.set(" + json.dumps(k, ensure_ascii=False) + "," +
+        json.dumps(v, ensure_ascii=False) + ");" for k, v in replacements.items()
+    )), encoding="utf-8")
+    print("ALIEN VISION: restart branded in", count, "locale namespaces")
+
+
+def brand_native_restart_literals(root):
+    """Fix compiled English fallbacks; leave identifiers and upstream credits intact."""
+    replacements = {
+        "Restart Frigate": "Restart ALIEN VISION",
+        "Are you sure you want to restart Frigate?": "Are you sure you want to restart ALIEN VISION?",
+        "This will briefly stop Frigate while it restarts.": "This will briefly stop ALIEN VISION while it restarts.",
+        "Frigate is Restarting": "ALIEN VISION is Restarting",
+    }
+    count = 0
+    for p in (root / "assets").rglob("*.js"):
+        if p.name.startswith("av-"):
+            continue
+        old = p.read_text(encoding="utf-8")
+        new = old
+        for a, b in replacements.items():
+            count += new.count(a)
+            new = new.replace(a, b)
+        # i18next HTTP backend may cache translations independently of JS.
+        new = new.replace("locales/{{lng}}/{{ns}}.json", "locales/{{lng}}/{{ns}}.json?v=av01102")
+        if new != old:
+            p.write_text(new, encoding="utf-8")
+    print("ALIEN VISION: replaced", count, "compiled restart fallback strings")
+
 
 def product_text(value):
     """Translate display prose, not external brands, code, identifiers or links."""
