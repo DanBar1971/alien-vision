@@ -6,6 +6,8 @@ on:
       - 'alien_vision/patch_yolox_confidence.py'
       - 'alien_vision/Dockerfile'
       - 'alien_vision/av_dispatch.py'
+      - 'alien_vision/av_agent_registry.py'
+      - 'alien_vision/tests/test_av_agent_registry.py'
       - 'alien_vision/alien-vision-events.html'
       - 'alien_vision/test_event_gallery_browser.py'
       - 'alien_vision/av_face_lab.py'
@@ -41,7 +43,7 @@ jobs:
           python-version: "3.11"
       - run: pip install numpy opencv-python-headless
       - name: Install FFmpeg for actual synthetic video regression
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng
       - name: Verify detector regression against repository source
         run: |
           PYTHONPATH=alien_vision python - <<'PY'
@@ -50,6 +52,7 @@ jobs:
           source=Path('frigate/detectors/plugins/openvino.py').read_text()
           verify(patch(source))
           PY
+      - run: python -m unittest discover -s alien_vision/tests -p test_av_agent_registry.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_dispatch.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plates.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plate_multiframe.py
