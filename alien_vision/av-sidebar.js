@@ -714,7 +714,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
       group.append(list);
     }
     fill(by.interface,[["settings","Monitor e preferências"]]);
-    fill(by.ai,[["","Biblioteca de faces","faces"],["","Classificação de objetos","classification"],["objects","NEXO CLASSIFY"],...(avStandalone?[["neural","Analisar vídeo e calibrar velocidade"]]:[]),["plates","Biblioteca de matrículas"]]);
+    fill(by.ai,[["","Biblioteca de faces","faces"],["agents","NEXO · Ligação"],["objects","NEXO · Modelos"],...(avStandalone?[["neural","Analisar vídeo e calibrar velocidade"]]:[]),["plates","Biblioteca de matrículas"]]);
     fill(by.maintenance,[["performance","Desempenho e diagnóstico"],...(avStandalone?[["update","ALIEN UPDATE CENTER"]]:[])]);
     if(!host.querySelector(":scope > [data-av-integration-category]")){
       const g=document.createElement(menu?"li":"div");g.dataset.avIntegrationCategory="1";g.dataset.avSettingsCategory="integrations";
@@ -753,6 +753,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
     if (e.target.closest("aside.scrollbar-container,[data-sidebar=sidebar]") && !e.target.closest('[role="menu"],[role="dialog"]')) {if(!canLeavePanel()){e.preventDefault();e.stopImmediatePropagation();return;}closePanel();}
   },true);
   window.addEventListener("message",e=>{
+    if(frame&&e.source===frame.contentWindow&&e.origin===location.origin&&e.data?.type==="av-nexo-navigate"&&["agents","objects","vehicles","detections","plates"].includes(active)&&["agents","objects","vehicles","detections","plates"].includes(e.data.kind)){showPanel(e.data.kind);return;}
     if(frame&&e.source===frame.contentWindow&&e.origin===location.origin&&e.data?.type==="av-camera-navigate"&&((active==="cameras"&&e.data.kind==="scanner")||(active==="scanner"&&e.data.kind==="cameras"))){showPanel(e.data.kind,null,"",true,["management","manual"].includes(e.data.mode)?e.data.mode:"");return;}
     if(frame && e.source===frame.contentWindow && e.origin===location.origin && active==="start" && e.data?.type==="av-open-settings" && ["scanner","cameras","ptz","facehd","agents","integrations","performance","update"].includes(e.data.kind)){if(avStandalone&&e.data.kind==="agents"||!avStandalone&&["facehd","integrations","update"].includes(e.data.kind))return;showPanel(e.data.kind);return;}
     if(frame && e.source===frame.contentWindow && e.origin===location.origin && e.data?.type==="av-close-panel"&&(e.data.approved===true||canLeavePanel())) closePanel();
