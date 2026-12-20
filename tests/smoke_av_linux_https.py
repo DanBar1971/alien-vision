@@ -112,9 +112,13 @@ def event_gallery_smoke(session):
     assert list(map(float,saved["distances"]))==[3,10,3,10] and saved["objects"]==["car"]
     code, raw = request(session, HTTPS.removesuffix("api/"), "alien-vision-events.html?view=vehicles")
     check("Packaged events page over HTTPS", code, (200,))
+    validation={"ip":"192.168.1.175","request":{"action":"validate","name":"Synthetic","category":"car","unknown":True,"image_b64":"invalid"}}
+    check("Holdout validation requires explicit CSRF",request(session,HTTPS,"alien-vision/objects","POST",validation,{"Origin":headers["Origin"]})[0],(400,401,403))
+    check("Holdout rejects unregistered server",request(session,HTTPS,"alien-vision/objects","POST",validation,headers)[0],(400,))
     assert b'id="detail"' in raw and "Veículos".encode() in raw
     assert b'id="object-intelligence"' in raw and b'id="oi-approved"' in raw
     assert b'id="plate-multiframe"' in raw and b'id="mf-send"' in raw
+    assert b'id="oi-validate"' in raw and b'id="oi-independent"' in raw
     eid = f"{int(time.time())}.000000-avtest"
     rid = eid + "-r"
     start = time.time() - 10
