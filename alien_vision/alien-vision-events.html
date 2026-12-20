@@ -276,7 +276,8 @@ function oiReset(){
  $("oi-load").disabled=false;$("oi-test").disabled=true;$("oi-preview").disabled=true;
 }
 function oiEligible(e){return !!e&&e.has_snapshot===true&&Number.isFinite(e.end_time)&&oiCategories.has(e.label);}
-function oiModel(){return oiData?.models?.find(m=>m.name===$("oi-model").value&&m.category===selected?.label);}
+function oiOpen(e){if(!oiCategories.has(e.label))return;$("object-intelligence").hidden=false;if(!oiEligible(e)){$("oi-load").disabled=true;$("oi-status").textContent=e.has_snapshot?"Aguarda o fim do evento para analisar a fotografia.":"Sem fotografia disponível para análise.";}}
+function oiModel(){return oiData?.models?.find(m=>m&&m.name===$("oi-model").value&&m.category===selected?.label);}
 function oiButtons(){
  const m=oiModel();
  $("oi-load").disabled=oiBusy;
@@ -369,7 +370,7 @@ $("oi-test").onclick=async()=>{
  try{
   const d=await oiCall({action:"test",name:m.name,image_b64:photo},ip);
   if(token!==oiGeneration||selected!==e)return;
-  const v=d?.result,returned=d?.models?.find(x=>x.name===m.name&&x.category===e.label);
+  const v=d?.result,returned=d?.models?.find(x=>x&&x.name===m.name&&x.category===e.label);
   const valid=returned?.trained===true&&typeof v?.candidate==="string"&&Object.hasOwn(returned.classes||{},v.candidate)&&Number.isFinite(v.margin)&&v.margin>=.035&&Number.isFinite(v.distance)&&v.distance>=0;
   $("oi-result").append(el("strong",valid?"Classe candidata · "+v.candidate:"Inconclusivo"),el("p","Modelo: "+m.name+" · Câmara: "+e.camera+" · Evento: "+e.id),el("p","Resultado experimental associado ao evento aberto. Não guardado e sem alteração do NVR.","muted"));
   $("oi-status").textContent="Análise concluída.";
@@ -377,7 +378,7 @@ $("oi-test").onclick=async()=>{
  finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
 };
 function closeDetail(){oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
-function open(e){closeDetail();selected=e;$("object-intelligence").hidden=!oiEligible(e);$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
+function open(e){closeDetail();selected=e;oiOpen(e);$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
 if(typeof e.sub_label==="string"&&e.sub_label.trim()&&e.label!=="person"){
  fact("Classificação registada",e.sub_label);
  if(percent(e.data?.sub_label_score))fact("Confiança da classificação",percent(e.data.sub_label_score));
