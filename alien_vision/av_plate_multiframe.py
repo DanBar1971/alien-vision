@@ -102,7 +102,10 @@ def crop_jpeg(raw, box, detect_width, detect_height):
 
 
 def recording_frame(executable, path, start, end, stamp):
-    from frigate.api.av_history_preview import source
+    try:
+        from frigate.api.av_history_preview import source
+    except ImportError:
+        from av_history_preview import source
     if not all(number(v) for v in (start, end, stamp)) or not start <= stamp < end or end-start > 120:
         raise ValueError("Intervalo de gravação inválido.")
     with tempfile.TemporaryFile() as output:
