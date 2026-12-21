@@ -22,6 +22,7 @@ with sync_playwright() as p:
     page.goto("http://127.0.0.1/alien-vision-cameras.html")
     page.locator("#camera").select_option("Norte")
     expect(page.get_by_role("textbox",name="Nome visível")).to_have_value("Entrada Norte")
+    page.locator("#more-camera-settings").evaluate("(el) => { el.open = true; }")
     page.get_by_role("button",name="Notificações",exact=True).click()
     expect(page.get_by_role("checkbox",name="Ativar notificações")).not_to_be_checked()
     page.get_by_role("checkbox",name="Ativar notificações").check()
@@ -29,6 +30,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("Alterações guardadas para Norte.",exact=False)).to_be_visible()
     assert writes[-1]["config_data"]=={"cameras":{"Norte":{"notifications":{"enabled":True}}}},writes
     assert not page.locator("#native-frame").get_attribute("src")
+    page.locator("#more-camera-settings").evaluate("(el) => { el.open = true; }")
     page.get_by_role("button",name="Integrações",exact=True).click()
     expect(page.get_by_role("checkbox",name="Recortar imagem")).to_be_checked()
     page.get_by_role("button",name="Vídeo e qualidade").click()
@@ -38,6 +40,7 @@ with sync_playwright() as p:
     page.locator("#camera").select_option("Sul")
     expect(page.locator("#native-loading")).to_contain_text("confirmação da câmara Sul")
     assert page.locator("#native-frame").get_attribute("aria-busy")=="true"
+    page.locator("#more-camera-settings").evaluate("(el) => { el.open = true; }")
     page.get_by_role("button",name="Notificações",exact=True).click()
     expect(page.get_by_role("checkbox",name="Ativar notificações")).to_be_checked()
     assert len(writes)==1 and not errors,(writes,errors)
