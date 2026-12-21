@@ -32,6 +32,33 @@ class BridgeTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             bridge.enqueue(self.request())
         self.assertEqual(json.loads((bridge.INBOX/"request.json").read_text()),self.request())
+    def test_queue_diagnostics_are_read_only(self):
+        import os
+        self.assertFalse(bridge.read_status()["pending"])
+        self.assertIsNone(bridge.read_status()["pending_age_s"])
+        bridge.enqueue(self.request())
+        queued=bridge.INBOX/"request.json"
+        original=queued.read_bytes()
+        stamp=time.time()-240
+        os.utime(queued,(stamp,stamp))
+        status=bridge.read_status()
+        self.assertTrue(status["pending"])
+        self.assertGreaterEqual(status["pending_age_s"],239)
+        self.assertLess(status["host_age_s"],10)
+        self.assertEqual(queued.read_bytes(),original)
+        with self.assertRaises(RuntimeError):
+            bridge.enqueue(self.request())
+
+    def test_broken_symlink_is_still_pending_and_never_followed(self):
+        queued=bridge.INBOX/"request.json"
+        queued.symlink_to(self.root/"missing")
+        status=bridge.read_status()
+        self.assertTrue(status["pending"])
+        self.assertIsNone(status["pending_age_s"])
+        with self.assertRaises(RuntimeError):
+            bridge.enqueue(self.request())
+        self.assertTrue(queued.is_symlink())
+
     def test_no_arbitrary_actions_or_paths(self):
         for body in [self.request("reboot"),self.request("shell"),self.request("prepare","../../bin/sh"),{**self.request(),"command":"sudo reboot"}]:
             with self.subTest(body=body),self.assertRaises(ValueError):

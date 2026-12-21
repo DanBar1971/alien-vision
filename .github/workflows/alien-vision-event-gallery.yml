@@ -1,11 +1,13 @@
 name: ALIEN VISION event gallery
 on:
   push:
-    branches: [alien-vision-events-unified, alien-vision-the-eyes-0118]
+    branches: [alien-vision-events-unified, alien-vision-the-eyes-0118, alien-vision-field-validation-0118]
   pull_request:
     branches: [alien-vision-linux-release]
     paths:
       - 'alien_vision/alien-vision-events.html'
+      - 'alien_vision/alien-vision-plates.html'
+      - 'alien_vision/test_plates_scan_browser.py'
       - 'alien_vision/test_event_gallery_browser.py'
       - 'alien_vision/av-sidebar.js'
       - 'alien_vision/alien-vision-agents.html'
@@ -27,4 +29,6 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: node --check alien_vision/av-sidebar.js
       - run: python alien_vision/test_event_gallery_browser.py
+      - run: python alien_vision/test_plates_scan_browser.py
+      - run: python alien_vision/test_update_autocheck_browser.py
       - run: python alien_vision/test_settings_menu_browser.py

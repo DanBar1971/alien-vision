@@ -1,6 +1,6 @@
 # ALIEN VISION · Roteiro para a versão 1.0
 
-Revisão de 20 de dezembro de 2026. A [0.1.100](https://github.com/DanBar1971/alien-vision/releases/tag/av-linux-v0.1.100) foi publicada pelo [processo protegido](https://github.com/DanBar1971/alien-vision/actions/runs/50603190298). A entrega seguinte está no [PR #28](https://github.com/DanBar1971/alien-vision/pull/28). As versões posteriores na matriz são metas de planeamento. Cada uma depende dos testes indicados.
+Revisão de 21 de dezembro de 2026. A versão 0.1.118 THE EYES foi publicada e instalada; consultar a auditoria de aceitação abaixo. O histórico anterior é preservado. A [0.1.100](https://github.com/DanBar1971/alien-vision/releases/tag/av-linux-v0.1.100) foi publicada pelo [processo protegido](https://github.com/DanBar1971/alien-vision/actions/runs/50603190298). A entrega seguinte está no [PR #28](https://github.com/DanBar1971/alien-vision/pull/28). As versões posteriores na matriz são metas de planeamento. Cada uma depende dos testes indicados.
 
 O percurso diário começa nas câmaras e termina no evento original. Veículos, Objetos e Faces consultam os resultados existentes. A falta de uma leitura de matrícula, de classificação ou de velocidade nunca deve ocultar uma passagem. As experiências com outros detetores ficam separadas do NVR permanente.
 
@@ -14,6 +14,43 @@ O percurso diário começa nas câmaras e termina no evento original. Veículos,
 | 0.1.102 | Candidato em desenvolvimento | A executar | A verificar | Pendente | Pendente | Pendente |
 
 A versão 0.18.3 identifica o motor Frigate. A versão do produto deve ser lida no ALIEN UPDATE CENTER. O instalador fixa o código de origem e o antecessor. Preservar autenticação, assinatura, SHA-256, cópia anterior à aplicação, reversão e limite de 100 camadas. Testar com dados sintéticos e rede isolada. Qualquer instalação, reinício ou intervenção física exige autorização prévia.
+
+## THE EYES 0.1.118 — auditoria e próxima fase
+
+**Base instalada:** [VISION 0.1.118](https://github.com/DanBar1971/alien-vision/releases/tag/av-linux-v0.1.118) e CORE 1.2.22, confirmadas pelo responsável e pelos diagnósticos disponíveis em 21/12/2026. PR #32 integrado em e290fc91f8bd0a88ab2372ed9f5bd94741fadb27; [workflow de produção](https://github.com/DanBar1971/alien-vision/actions/runs/50698875089) aprovado, assinatura Ed25519 e assets verificados. A aceitação física foi explicitamente adiada. Não confundir release publicada com validação completa.
+
+| Área | Estado técnico / observação pós-instalação | Critério de aceitação ainda em falta |
+| --- | --- | --- |
+| Entrada de vídeo e NVR | Todas as 7 entradas forneciam vídeo na amostra pós-instalação; zero frames descartados nessa amostra. 3 câmaras com deteção ativa, 4 desativadas por configuração. Coral continua em produção. | Estabilidade em intervalos prolongados, recuperação de interrupções, cobertura de gravações. |
+| Deteção e seguimento | Correção da confiança YOLOX presente na imagem; RF-DETR/OpenVINO e ByteTrack locais experimentais. | Benchmark no equipamento com conjunto de referência local, mesmas condições, falsos positivos e negativos, carga e continuidade. Não trocar o motor permanente sem aprovação. |
+| Veículos e OCR | Galeria existente, filas com isolamento por câmara, candidatos OCR PT e multiframe manual de recortes autorizados; nenhum resultado é confirmação automática. | Em 24h, os dois sensores de ocupação automóvel consultados não registaram estado ativo; não prova ausência de passagens. Observar um percurso real consentido e correlacionar ID, fotografia, gravação, OCR e Sentinel. Explicitar consultas parciais. |
+| Pessoas e faces | Diagnóstico manual usa o motor local existente; não envia imagens nem identidade ao NEXO. | Confirmar permissões e funcionamento local sem ampliar reconhecimento de identidade. Protocolo facial remoto não implementado. |
+| Velocidade, direção e zonas | Cálculo experimental e contagem de IDs distintos por zona com testes sintéticos e ORM empacotado. | Nenhuma zona de velocidade observada com quatro distâncias configuradas. Requer plano físico medido, câmara fixa, referência e tolerância explícitas. Confirmar autorização HTTP específica da rota zone-counts em ensaio permitido; não contornar bloqueios anteriores. |
+| NEXO CLASSIFY | 7 modelos, 5 treinados, 43 exemplos, 12 exemplos em falta para mínimos, 0 ensaios independentes. API holdout integrada. | Validar imagens novas autorizadas sem repetir exemplos de treino, incluindo desconhecidos; resultados por classe. Não automatizar decisões. |
+| MQTT e Sentinel | Ligação e subscrição ativas, telemetria recebida; nenhum veículo nos contadores Sentinel das últimas 24h consultadas. | Correlacionar cada evento de teste na origem e destino. Conferir mapeamento: 6 câmaras no NEXO vs 7 no VISION; confirmar se a entrada de teste deve ficar excluída. |
+| Update Center | Versão nova visível; captura apresenta pedido pendente sem operação confirmada. | Diagnóstico read-only do controlador, timer, fila e estado do host. Não limpar pedidos, reiniciar ou reconfigurar sem autorização. |
+| Backup | Instalação concluída; backup automático SQLite do CORE reporta falha. | Confirmar cópia recente verificável, causa da falha e recuperação; não eliminar backups existentes. |
+| HIVE / PhoneBox / OSD / Gateway / HomeNAS | Implementações anteriores e testes parciais; não houve ensaio funcional completo pós-release. | Validar destino, reprodução, autorização e recuperação individualmente. |
+| HAOS ARM64 | Não validado; release Linux e HAOS AMD64 testadas. | Compilação e execução ARM64 em ambiente separado antes de anunciar suporte. |
+
+### Entrega de diagnóstico 0.1.119 — candidata
+
+Por pedido de Daniel, consolidar as correções do PR #33 numa atualização direta 0.1.118 → 0.1.119. Não substituir o Coral, alterar configurações de câmaras, ativar reconhecimento facial remoto, nem alterar o protocolo de autorização do host.
+
+- OCR: indicar consultas incompletas por câmara e distinguir zero eventos, janela fora do alcance e amostras desatualizadas.
+- Update Center: indicar idade do último estado do host e idade do pedido na fila, sem ler conteúdo do pedido, repetir, cancelar ou desbloquear pedidos. Um pedido pendente continua a bloquear novas operações.
+- O controlador Linux instalado não é substituído. Diagnóstico de timer/serviço e reparação de uma fila efetivamente bloqueada continuam a exigir inspeção local autorizada. A atualização não é uma reparação confirmada do host.
+- A versão 0.1.119 só pode ser publicada após validação da revisão exata, assinatura Ed25519, integridade dos assets, compilação Linux/HAOS AMD64, testes gerais e instalador com backup/rollback. Ensaios físicos continuam pendentes.
+
+### Próximas etapas por prioridade
+
+1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
+2. **P1 — Detection Reliability:** comparar uma passagem conhecida no vídeo e no histórico do evento; localizar a etapa em falta (entrada, filtro, tracking, Review, OCR ou MQTT); apresentar consulta OCR parcial por câmara; medir perda e latência apenas com dados anotados localmente.
+3. **P2 — Object Intelligence:** ensaios holdout por classe e desconhecidos com consentimento; verificar resultados e rejeições, sem aumentar o treino automaticamente.
+4. **P3 — Calibração e benchmark:** plano de quatro pontos, distâncias reais, referência independente; comparar Coral, YOLOX/OpenVINO e RF-DETR sem perturbar gravação; escolha humana baseada em métricas.
+5. **P4 — Integrações e recuperação:** HIVE, PhoneBox, HA/OSD, Gateway, HomeNAS, arquivo e restauro, PTZ/áudio conforme capacidades. Confirmar ausência de regressões e critérios da 1.0.
+
+A nova fase começa numa branch separada da 0.1.118 estável. Não alterar versão, publicar release ou modificar hosts até existir entrega coerente e testes. Não enviar imagens reais, registar identificadores pessoais, nem executar automatismos não validados. Os números acima são amostras operacionais, não métricas de precisão. Dados de instalação detalhados ficam no ambiente privado.
 
 ## Matriz de aceitação
 

@@ -267,6 +267,27 @@ with sync_playwright() as p:
     page.locator("#passage-result button").first.click()
     expect(page.locator("#facts")).to_contain_text("vehicle1")
     page.locator("#back").click()
+    # Exercise the actual detail function with an unavailable camera, a stale
+    # scan and a successfully scanned camera with zero results.
+    result=page.evaluate("""()=>{
+      const saved=ocrInfo;
+      try{
+        const now=Date.now()/1000,e={id:"synthetic",camera:"Norte",label:"car",start_time:now-30,end_time:now-20,has_snapshot:true};
+        ocrInfo={dispatch_enabled:true,mode:"B",dispatch_scope:{cameras:["Norte","Sul"],since:now-1200},dispatch_status:{scan:{time:now,window_start:now-900,eligible_by_camera:{Sul:0},unavailable_cameras:["Norte"]}}};
+        const partial=ocrTrace(e);
+        const healthy=ocrTrace({...e,camera:"Sul"});
+        ocrInfo.dispatch_status.scan.time=now-180;
+        const stale=ocrTrace(e);
+        ocrInfo.dispatch_status.scan.time=now;
+        const outside=ocrTrace({...e,camera:"Sul",start_time:now-1000});
+        return {partial,healthy,stale,outside};
+      }finally{ocrInfo=saved;}
+    }""")
+    assert "indisponível na consulta OCR recente" in result["partial"]
+    assert "zero eventos" in result["partial"]
+    assert "Sem tentativa registada" in result["healthy"]
+    assert "Sem tentativa registada" in result["stale"]
+    assert "fora da janela" in result["outside"]
     denied["plates"]=True
     ptz["cameras"][0]["speed_eligible"]=False
     page.locator("#refresh").click()

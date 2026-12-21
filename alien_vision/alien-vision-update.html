@@ -13,7 +13,7 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}dt{color:var(--muted)
 </style></head>
 <body><main><header><img src="./alien-vision.svg" alt=""><div><small>Manutenção do servidor Linux</small><h1>ALIEN UPDATE CENTER</h1></div></header>
 <section><h2>ALIEN VISION</h2><dl><dt>Versão instalada</dt><dd id="installed">—</dd><dt>Versão candidata</dt><dd id="candidate">—</dd><dt>Assinatura e integridade</dt><dd id="verified">—</dd><dt>Última consulta GitHub</dt><dd id="checked">—</dd><dt>Instalação pelo navegador</dt><dd id="policy">—</dd></dl>
-<p id="state" role="status">A consultar anfitrião…</p>
+<p id="state" role="status">A consultar anfitrião…</p><p id="queue-detail" class="muted" role="status"></p>
 <div class="actions"><button id="check" disabled>Procurar atualizações</button><button id="update" disabled>Atualizar ALIEN VISION</button><button id="cancel" hidden>Cancelar instalação após testes</button></div>
 <p id="phase" role="status"></p><progress id="progress" max="4" value="0" style="width:100%" aria-label="Etapas da atualização"></progress><p class="muted">Etapas reais, não percentagem estimada do download ou da construção.</p><label><input id="sound" type="checkbox" checked> Aviso sonoro no fim (com esta página aberta)</label><p class="muted">A preparação mantém o NVR atual em funcionamento. A instalação poderá interromper a gravação durante a troca. O instalador assinado deve incluir backup, testes e rollback. Nunca reinicia automaticamente o computador.</p></section>
 <section><h2>Debian — manutenção do sistema</h2><dl><dt>Sistema</dt><dd id="os">—</dd><dt>Kernel</dt><dd id="kernel">—</dd><dt>Atualizações de segurança automáticas</dt><dd id="security">—</dd><dt>Pacotes pendentes (cache APT)</dt><dd id="packages">—</dd><dt>Reinício automático APT</dt><dd id="autoreboot">—</dd><dt>Indicador de reinício necessário</dt><dd id="reboot">—</dd></dl><p class="muted">O Debian gere as correções através de unattended-upgrades. Componentes críticos continuam sujeitos a manutenção supervisionada. A ausência do indicador de reinício não é uma garantia.</p></section>
@@ -34,6 +34,14 @@ function render(){
   show("checked",s.last_check?new Date(s.last_check*1000).toLocaleString("pt-PT"):"—");
   show("policy",s.web_install_enabled===true?"Autorizada pelo anfitrião":"Bloqueada");
   show("state",s.stale&&!running?"Estado do anfitrião desatualizado":s.pending?"Pedido pendente de execução":(labels[s.state]||"Estado desconhecido")+(s.message?" · "+s.message:""));
+  const ages=[];
+  if(s.available&&Number.isFinite(s.host_age_s))ages.push("Último estado do anfitrião: "+s.host_age_s+" s.");
+  if(s.pending){
+    if(Number.isFinite(s.pending_age_s))ages.push("Pedido na fila: "+s.pending_age_s+" s.");
+    else ages.push("Idade do pedido indisponível.");
+    if(s.stale||s.pending_age_s>=180)ages.push("Confirma o timer e os registos alien-vision-update.service no anfitrião. Não elimines nem repitas o pedido sem diagnóstico.");
+  }
+  show("queue-detail",ages.join(" "));
   $("check").disabled=locked||Date.now()/1000-(s.last_check||0)<60;
   $("update").disabled=locked||!eligible(s);
   $("cancel").hidden=!plan||plan.stage!=="prepare";
