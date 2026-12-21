@@ -144,6 +144,11 @@ function ocrTrace(e){
  if(!e.has_snapshot)return "Evento sem fotografia.";
  if(!Number.isFinite(e.end_time))return "Evento ainda em curso.";
  if(Number.isFinite(scope.since)&&e.start_time<scope.since)return "Evento anterior à ativação atual.";
+ const scan=ocrInfo.dispatch_status?.scan,now=Date.now()/1000;
+ if(scan&&Number.isFinite(scan.time)&&now-scan.time<=120&&scan.time<=now+5){
+  if(Array.isArray(scan.unavailable_cameras)&&scan.unavailable_cameras.includes(e.camera))return "Histórico desta câmara indisponível na consulta OCR recente; não equivale a zero eventos.";
+  if(Number.isFinite(scan.window_start)&&e.start_time<scan.window_start)return "Evento fora da janela de encaminhamento OCR recente.";
+ }
  return "Sem tentativa registada nesta consulta; pode estar a aguardar, fora da janela recente ou sem recorte válido.";
 }
 function vehicleFacts(e){
