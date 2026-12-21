@@ -25,8 +25,18 @@ def read_status():
         if not isinstance(d,dict) or not isinstance(d.get("updated_at"),int) or not isinstance(d.get("nonce"),str):
             raise ValueError()
         d["available"]=True
-        d["pending"]=(INBOX/"request.json").exists()
-        d["stale"]=time.time()-d["updated_at"]>180
+        # Read-only queue diagnostics. Never consume, cancel or replay a request.
+        now=time.time()
+        d["host_age_s"]=max(0,int(now-d["updated_at"]))
+        d["pending_age_s"]=None
+        try:
+            queued=(INBOX/"request.json").lstat()
+            d["pending"]=True
+            if stat.S_ISREG(queued.st_mode):
+                d["pending_age_s"]=max(0,int(now-queued.st_mtime))
+        except FileNotFoundError:
+            d["pending"]=False
+        d["stale"]=d["host_age_s"]>180
         return d
     except (OSError,ValueError,TypeError):
         return {"available":False,"state":"host_not_installed"}
