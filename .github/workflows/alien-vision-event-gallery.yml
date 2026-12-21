@@ -1,7 +1,7 @@
 name: ALIEN VISION event gallery
 on:
   push:
-    branches: [alien-vision-events-unified, alien-vision-the-eyes-0118, alien-vision-field-validation-0118]
+    branches: [alien-vision-events-unified, alien-vision-the-eyes-0118, alien-vision-field-validation-0118, alien-vision-detection-engine]
   pull_request:
     branches: [alien-vision-linux-release]
     paths:
@@ -14,6 +14,9 @@ on:
       - 'alien_vision/alien-vision-objects.html'
       - 'alien_vision/av_objects.py'
       - 'alien_vision/test_settings_menu_browser.py'
+      - 'alien_vision/alien-vision-settings.html'
+      - 'alien_vision/alien-vision-cameras.html'
+      - 'alien_vision/test_first_steps_browser.py'
       - '.github/workflows/alien-vision-event-gallery.yml'
 permissions:
   contents: read
@@ -32,3 +35,6 @@ jobs:
       - run: python alien_vision/test_plates_scan_browser.py
       - run: python alien_vision/test_update_autocheck_browser.py
       - run: python alien_vision/test_settings_menu_browser.py
+      - run: python alien_vision/test_unified_cameras_browser.py
+      - run: python alien_vision/test_settings_integration_browser.py
+      - run: python alien_vision/test_first_steps_browser.py
