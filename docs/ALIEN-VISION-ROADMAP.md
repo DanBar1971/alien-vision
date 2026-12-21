@@ -42,6 +42,14 @@ Por pedido de Daniel, consolidar as correções do PR #33 numa atualização dir
 - O controlador Linux instalado não é substituído. Diagnóstico de timer/serviço e reparação de uma fila efetivamente bloqueada continuam a exigir inspeção local autorizada. A atualização não é uma reparação confirmada do host.
 - A versão 0.1.119 só pode ser publicada após validação da revisão exata, assinatura Ed25519, integridade dos assets, compilação Linux/HAOS AMD64, testes gerais e instalador com backup/rollback. Ensaios físicos continuam pendentes.
 
+### Próxima fase — produto independente e interface simples
+
+A pedido de Daniel, tornar VISION instalável e compreensível sem NEXO, Home Assistant ou conhecimentos Frigate. O guia inicial começa por câmaras, vídeo e gravação, explica detetores locais, funções opcionais, NEXO na LAN e serviços generativos/API. Não instala motores nem ativa integrações automaticamente. A lista de opções principais tem pesquisa sem acentos e inclui atalhos para configurações técnicas nativas; o modo avançado preserva formulários e permissões existentes. O gestor de câmaras apresenta sete separadores essenciais e um único grupo secundário, sem remover funções.
+
+Critérios: testar instalação limpa sem NEXO (incluindo primeiro arranque e primeira câmara), navegação desktop/móvel, perfis viewer/admin, atalhos nativos, edição pendente e tradução. A nova interface ainda necessita de validação no servidor instalado. Não confundir guia de configuração com instalador universal.
+
+Trabalhos seguintes separados: diagnóstico do motor de deteção, biblioteca facial com fila de treino distinta do reconhecimento e revisão humana, MCP VISION com permissões explícitas e auditoria, referências públicas licenciadas de objetos com validação independente. Sem aprendizagem automática de identidades faciais, envio de imagens privadas ou escrita remota não autorizada.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
