@@ -33,6 +33,15 @@ A versão 0.18.3 identifica o motor Frigate. A versão do produto deve ser lida 
 | HIVE / PhoneBox / OSD / Gateway / HomeNAS | Implementações anteriores e testes parciais; não houve ensaio funcional completo pós-release. | Validar destino, reprodução, autorização e recuperação individualmente. |
 | HAOS ARM64 | Não validado; release Linux e HAOS AMD64 testadas. | Compilação e execução ARM64 em ambiente separado antes de anunciar suporte. |
 
+### Entrega de diagnóstico 0.1.119 — candidata
+
+Por pedido de Daniel, consolidar as correções do PR #33 numa atualização direta 0.1.118 → 0.1.119. Não substituir o Coral, alterar configurações de câmaras, ativar reconhecimento facial remoto, nem alterar o protocolo de autorização do host.
+
+- OCR: indicar consultas incompletas por câmara e distinguir zero eventos, janela fora do alcance e amostras desatualizadas.
+- Update Center: indicar idade do último estado do host e idade do pedido na fila, sem ler conteúdo do pedido, repetir, cancelar ou desbloquear pedidos. Um pedido pendente continua a bloquear novas operações.
+- O controlador Linux instalado não é substituído. Diagnóstico de timer/serviço e reparação de uma fila efetivamente bloqueada continuam a exigir inspeção local autorizada. A atualização não é uma reparação confirmada do host.
+- A versão 0.1.119 só pode ser publicada após validação da revisão exata, assinatura Ed25519, integridade dos assets, compilação Linux/HAOS AMD64, testes gerais e instalador com backup/rollback. Ensaios físicos continuam pendentes.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
