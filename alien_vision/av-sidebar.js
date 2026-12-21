@@ -663,7 +663,7 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
       }
       const advanced=document.createElement("button");advanced.type="button";advanced.className="av-settings-menu";advanced.dataset.avAdvancedToggle="1";advanced.onclick=()=>{advancedSettings=!advancedSettings;reconcile();};index.append(advanced);
       const note=document.createElement("p");note.className="av-simple-note";note.textContent="NEXO e serviços externos são opcionais. A pesquisa inclui opções técnicas; também podes abrir Configuração avançada.";index.append(note);
-      const normalize=x=>x.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
+      const normalize=x=>x.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
       search.oninput=()=>{
         const q=normalize(search.value.trim());if(q&&advancedSettings){advancedSettings=false;reconcile();}
         for(const section of index.querySelectorAll("[data-av-simple-section]")){
