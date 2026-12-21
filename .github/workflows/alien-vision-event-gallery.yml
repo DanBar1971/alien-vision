@@ -30,4 +30,5 @@ jobs:
       - run: node --check alien_vision/av-sidebar.js
       - run: python alien_vision/test_event_gallery_browser.py
       - run: python alien_vision/test_plates_scan_browser.py
+      - run: python alien_vision/test_update_autocheck_browser.py
       - run: python alien_vision/test_settings_menu_browser.py
