@@ -263,6 +263,18 @@ with sync_playwright() as p:
     expect(page.get_by_text("Abrir gravação neste instante",exact=True)).to_have_attribute("href","./alien-vision-history.html?camera=Norte&timestamp=1797000000&locked=1")
     expect(page.locator("#passage-result")).to_contain_text("índices 2 e 7")
     expect(page.locator("#passage-result")).to_contain_text("Entrada 5 FPS")
+    # Exercise the actual diagnostic helpers without changing native camera configuration.
+    detail=page.evaluate("""()=>{
+      const root=document.createElement("section");
+      currentSettings(root,"Norte",{detectors:{},cameras:{Norte:{detect:{enabled:true,width:640,height:720},objects:{track:["car"],filters:{car:{min_area:5000,max_area:.5,min_score:.6,threshold:.8}}}}}},null);
+      return {text:root.textContent,pixels:areaDescription(5000,640,720),fraction:areaDescription(.5,640,720),missing:areaDescription(5000,undefined,undefined),invalid:areaDescription(-1,640,720)};
+    }""")
+    assert "640 × 720" in detail["text"]
+    assert "5000 px² (1,085% da imagem)" in detail["pixels"]
+    assert "50% da imagem (≈ 230400 px²)" == detail["fraction"]
+    assert detail["missing"]=="5000 px²" and detail["invalid"] is None
+    assert "limiar mediano de confiança 80%" in detail["text"]
+    assert "não regras históricas" in detail["text"]
     assert requests[-1]["after"]==["1796999940"] and requests[-1]["before"]==["1797000060"]
     page.locator("#passage-result button").first.click()
     expect(page.locator("#facts")).to_contain_text("vehicle1")
