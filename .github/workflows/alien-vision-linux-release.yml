@@ -108,6 +108,7 @@ jobs:
       - run: python -m unittest discover -s alien_vision/neural -p 'test_*.py'
       - run: python alien_vision/test_neural_browser.py
       - run: python alien_vision/test_event_gallery_browser.py
+      - run: python alien_vision/test_plates_scan_browser.py
       - run: python alien_vision/test_product_branding.py
       - run: node --check alien_vision/av-sidebar.js
       - run: bash -n "scripts/upgrade-alien-vision-${AV_VERSION//./}.sh"
