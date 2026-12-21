@@ -184,6 +184,48 @@ def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
     except OSError:
         return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
 
+# Read-only zone statistics for one authorized camera; no image or identity data.
+@router.get("/alien-vision/zone-counts", dependencies=[Depends(require_role(["admin"]))])
+async def alien_vision_zone_counts(request: AVRequest, camera: str, hours: int = 24, view: str = "vehicles", category: str = "all"):
+    from frigate.api.auth import require_camera_access
+    from frigate.api.av_zone_counts import validate, query
+    import asyncio
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    cameras = request.app.frigate_config.cameras
+    try:
+        validate(camera,hours,view,category,cameras)
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+    await require_camera_access(camera,request=request)
+    try:
+        result = await asyncio.to_thread(query,camera,hours,view,category,cameras)
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+    except (ValueError,OSError):
+        return JSONResponse(status_code=503,content={"message":"Histórico de zonas indisponível."})
+
+# Explicit, local-only event-linked OCR crops. No automatic forwarding.
+@router.post("/alien-vision/plate-frames", dependencies=[Depends(require_role(["admin"]))])
+async def alien_vision_plate_frames(request: AVRequest, body: dict = Body(...)):
+    from frigate.api.auth import require_camera_access
+    from frigate.api.av_plate_multiframe import validate_request, prepare
+    import asyncio
+    if av_standalone_settings_denied(request) or request.headers.get("x-csrf-token") != "1":
+        return JSONResponse(status_code=403,content={"message":"Authenticated administrator required."})
+    config = request.app.frigate_config
+    try:
+        event_id,camera = validate_request(body,config.cameras)
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+    await require_camera_access(camera,request=request)
+    try:
+        result = await asyncio.to_thread(prepare,event_id,camera,config)
+        return JSONResponse(content=result,headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+    except ValueError as e:
+        return JSONResponse(status_code=400,content={"message":str(e)})
+    except OSError:
+        return JSONResponse(status_code=503,content={"message":"Gravação local indisponível."})
+
 # Local vehicle library; no images or personal identity inference.
 from frigate.api.av_plates import public as av_plates_public, change as av_plates_change
 
@@ -226,13 +268,13 @@ def alien_vision_lights_command(request: AVRequest, body: dict = Body(...)):
     except OSError:return JSONResponse(status_code=503,content={"message":"Controlo indisponível."})
 
 # Object learning through the existing authenticated local NEXO agent.
-from frigate.api.av_objects import servers as av_object_servers, request as av_object_request
+from frigate.api.av_objects import connection_setup as av_object_setup, request as av_object_request
 
 @router.get("/alien-vision/objects", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_objects_get(request: AVRequest, ip: str = ""):
     if av_standalone_settings_denied(request):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
-    try:return JSONResponse(content=av_object_request(ip) if ip else {"servers":av_object_servers()})
+    try:return JSONResponse(content=av_object_request(ip) if ip else av_object_setup())
     except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 @router.post("/alien-vision/objects", dependencies=[Depends(require_role(["admin"]))])
@@ -241,7 +283,9 @@ def alien_vision_objects_post(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=403,content={"message":"Authenticated Linux administrator required."})
     try:
         if set(body)!={"ip","request"}:raise ValueError("Pedido inválido.")
-        return JSONResponse(content=av_object_request(body["ip"],body["request"]))
+        if isinstance(body["request"],dict) and body["request"].get("action")=="validate" and request.headers.get("x-csrf-token")!="1":
+            return JSONResponse(status_code=403,content={"message":"Explicit authenticated validation required."})
+        return JSONResponse(content=av_object_request(body["ip"],body["request"]),headers={"Cache-Control":"no-store"})
     except (ValueError,OSError) as e:return JSONResponse(status_code=400,content={"message":str(e)})
 
 # PTZ patrol, limited to verified exterior HA camera entities.

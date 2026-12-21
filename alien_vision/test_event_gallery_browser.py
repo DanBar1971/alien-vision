@@ -30,9 +30,21 @@ with sync_playwright() as p:
     page.route("**/api/Norte/recordings?*",lambda r:r.fulfill(json=[{"start_time":1796999990,"end_time":1797000020}]))
     stats={"service":{"last_updated":time.time()},"cameras":{"Norte":{"camera_fps":5,"process_fps":5,"detection_fps":0},"Sul":{"camera_fps":0,"process_fps":0,"detection_fps":0}}}
     page.route("**/api/stats",lambda r:r.fulfill(json=stats))
+    zone_requests=[]; zone_limited=False
+    def zone_api(route):
+        q=parse_qs(urlparse(route.request.url).query)
+        zone_requests.append(q)
+        route.fulfill(json={"schema":"alien.vision.zone-counts.v1","camera":q["camera"][0],
+                            "view":q["view"][0],"category":q["category"][0],"after":1796900000,
+                            "before":1797000000,"tracks":2,"limited":zone_limited,"ignored_rows":0,
+                            "zones":[{"zone":"Estrada","label":"car","tracks":2},{"zone":"Entrada","label":"car","tracks":1}]})
+    page.route("**/api/alien-vision/zone-counts?*",zone_api)
+
     def plates(r):
         if denied["plates"]:r.fulfill(status=403,json={})
         else:r.fulfill(json={"known":[{"plate":"AB12CD","label":"Veículo A"}],
+             "dispatch_enabled":True,"mode":"B","dispatch_scope":{"since":1796990000,"cameras":["Norte","Sul"]},
+             "attempts":[{"event_id":"vehicle1","camera":"Norte","status":"error","message":"Recorte indisponível","attempt":1},{"event_id":"vehicle3","camera":"Sul","status":"candidate"}],
              "history":[{"event_id":"vehicle2","camera":"Sul","candidate":"EF34GH","known":False,"confirmed":True},
                         {"event_id":"vehicle1","camera":"Norte","candidate":"EF34GH","label":"Outro veículo","known":True},
                         {"event_id":"vehicle3","camera":"Sul","candidate":"XX12YY"}]})
@@ -48,7 +60,7 @@ with sync_playwright() as p:
     page.route("**/api/events/*/clip.mp4",lambda r:r.fulfill(status=404))
     # A generated PNG is safe to decode and re-encode on the test browser.
     image=base64.b64decode(page.evaluate("()=>{const c=document.createElement('canvas');c.width=32;c.height=24;const x=c.getContext('2d');x.fillStyle='#22aa55';x.fillRect(0,0,32,24);return c.toDataURL('image/png').split(',')[1]}"))
-    crops=[]; sent=[]; inventory=[]; object_denied=False
+    crops=[]; sent=[]; validations=[]; inventory=[]; object_denied=False; validation_supported=False
     def crop(route):
         q=parse_qs(urlparse(route.request.url).query)
         crops.append(q)
@@ -64,21 +76,73 @@ with sync_playwright() as p:
             body=route.request.post_data_json
             assert route.request.headers.get("x-csrf-token")=="1"
             assert body["ip"]=="127.0.0.1"
+            if body["request"]["action"]=="validate":
+                assert body["request"]["name"]=="Tipos de veículos"
+                assert body["request"]["category"]=="car"
+                assert body["request"]["unknown"] is False and body["request"]["label"]=="Ligeiro"
+                assert base64.b64decode(body["request"]["image_b64"]).startswith(bytes.fromhex("ffd8ff"))
+                validations.append(body["request"])
+                returned=[{**models[0],"independent_validation":{"total":1}},*models[1:]]
+                route.fulfill(json={"ready":True,"independent_validation_api":True,"models":returned,
+                                    "result":{"candidate":"Carrinha","expected":"Ligeiro","correct":False,"independent":{"total":1}}})
+                return
             assert body["request"]["action"]=="test" and body["request"]["name"]=="Tipos de veículos"
             assert base64.b64decode(body["request"]["image_b64"]).startswith(bytes.fromhex("ffd8ff"))
             sent.append(body["request"]["name"])
             route.fulfill(json={"ready":True,"models":models,"result":{"candidate":"Carrinha","margin":.1,"distance":.05}})
         elif "?" in route.request.url:
             inventory.append("models")
-            route.fulfill(json={"ready":True,"models":models})
+            route.fulfill(json={"ready":True,"models":models,"independent_validation_api":validation_supported})
         else:
             inventory.append("servers")
             route.fulfill(json={"servers":[{"name":"NEXO","ip":"127.0.0.1"}]})
     page.route("**/api/alien-vision/objects*",event_objects)
+    # Synthetic local JPEG crops with distinct visual content.
+    mf_images=page.evaluate("()=>[0,1,2].map(n=>{const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');x.fillStyle=['#aacc22','#22aacc','#cc22aa'][n];x.fillRect(0,0,64,32);return c.toDataURL('image/jpeg',.9).split(',')[1]})")
+    mf_requests=[]; mf_sent=[]; mf_conflict=False
+    def mf_frames(route):
+        assert route.request.method=="POST"
+        assert route.request.post_data_json=={"event_id":"vehicle1","camera":"Norte"}
+        assert route.request.headers.get("x-csrf-token")=="1"
+        mf_requests.append(True)
+        route.fulfill(json={"event_id":"vehicle1","camera":"Norte","frames":[
+            {"timestamp":1797000000.1,"image_b64":mf_images[0]},
+            {"timestamp":1797000001.1,"image_b64":mf_images[1]}],
+            "selected":2,"unavailable":0})
+    def mf_probe(route):
+        body=route.request.post_data_json
+        assert body["ip"]=="127.0.0.1" and body["port"]==8098 and body["mode"]=="vehicle"
+        assert body["image_b64"] in mf_images[:2]
+        mf_sent.append(body["image_b64"])
+        candidate="XY98ZZ" if mf_conflict and body["image_b64"]==mf_images[1] else "AB12CD"
+        route.fulfill(json={"ok":True,"found":True,"candidate":candidate})
+    page.route("**/api/alien-vision/plate-frames",mf_frames)
+    page.route("**/api/alien-vision/agents/dispatch",lambda r:r.fulfill(json={"mode":"B","servers":[{"name":"Local","ip":"127.0.0.1"}],"config":{"server":"127.0.0.1"}}))
+    page.route("**/api/alien-vision/agents/test",mf_probe)
     page.goto("http://127.0.0.1/alien-vision-events.html?view=vehicles")
     expect(page.locator("h1")).to_have_text("Veículos")
     expect(page.locator(".event")).to_have_count(3)
     assert "car" in requests[-1]["labels"][0]
+    assert not zone_requests
+    page.locator("#zone-counts summary").click()
+    expect(page.locator("#zone-run")).to_be_disabled()
+    page.locator("#camera").select_option("Norte")
+    expect(page.locator("#zone-run")).to_be_enabled()
+    page.locator("#zone-run").click()
+    expect(page.locator("#zone-status")).to_contain_text("2 IDs distintos")
+    expect(page.locator("#zone-rows")).to_contain_text("Estrada · Automóvel")
+    expect(page.locator("#zone-rows")).to_contain_text("Entrada · Automóvel")
+    assert zone_requests[-1]=={"camera":["Norte"],"hours":["24"],"view":["vehicles"],"category":["all"]}
+    zone_limited=True
+    page.locator("#zone-hours").select_option("1")
+    expect(page.locator("#zone-rows")).to_be_empty()
+    page.locator("#zone-run").click()
+    expect(page.locator("#zone-status")).to_contain_text("Resultado parcial")
+    page.locator("#camera").select_option("all")
+    expect(page.locator("#zone-rows")).to_be_empty()
+    expect(page.locator("#zone-run")).to_be_disabled()
+    page.locator("#zone-counts summary").click()
+
     page.locator("#detection-health summary").click()
     expect(page.locator("#health-rows")).to_contain_text("sem inferência nesta amostra")
     expect(page.locator("#health-rows")).to_contain_text("Sem imagens na entrada")
@@ -94,6 +158,8 @@ with sync_playwright() as p:
     page.locator("#detection-health summary").click()
     page.locator(".event").first.click()
     expect(page.locator("#facts")).to_contain_text("AB12CD")
+    expect(page.locator("#facts")).to_contain_text("Falha no processamento")
+    expect(page.locator("#facts")).to_contain_text("Recorte indisponível")
     expect(page.locator("#facts")).to_contain_text("36,2 km/h")
     expect(page.locator("#facts")).to_contain_text("Carrinha")
     expect(page.locator("#facts")).to_contain_text("Baixo")
@@ -104,6 +170,27 @@ with sync_playwright() as p:
     expect(page.locator("#play")).to_be_enabled()
     expect(page.locator("#download")).to_have_attribute("href","http://127.0.0.1/api/events/vehicle1/clip.mp4")
     assert not inventory and not crops and not sent
+    assert not mf_requests and not mf_sent
+    page.locator("#plate-multiframe summary").click()
+    page.locator("#mf-prepare").click()
+    expect(page.locator("#mf-frames img")).to_have_count(2)
+    expect(page.locator("#mf-send")).to_be_disabled()
+    assert not mf_sent
+    page.locator("#mf-frames input").nth(0).check()
+    expect(page.locator("#mf-send")).to_be_disabled()
+    page.locator("#mf-frames input").nth(1).check()
+    page.locator("#mf-send").click()
+    expect(page.locator("#mf-result")).to_contain_text("Candidato por consenso · AB-12-CD · 2/2 imagens")
+    expect(page.locator("#mf-result")).to_contain_text("não confirmado nem guardado")
+    assert mf_sent==mf_images[:2]
+    expect(page.locator("#mf-send")).to_be_disabled()
+    mf_conflict=True
+    for checkbox in page.locator("#mf-frames input").all():
+        checkbox.check()
+    page.locator("#mf-send").click()
+    expect(page.locator("#mf-result")).to_contain_text("Leituras divergentes · sem consenso")
+    assert len(mf_sent)==4
+    page.locator("#plate-multiframe summary").click()
     expect(page.locator("#object-intelligence")).to_be_visible()
     page.locator("#oi-load").click()
     expect(page.locator("#oi-model")).to_have_value("Tipos de veículos")
@@ -114,6 +201,7 @@ with sync_playwright() as p:
     expect(page.locator("#oi-test")).to_be_disabled()
     assert crops[-1]=={"crop":["1"],"bbox":["0"],"timestamp":["0"],"height":["512"],"quality":["85"]}
     assert not sent
+    expect(page.locator("#oi-validation")).to_be_hidden()
     page.locator("#oi-approved").check()
     page.locator("#oi-test").click()
     expect(page.locator("#oi-result")).to_contain_text("Classe candidata · Carrinha")
@@ -121,6 +209,33 @@ with sync_playwright() as p:
     expect(page.locator("#oi-result")).to_contain_text("Não guardado")
     expect(page.locator("#oi-test")).to_be_disabled()
     assert sent==["Tipos de veículos"]
+    validation_supported=True
+    # Fresh browser document, deliberate synthetic sample; the previous prediction
+    # session is deliberately not reused for independent-validation assertions.
+    page.goto("http://127.0.0.1/alien-vision-events.html?view=vehicles")
+    page.locator(".event").first.click()
+    page.locator("#oi-load").click()
+    page.locator("#oi-preview").click()
+    expect(page.locator("#oi-validation")).to_be_visible()
+    expect(page.locator("#oi-validate")).to_be_disabled()
+    page.locator("#oi-truth").select_option("class:Ligeiro")
+    page.locator("#oi-independent").check()
+    expect(page.locator("#oi-validate")).to_be_disabled()
+    assert not validations
+    page.locator("#oi-approved").check()
+    page.locator("#oi-validate").click()
+    expect(page.locator("#oi-result")).to_contain_text("Validação registada · erro")
+    expect(page.locator("#oi-result")).to_contain_text("Classe indicada: Ligeiro · Previsão: Carrinha")
+    expect(page.locator("#oi-result")).to_contain_text("Validações registadas neste treino: 1")
+    expect(page.locator("#oi-validation")).to_be_hidden()
+    assert len(validations)==1 and sent==["Tipos de veículos"]
+    page.locator("#back").click()
+    page.locator(".event").first.click()
+    page.locator("#oi-load").click()
+    page.locator("#oi-preview").click()
+    expect(page.locator("#oi-validation-note")).to_contain_text("já foi usada")
+    expect(page.locator("#oi-validation")).to_be_hidden()
+    assert len(validations)==1
     page.locator("#back").click()
     page.locator(".event").nth(1).click()
     expect(page.locator("#facts")).to_contain_text("EF34GH")
@@ -159,6 +274,8 @@ with sync_playwright() as p:
     expect(page.locator(".event").nth(1)).to_contain_text("Não lida")
     page.locator(".event").first.click()
     expect(page.locator("#facts")).not_to_contain_text("36,2")
+    expect(page.locator("#facts")).to_contain_text("Estado OCR indisponível nesta sessão")
+    expect(page.locator("#facts")).not_to_contain_text("Recorte indisponível")
     expect(page.locator("#facts")).not_to_contain_text("Veículo A")
     page.locator("#back").click()
     page.goto("http://127.0.0.1/alien-vision-events.html?view=vehicles")
@@ -177,6 +294,56 @@ with sync_playwright() as p:
     expect(page.locator("#oi-status")).to_contain_text("HTTP 403")
     expect(page.locator("#oi-controls")).to_be_hidden()
     assert sent==["Tipos de veículos"]
+    # Synthetic person event added only for the local facial diagnostic fixture.
+    # No real image, name, or NEXO inference is used.
+    events.append({"id":"person1","camera":"Norte","label":"person","start_time":1796999600,
+                   "end_time":1796999602,"has_snapshot":True,"has_clip":False,"data":{"type":"object"}})
+    config["face_recognition"]={"enabled":True}
+    config["cameras"]["Norte"]["face_recognition"]={"enabled":True}
+    config["cameras"]["Norte"]["objects"]["track"].append("person")
+    face_requests=[]
+    def face_local(route):
+        assert route.request.method=="POST"
+        assert route.request.headers.get("x-csrf-token")=="1"
+        assert route.request.headers.get("content-type")=="image/png"
+        assert route.request.post_data_buffer==image
+        face_requests.append(True)
+        route.fulfill(json={"schema":"alien.vision.face.lab.v1","source":"photo","samples_tested":1,
+                           "results":[{"state":"no_face"}]})
+    page.route("**/api/alien-vision/face-lab",face_local)
+    page.locator("#refresh").click()
+    expect(page.locator(".event")).to_have_count(2)
+    page.locator(".event").nth(1).click()
+    expect(page.locator("#facts")).to_contain_text("Pessoa")
+    expect(page.locator("#person-local")).to_be_visible()
+    page.locator("#person-local summary").click()
+    expect(page.locator("#person-ready")).to_contain_text("Motor facial local configurado")
+    assert not face_requests
+    page.locator("#person-preview").click()
+    expect(page.locator("#person-image")).to_be_visible()
+    expect(page.locator("#person-test")).to_be_disabled()
+    assert not face_requests
+    page.locator("#person-approved").check()
+    page.locator("#person-test").click()
+    expect(page.locator("#person-result")).to_contain_text("Sem face detetada")
+    assert len(face_requests)==1
+    expect(page.locator("#person-test")).to_be_disabled()
+    page.locator("#person-approved").check()
+    config["cameras"]["Norte"]["face_recognition"]["enabled"]=False
+    page.locator("#person-test").click()
+    expect(page.locator("#person-status")).to_contain_text("desativado")
+    assert len(face_requests)==1
+    page.locator("#back").click()
+    page.locator(".event").first.click()
+    expect(page.locator("#person-local")).to_be_hidden()
+    assert sent==["Tipos de veículos"]
+    page.goto("http://127.0.0.1/alien-vision-events.html?view=objects&category=person")
+    expect(page.locator("#category")).to_have_value("person")
+    expect(page.locator(".event")).to_have_count(1)
+    assert requests[-1]["labels"]==["person"]
+    page.locator(".event").click()
+    expect(page.locator("#person-preview")).to_be_disabled()
+    assert len(face_requests)==1
     denied["events"]=True
     page.locator("#refresh").click()
     expect(page.locator("#status")).to_contain_text("HTTP 503")
@@ -196,11 +363,23 @@ with sync_playwright() as p:
     page.route("**/alien-vision-objects.html",lambda r:r.fulfill(body=classify,content_type="text/html; charset=utf-8"))
     model={"name":"Test","category":"package","trained":True,"classes":{"A":3,"B":3},"independent_validation":{"total":0}}
     payload={"ready":True,"models":[model,{"name":"New","classes":{},"readiness":{"missing_minimum":6}}]}
+    registration={"servers":[],"setup":[]}
     def classify_api(route):
         assert route.request.method=="GET"
-        route.fulfill(json=payload if "?" in route.request.url else {"servers":[{"name":"Local","ip":"127.0.0.1"}]})
+        route.fulfill(json=payload if "?" in route.request.url else registration)
     page.route("**/api/alien-vision/objects*",classify_api)
     page.goto("http://127.0.0.1/alien-vision-objects.html")
+    expect(page.locator("#status")).to_contain_text("Nenhum servidor registado")
+    expect(page.get_by_text("Configurar ligação NEXO",exact=True)).to_have_attribute("href","./alien-vision-agents.html")
+    expect(page.locator("#name")).to_have_attribute("autocomplete","off")
+    expect(page.locator("#train")).to_be_disabled()
+    registration["setup"]=[{"name":"Acer","ip":"192.168.1.175","port":8098,"state":"missing_key"},{"name":"RP4","ip":"192.168.1.176","port":80,"state":"wrong_port"}]
+    page.locator("#reload-servers").click()
+    expect(page.locator("#status")).to_contain_text("chave API em falta")
+    expect(page.locator("#status")).to_contain_text("porta 80")
+    expect(page.locator("#train")).to_be_disabled()
+    registration["servers"]=[{"name":"Local","ip":"127.0.0.1"}]
+    page.locator("#reload-servers").click()
     expect(page.locator("#models")).to_contain_text("Sem testes independentes")
     expect(page.locator("#models")).to_contain_text("Faltam 6 exemplos")
     expect(page.locator("#models")).to_contain_text("Validação independente indisponível")

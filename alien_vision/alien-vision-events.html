@@ -14,6 +14,12 @@
  <div id="health-rows" class="facts"></div>
  <p id="health-note" class="muted" role="status"></p>
 </details>
+<details id="zone-counts">
+ <summary>Contagem por zonas</summary>
+ <p class="muted">Escolhe uma câmara no filtro acima. Conta os IDs distintos registados pelo seguimento em cada zona durante o intervalo escolhido, não pessoas ou veículos físicos únicos. Um evento pode aparecer em várias zonas.</p>
+ <div class="bar"><label>Intervalo da contagem<select id="zone-hours"><option value="1">Última hora</option><option value="24" selected>Últimas 24 h</option><option value="168">Últimos 7 dias</option></select></label><button id="zone-run" type="button">Consultar contagem</button></div>
+ <p id="zone-status" role="status"></p><div id="zone-rows" class="facts"></div>
+</details>
 <details id="passage">
  <summary>Verificar uma passagem</summary>
  <p class="muted">Escolhe a câmara no filtro acima e indica a hora local deste dispositivo. A consulta inclui o minuto anterior e o seguinte, em todas as categorias da galeria.</p>
@@ -22,6 +28,33 @@
 </details>
 <p id="status" role="status">A consultar os eventos…</p>
 <section id="detail" class="detail" hidden><div class="actions"><button id="back">← Voltar à lista</button><h2 id="detail-title"></h2></div><div class="media"><img id="photo" alt="Imagem do evento"><video id="video" controls playsinline preload="none" hidden></video><p id="media-status" role="status"></p></div><div id="facts" class="facts"></div><div class="actions"><button id="play">Ver vídeo</button><a id="original" target="_parent">Abrir evento original</a><a id="download" download>Descarregar vídeo</a></div>
+<details id="person-local" hidden style="margin-top:16px">
+ <summary>Reconhecimento facial local</summary>
+ <p class="muted">Diagnóstico manual através do motor facial existente no ALIEN VISION. Não envia imagens ao NEXO, não altera eventos nem inscreve pessoas na biblioteca.</p>
+ <p id="person-ready" role="status"></p>
+ <button id="person-preview" type="button" disabled>Mostrar recorte da deteção</button>
+ <div id="person-consent" hidden>
+  <img id="person-image" alt="Recorte para diagnóstico local" style="display:block;max-width:100%;max-height:300px;object-fit:contain;margin:12px 0">
+  <label><input id="person-approved" type="checkbox"> Confirmo que este recorte é autorizado para análise facial local.</label>
+  <button id="person-test" type="button" disabled>Verificar motor facial local</button>
+ </div>
+ <p id="person-status" role="status"></p>
+ <p id="person-result" role="status"></p>
+ <a href="./faces" target="_parent">Abrir biblioteca facial local</a>
+</details>
+<details id="plate-multiframe" hidden style="margin-top:16px">
+ <summary>Matrícula · comparar imagens da mesma passagem</summary>
+ <p class="muted">Usa até três instantes registados pelo seguimento original. As imagens da gravação podem não coincidir exatamente com as da deteção: confirma cada recorte antes de enviar. Não altera a matrícula original.</p>
+ <button id="mf-prepare" type="button">Preparar imagens da passagem</button>
+ <div id="mf-controls" hidden>
+  <div class="bar"><label>Servidor OCR<select id="mf-server"></select></label></div>
+  <div id="mf-frames" class="grid"></div>
+  <p class="muted">Seleciona pelo menos dois recortes diferentes que contenham apenas o mesmo veículo, sem pessoas. O botão abaixo autoriza o envio desses recortes ao servidor escolhido na rede local (HTTP sem cifragem).</p>
+  <button id="mf-send" type="button" disabled>Comparar leituras no NEXO</button>
+ </div>
+ <p id="mf-status" role="status"></p><div id="mf-result" role="status"></div>
+ <a href="./alien-vision-agents.html" target="_blank" rel="noopener">Configurar ligação NEXO</a>
+</details>
 <section id="object-intelligence" hidden style="margin-top:20px">
  <h2>OBJECT INTELLIGENCE · NEXO CLASSIFY</h2>
  <p class="muted">Analisa o objeto deste evento com um modelo do NEXO. O resultado é uma candidatura experimental, não altera a categoria original nem é guardado como classificação. Não há envio automático.</p>
@@ -35,10 +68,18 @@
    <label><input id="oi-approved" type="checkbox"> Confirmei que o recorte contém apenas o objeto, sem pessoas, e autorizo o envio ao Acer na rede local.</label>
    <p class="muted">O agente usa HTTP local. Utiliza uma rede protegida. A imagem abaixo é a que será enviada.</p>
    <button id="oi-test" disabled type="button">Analisar este objeto</button>
+   <div id="oi-validation" hidden style="margin-top:12px">
+    <h3>Validar aprendizagem</h3>
+    <p class="muted">Antes de conhecer a previsão, indica a classe verdadeira. Usa apenas uma passagem nova, independente do treino e dos testes anteriores. O NEXO regista o descritor e o resultado, não a fotografia. Não treina nem altera a classificação do evento.</p>
+    <label>Classe verdadeira<select id="oi-truth"></select></label>
+    <label><input id="oi-independent" type="checkbox"> Confirmo que este exemplo é novo, não foi usado no treino ou em testes e que escolhi a classe sem conhecer a previsão.</label>
+    <button id="oi-validate" disabled type="button">Registar validação independente</button>
+   </div>
+   <p id="oi-validation-note" class="muted"></p>
   </div>
  </div>
  <p id="oi-status" role="status"></p><div id="oi-result" role="status"></div>
- <a href="./alien-vision-objects.html" target="_blank" rel="noopener">Gerir e treinar modelos no NEXO CLASSIFY</a>
+ <div class="actions"><a href="./alien-vision-objects.html" data-nexo-nav="objects">Modelos e aprendizagem</a><a href="./alien-vision-agents.html" data-nexo-nav="agents">Configurar ligação NEXO</a></div>
 </section>
 </section>
 <div id="list"><div id="grid" class="grid"></div><div class="nav"><button id="prev" disabled>Anterior</button><span id="page"></span><button id="next" disabled>Seguinte</button></div></div>
@@ -46,11 +87,12 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const mode=new URLSearchParams(location.search).get("view")==="objects"?"objects":"vehicles";
+let initialCategory=new URLSearchParams(location.search).get("category")||"";
 const vehicles=["car","truck","bus","motorcycle","bicycle","bike","vehicle","van"];
 const names={car:"Automóvel",truck:"Camião",bus:"Autocarro",motorcycle:"Mota",bicycle:"Bicicleta",bike:"Bicicleta",vehicle:"Veículo",van:"Carrinha",person:"Pessoa",cat:"Gato",dog:"Cão",bird:"Ave",mouse:"Rato",umbrella:"Guarda-chuva",package:"Encomenda"};
 const label=x=>names[x]||String(x||"Objeto");
 const isVehicle=x=>vehicles.includes(x);
-const PAGE=60;let offset=0,rows=[],more=false,busy=false,seq=0,selected=null,plateMap=new Map(),unit="",custom=[],objectLabels=[],cameraMeta={},refreshing=false,anchor=Date.now()/1000;
+const PAGE=60;let offset=0,rows=[],more=false,busy=false,seq=0,selected=null,plateMap=new Map(),ocrAttempts=new Map(),ocrInfo=null,unit="",custom=[],objectLabels=[],cameraMeta={},refreshing=false,anchor=Date.now()/1000;
 const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;return a;};
 const api=(path,params={})=>{const u=new URL("./api/"+path,location.href);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));return u;};
 const media=(e,kind)=>api("events/"+encodeURIComponent(e.id)+"/"+kind).href;
@@ -87,7 +129,25 @@ function plate(e){
          other:conflict?(confirmed?"NVR · "+native:"OCR NEXO · "+r.candidate):"",
          confidence:native?percent(e.data?.recognized_license_plate_score):""};
 }
+function ocrTrace(e){
+ if(!ocrInfo)return "Estado OCR indisponível nesta sessão.";
+ const r=ocrAttempts.get(e.id);
+ if(r&&r.camera===e.camera){
+  const names={candidate:"Leitura candidata",no_plate:"Matrícula não localizada",no_read:"Leitura inconclusiva",error:"Falha no processamento"};
+  return (names[r.status]||"Resultado desconhecido")+(r.message?" · "+r.message:"")+(Number.isInteger(r.attempt)?" · tentativa "+r.attempt:"");
+ }
+ if(!ocrInfo.dispatch_enabled||ocrInfo.mode==="local")return "Encaminhamento OCR desativado.";
+ const scope=ocrInfo.dispatch_scope;
+ if(!scope||!Array.isArray(scope.cameras))return "Âmbito OCR por confirmar.";
+ if(!scope.cameras.includes(e.camera))return "Câmara não autorizada para OCR externo.";
+ if(e.label!=="car")return "Categoria não abrangida pelo encaminhamento OCR atual.";
+ if(!e.has_snapshot)return "Evento sem fotografia.";
+ if(!Number.isFinite(e.end_time))return "Evento ainda em curso.";
+ if(Number.isFinite(scope.since)&&e.start_time<scope.since)return "Evento anterior à ativação atual.";
+ return "Sem tentativa registada nesta consulta; pode estar a aguardar, fora da janela recente ou sem recorte válido.";
+}
 function vehicleFacts(e){
+ fact("Processamento OCR",ocrTrace(e));
  const p=plate(e);
  fact("Matrícula",p.value);fact("Origem da leitura",p.source);
  if(p.confidence)fact("Confiança da leitura nativa",p.confidence);
@@ -101,6 +161,36 @@ function vehicleFacts(e){
  if(p.value==="Não lida"&&cm)fact("Reconhecimento de matrícula",cm.lpr?"Ativo · sem leitura neste evento":"Não ativo nesta câmara");
 }
 let traceToken=0;
+let zoneGeneration=0;
+function resetZones(){
+ zoneGeneration++;
+ $("zone-status").textContent="";
+ $("zone-rows").replaceChildren();
+ $("zone-run").disabled=$("camera").value==="all";
+}
+$("zone-hours").onchange=resetZones;
+$("zone-run").onclick=async()=>{
+ const camera=$("camera").value,category=$("category").value,hours=Number($("zone-hours").value);
+ if(camera==="all"){resetZones();$("zone-status").textContent="Seleciona uma câmara.";return;}
+ const token=++zoneGeneration;
+ $("zone-run").disabled=true;$("zone-rows").replaceChildren();$("zone-status").textContent="A consultar o seguimento guardado…";
+ try{
+  const d=await json(api("alien-vision/zone-counts",{camera,hours,view:mode,category}));
+  if(token!==zoneGeneration||camera!==$("camera").value||category!==$("category").value||hours!==Number($("zone-hours").value))return;
+  if(d?.schema!=="alien.vision.zone-counts.v1"||d.camera!==camera||d.view!==mode||d.category!==category||
+     !Number.isInteger(d.tracks)||d.tracks<0||!Number.isFinite(d.after)||!Number.isFinite(d.before)||!Array.isArray(d.zones)||d.zones.length>256)throw Error("Resposta incompatível.");
+  const root=$("zone-rows");
+  for(const z of d.zones){
+   if(typeof z.zone!=="string"||typeof z.label!=="string"||!Number.isInteger(z.tracks)||z.tracks<1||z.tracks>d.tracks)continue;
+   const box=el("div",null,"fact");
+   box.append(el("small",z.zone+" · "+label(z.label)),el("strong",z.tracks+" ID"+(z.tracks===1?"":"s")+" registado"+(z.tracks===1?"":"s")));
+   root.append(box);
+  }
+  $("zone-status").textContent=(d.limited||d.ignored_rows>0?"Resultado parcial · ":"")+d.tracks+" IDs distintos com registo de zona · "+fmt(d.after)+" — "+fmt(d.before)+". "+(!d.tracks?"Sem registos no histórico consultado; não significa ausência de passagens.":"Não somar zonas para obter veículos ou pessoas únicas.")+(d.limited?" Limite de consulta atingido; reduz o intervalo.":"")+(d.ignored_rows>0?" Registos incompatíveis excluídos: "+d.ignored_rows+".":"");
+ }catch(err){if(token===zoneGeneration)$("zone-status").textContent="Contagem indisponível: "+err.message;}
+ finally{if(token===zoneGeneration)$("zone-run").disabled=$("camera").value==="all";}
+};
+resetZones();
 function resetTrace(){
  traceToken++;
  $("passage-result").replaceChildren();
@@ -267,17 +357,30 @@ function render(){const root=$("grid");root.replaceChildren();const term=$("quer
 
 let oiGeneration=0,oiData=null,oiJPEG="",oiBusy=false;
 const oiCategories=new Set(["car","truck","motorcycle","bicycle","dog","cat","bird","package","other"]);
+const oiUsedEvents=new Set();
 function oiReset(){
  oiGeneration++;oiData=null;oiJPEG="";oiBusy=false;
  $("object-intelligence").hidden=true;$("oi-controls").hidden=true;$("oi-consent").hidden=true;
  $("oi-server").replaceChildren();$("oi-model").replaceChildren();
  $("oi-image").removeAttribute("src");$("oi-approved").checked=false;
- $("oi-status").textContent="";$("oi-result").replaceChildren();$("oi-readiness").textContent="";
+ $("oi-status").textContent="";$("oi-result").replaceChildren();$("oi-readiness").textContent="";oiClearValidation();
  $("oi-load").disabled=false;$("oi-test").disabled=true;$("oi-preview").disabled=true;
 }
 function oiEligible(e){return !!e&&e.has_snapshot===true&&Number.isFinite(e.end_time)&&oiCategories.has(e.label);}
 function oiOpen(e){if(!oiCategories.has(e.label))return;$("object-intelligence").hidden=false;if(!oiEligible(e)){$("oi-load").disabled=true;$("oi-status").textContent=e.has_snapshot?"Aguarda o fim do evento para analisar a fotografia.":"Sem fotografia disponível para análise.";}}
 function oiModel(){return oiData?.models?.find(m=>m&&m.name===$("oi-model").value&&m.category===selected?.label);}
+function oiClearValidation(){
+ $("oi-validation").hidden=true;$("oi-independent").checked=false;
+ $("oi-truth").replaceChildren();$("oi-validate").disabled=true;$("oi-validation-note").textContent="";
+}
+function oiTruthOptions(){
+ const m=oiModel(),select=$("oi-truth");
+ select.replaceChildren(new Option("Selecionar classe verdadeira","",true,true));
+ for(const k of Object.keys(m?.classes||{}))select.add(new Option(k,"class:"+k));
+ select.add(new Option("Desconhecido / nenhuma das classes","unknown"));
+ select.value="";
+ $("oi-independent").checked=false;
+}
 function oiButtons(){
  const m=oiModel();
  $("oi-load").disabled=oiBusy;
@@ -285,10 +388,15 @@ function oiButtons(){
  $("oi-model").disabled=oiBusy;
  $("oi-preview").disabled=oiBusy||!m?.trained||!oiData?.ready||oiData.seed_status?.phase==="running";
  $("oi-test").disabled=$("oi-preview").disabled||!oiJPEG||!$("oi-approved").checked;
+ const supported=oiData?.independent_validation_api===true,used=oiUsedEvents.has(selected?.id);
+ $("oi-validation").hidden=!supported||!oiJPEG||used;
+ $("oi-validation-note").textContent=!oiJPEG?"":used?"Esta passagem já foi usada nesta sessão; escolhe outra para validação independente.":!supported?"A validação independente no VISION requer o CORE compatível.":"";
+ $("oi-truth").disabled=oiBusy;$("oi-independent").disabled=oiBusy;
+ $("oi-validate").disabled=$("oi-test").disabled||!supported||used||!$("oi-truth").value||!$("oi-independent").checked;
 }
 function oiClearPreview(){
  oiJPEG="";$("oi-consent").hidden=true;$("oi-image").removeAttribute("src");
- $("oi-approved").checked=false;$("oi-result").replaceChildren();
+ $("oi-approved").checked=false;$("oi-result").replaceChildren();oiClearValidation();
 }
 function oiReadiness(){
  const m=oiModel(),v=m?.independent_validation;
@@ -326,7 +434,7 @@ $("oi-load").onclick=async()=>{
   if(token!==oiGeneration)return;
   $("oi-server").replaceChildren();
   for(const s of Array.isArray(d?.servers)?d.servers:[])if(typeof s.ip==="string"&&typeof s.name==="string")$("oi-server").add(new Option(s.name,s.ip));
-  if(!$("oi-server").options.length)throw Error("Nenhum servidor NEXO registado.");
+  if(!$("oi-server").options.length)throw Error("Nenhum servidor com chave API e porta 8098. Usa Configurar ligação NEXO.");
   if($("oi-server").options.length>1){const empty=new Option("Selecionar servidor","",true,true);empty.disabled=true;$("oi-server").prepend(empty);$("oi-server").value="";}
   $("oi-controls").hidden=false;
   await oiModels(token);
@@ -357,15 +465,15 @@ $("oi-preview").onclick=async()=>{
   const jpeg=canvas.toDataURL("image/jpeg",.8);
   if(!jpeg.startsWith("data:image/jpeg;base64,")||jpeg.split(",")[1].length>699052)throw Error("Recorte JPEG demasiado grande.");
   if(token!==oiGeneration||selected!==e)return;
-  oiJPEG=jpeg;$("oi-image").src=jpeg;$("oi-consent").hidden=false;$("oi-status").textContent="Confirma visualmente o recorte antes de enviar.";
+  oiJPEG=jpeg;$("oi-image").src=jpeg;$("oi-consent").hidden=false;oiTruthOptions();$("oi-status").textContent="Confirma visualmente o recorte antes de enviar.";
  }catch(e){if(token===oiGeneration)$("oi-status").textContent=e.message;}
  finally{if(objectURL)URL.revokeObjectURL(objectURL);if(token===oiGeneration){oiBusy=false;oiButtons();}}
 };
-$("oi-approved").onchange=oiButtons;
+$("oi-approved").onchange=oiButtons;$("oi-independent").onchange=oiButtons;$("oi-truth").onchange=oiButtons;
 $("oi-test").onclick=async()=>{
  const e=selected,m=oiModel(),ip=$("oi-server").value;
  if(oiBusy||!oiEligible(e)||!m?.trained||!oiData?.ready||oiData.seed_status?.phase==="running"||!oiJPEG||!$("oi-approved").checked||!ip)return;
- const token=++oiGeneration,photo=oiJPEG.split(",")[1];oiBusy=true;$("oi-approved").checked=false;oiButtons();
+ const token=++oiGeneration,photo=oiJPEG.split(",")[1];oiUsedEvents.add(e.id);oiBusy=true;$("oi-approved").checked=false;oiButtons();
  $("oi-status").textContent="A analisar no NEXO…";$("oi-result").replaceChildren();
  try{
   const d=await oiCall({action:"test",name:m.name,image_b64:photo},ip);
@@ -377,8 +485,197 @@ $("oi-test").onclick=async()=>{
  }catch(err){if(token===oiGeneration)$("oi-status").textContent=err.message;}
  finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
 };
-function closeDetail(){oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
-function open(e){closeDetail();selected=e;oiOpen(e);$("passage").hidden=true;$("detection-health").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
+
+$("oi-validate").onclick=async()=>{
+ const e=selected,m=oiModel(),ip=$("oi-server").value,truth=$("oi-truth").value;
+ if(oiBusy||!oiEligible(e)||oiUsedEvents.has(e.id)||!m?.trained||!oiData?.ready||oiData.independent_validation_api!==true||oiData.seed_status?.phase==="running"||!oiJPEG||!$("oi-approved").checked||!$("oi-independent").checked||!ip)return;
+ const unknown=truth==="unknown",label=truth.startsWith("class:")?truth.slice(6):null;
+ if(!unknown&&(!label||!Object.hasOwn(m.classes||{},label)))return;
+ const body={action:"validate",name:m.name,category:e.label,image_b64:oiJPEG.split(",")[1],unknown};
+ if(!unknown)body.label=label;
+ const token=++oiGeneration;oiUsedEvents.add(e.id);oiBusy=true;$("oi-approved").checked=false;$("oi-independent").checked=false;oiButtons();
+ $("oi-result").replaceChildren();$("oi-status").textContent="A registar validação no NEXO…";
+ try{
+  const d=await oiCall(body,ip);
+  if(token!==oiGeneration||selected!==e)return;
+  const v=d?.result,returned=d?.models?.find(x=>x&&x.name===m.name&&x.category===e.label),summary=v?.independent;
+  if(!returned?.trained||!v||v.expected!==(unknown?null:label)||typeof v.correct!=="boolean"||
+     !(v.candidate===null||typeof v.candidate==="string"&&Object.hasOwn(returned.classes||{},v.candidate))||
+     v.correct!==(v.candidate===v.expected)||!Number.isInteger(summary?.total)||summary.total<1)
+    throw Error("Resposta de validação incompatível. Consulta o estado do modelo antes de repetir.");
+  oiData=d;
+  $("oi-result").append(el("strong",v.correct?"Validação registada · acerto":"Validação registada · erro"),el("p","Classe indicada: "+(unknown?"Desconhecido":label)+" · Previsão: "+(v.candidate??"Rejeitada")),el("p","Modelo: "+m.name+" · Evento: "+e.id),el("p","Validações registadas neste treino: "+summary.total+". A classificação original permanece inalterada.","muted"));
+  $("oi-status").textContent="Validação concluída.";
+  oiReadiness();
+ }catch(err){if(token===oiGeneration)$("oi-status").textContent=err.message+" A passagem fica bloqueada nesta sessão; consulta os contadores do modelo.";}
+ finally{if(token===oiGeneration){oiBusy=false;oiButtons();}}
+};
+
+let mfGeneration=0,mfFrames=[],mfMode="",mfBusy=false,mfController=null;
+function mfEligible(e){return mode==="vehicles"&&e?.label==="car"&&e.has_clip===true&&Number.isFinite(e.start_time)&&Number.isFinite(e.end_time)&&e.end_time>e.start_time;}
+function mfReset(){
+ mfGeneration++;mfController?.abort();mfController=null;mfFrames=[];mfMode="";mfBusy=false;
+ $("plate-multiframe").hidden=true;$("plate-multiframe").open=false;$("mf-controls").hidden=true;
+ $("mf-frames").replaceChildren();$("mf-server").replaceChildren();$("mf-status").textContent="";$("mf-result").replaceChildren();
+ $("mf-prepare").disabled=false;$("mf-send").disabled=true;
+}
+function mfChecked(){return mfFrames.filter(f=>f.approved.checked);}
+function mfButtons(){
+ $("mf-prepare").disabled=mfBusy;
+ $("mf-server").disabled=mfBusy;
+ for(const f of mfFrames)f.approved.disabled=mfBusy;
+ $("mf-send").disabled=mfBusy||!$("mf-server").value||!["A","B"].includes(mfMode)||mfChecked().length<2;
+}
+async function mfCall(path,body=null,signal=null,timeout=30000){
+ const opts={credentials:"same-origin",cache:"no-store",headers:{"X-Cache-Bypass":"1"},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(timeout)]):AbortSignal.timeout(timeout)};
+ if(body){opts.method="POST";opts.headers={"Content-Type":"application/json","X-CSRF-Token":"1"};opts.body=JSON.stringify(body);}
+ const r=await fetch(api(path),opts);
+ if(!r.ok)throw Error("Pedido indisponível (HTTP "+r.status+").");
+ return r.json();
+}
+function mfText(v){
+ if(typeof v!=="string"||! /^[A-Z0-9 -]{1,16}$/i.test(v))return "";
+ const x=v.toUpperCase().replace(/[ -]/g,"");
+ return /^[A-Z0-9]{4,10}$/.test(x)&&/\d/.test(x)?x:"";
+}
+function mfReading(d){
+ if(d?.ok!==true)return {state:"error",text:"Falha no OCR"};
+ if(d.found!==true)return {state:"empty",text:"Matrícula não localizada"};
+ const raw=mfText(d.candidate),formatted=mfText(d.formatted);
+ if(raw&&formatted&&raw!==formatted)return {state:"conflict",text:"Texto bruto e formato divergentes"};
+ const value=raw||formatted;
+ return value?{state:"candidate",value,text:value}:{state:"empty",text:"Leitura inconclusiva"};
+}
+function mfConsensus(rows){
+ const values=rows.filter(r=>r.state==="candidate").map(r=>r.value);
+ const distinct=[...new Set(values)];
+ if(rows.some(r=>r.state==="conflict")||distinct.length>1)return {state:"conflict",text:"Leituras divergentes · sem consenso"};
+ if(values.length<2)return {state:"empty",text:"Inconclusivo · são necessárias duas leituras coincidentes"};
+ const value=values[0],pt=/^(?:[A-Z]{2}\d{4}|\d{4}[A-Z]{2}|\d{2}[A-Z]{2}\d{2}|[A-Z]{2}\d{2}[A-Z]{2})$/.test(value);
+ return {state:"candidate",text:"Candidato por consenso · "+(pt?value.match(/../g).join("-"):value)+" · "+values.length+"/"+rows.length+" imagens",format:pt?"Padrão compatível com matrícula portuguesa; não valida a matrícula nem o país.":"Texto OCR bruto; país e formato não validados."};
+}
+$("mf-prepare").onclick=async()=>{
+ if(!mfEligible(selected)||mfBusy)return;
+ const e=selected,token=++mfGeneration,ctrl=new AbortController();mfController=ctrl;mfBusy=true;mfFrames=[];mfMode="";
+ $("mf-controls").hidden=true;$("mf-frames").replaceChildren();$("mf-server").replaceChildren();$("mf-result").replaceChildren();$("mf-status").textContent="A procurar instantes do mesmo veículo…";mfButtons();
+ try{
+  const cfg=await mfCall("alien-vision/agents/dispatch",null,ctrl.signal,10000);
+  if(token!==mfGeneration||selected!==e)return;
+  if(!["A","B"].includes(cfg?.mode))throw Error("O modo OCR local não permite enviar imagens ao NEXO. Confirma a configuração de ligação.");
+  mfMode=cfg.mode;
+  for(const s of Array.isArray(cfg.servers)?cfg.servers:[])if(typeof s.name==="string"&&typeof s.ip==="string")$("mf-server").add(new Option(s.name+" · "+s.ip,s.ip));
+  if(!$("mf-server").options.length)throw Error("Nenhum servidor OCR autorizado. Configura a ligação NEXO.");
+  if([...$("mf-server").options].some(o=>o.value===cfg.config?.server))$("mf-server").value=cfg.config.server;
+  else if($("mf-server").options.length>1){$("mf-server").prepend(new Option("Selecionar servidor","",true,true));$("mf-server").value="";}
+  const d=await mfCall("alien-vision/plate-frames",{event_id:e.id,camera:e.camera},ctrl.signal);
+  if(token!==mfGeneration||selected!==e)return;
+  if(d?.event_id!==e.id||d.camera!==e.camera||!Array.isArray(d.frames)||d.frames.length>3)throw Error("Resposta de imagens incompatível.");
+  const root=$("mf-frames");
+  for(const f of d.frames){
+   if(!Number.isFinite(f.timestamp)||f.timestamp<e.start_time||f.timestamp>=e.end_time||typeof f.image_b64!=="string"||f.image_b64.length>699052||!/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(f.image_b64)||mfFrames.some(x=>x.image_b64===f.image_b64||Math.abs(x.timestamp-f.timestamp)<.75))continue;
+   const box=el("article",null,"fact"),img=el("img"),label=el("label"),approved=document.createElement("input");
+   img.alt="Recorte do veículo · "+fmt(f.timestamp);img.src="data:image/jpeg;base64,"+f.image_b64;img.style.cssText="width:100%;max-height:180px;object-fit:contain;display:block";
+   approved.type="checkbox";approved.checked=false;approved.onchange=mfButtons;
+   label.append(approved,document.createTextNode(" Confirmo este recorte"));
+   box.append(el("small",fmt(f.timestamp)),img,label);root.append(box);
+   mfFrames.push({timestamp:f.timestamp,image_b64:f.image_b64,approved});
+  }
+  $("mf-controls").hidden=mfFrames.length===0;
+  $("mf-status").textContent=mfFrames.length+" recortes distintos disponíveis"+(d.timeline_limited?" · consulta de seguimento limitada":"")+(Number.isInteger(d.unavailable)&&d.unavailable>0?" · "+d.unavailable+" instantes sem recorte utilizável":"")+(mfFrames.length<2?" · imagens insuficientes para consenso.":" · escolhe os recortes corretos.");
+ }catch(err){if(token===mfGeneration)$("mf-status").textContent=err.message;}
+ finally{if(token===mfGeneration){mfBusy=false;mfController=null;mfButtons();}}
+};
+$("mf-server").onchange=()=>{for(const f of mfFrames)f.approved.checked=false;$("mf-result").replaceChildren();mfButtons();};
+$("mf-send").onclick=async()=>{
+ if(!mfEligible(selected)||mfBusy||mfChecked().length<2||!$("mf-server").value||!["A","B"].includes(mfMode))return;
+ const e=selected,ip=$("mf-server").value,modeAtConsent=mfMode,frames=mfChecked(),token=++mfGeneration,ctrl=new AbortController();
+ mfController=ctrl;mfBusy=true;for(const f of mfFrames)f.approved.checked=false;mfButtons();$("mf-result").replaceChildren();$("mf-status").textContent="A confirmar configuração OCR…";
+ const readings=[];
+ try{
+  const cfg=await mfCall("alien-vision/agents/dispatch",null,ctrl.signal,10000);
+  if(token!==mfGeneration||selected!==e)return;
+  if(cfg?.mode!==modeAtConsent||!Array.isArray(cfg.servers)||!cfg.servers.some(s=>s.ip===ip))throw Error("A configuração OCR mudou. Prepara novamente as imagens.");
+  for(const f of frames){
+   if(token!==mfGeneration||selected!==e)return;
+   $("mf-status").textContent="A comparar imagem "+(readings.length+1)+" de "+frames.length+"…";
+   let reading;
+   try{reading=mfReading(await mfCall("alien-vision/agents/test",{ip,port:8098,mode:modeAtConsent==="B"?"vehicle":"hybrid",image_b64:f.image_b64},ctrl.signal,65000));}
+   catch(err){if(ctrl.signal.aborted)return;reading={state:"error",text:err.message};}
+   if(token!==mfGeneration||selected!==e)return;
+   readings.push(reading);$("mf-result").append(el("p",fmt(f.timestamp)+" · "+reading.text));
+  }
+  const result=mfConsensus(readings);
+  $("mf-result").append(el("strong",result.text));
+  if(result.format)$("mf-result").append(el("p",result.format,"muted"));
+  $("mf-result").append(el("p","Evento "+e.id+" · resultado experimental nesta sessão, não confirmado nem guardado.","muted"));
+  $("mf-status").textContent="Comparação concluída.";
+ }catch(err){if(token===mfGeneration)$("mf-status").textContent=err.message;}
+ finally{if(token===mfGeneration){mfBusy=false;mfController=null;mfButtons();}}
+};
+let faceGeneration=0,faceBusy=false,faceBlob=null,faceURL=null,faceController=null;
+function faceClear(){
+ faceGeneration++;faceController?.abort();faceController=null;faceBusy=false;faceBlob=null;
+ if(faceURL)URL.revokeObjectURL(faceURL);faceURL=null;
+ $("person-local").hidden=true;$("person-local").open=false;$("person-consent").hidden=true;
+ $("person-image").removeAttribute("src");$("person-approved").checked=false;
+ $("person-ready").textContent="";$("person-status").textContent="";$("person-result").textContent="";
+ $("person-preview").disabled=true;$("person-test").disabled=true;
+}
+function faceEligible(e){
+ return mode==="objects"&&e?.label==="person"&&e.has_snapshot===true&&Number.isFinite(e.end_time)&&
+ healthConfig?.face_recognition?.enabled===true&&healthConfig?.cameras?.[e.camera]?.face_recognition?.enabled===true;
+}
+function faceButtons(){
+ const ready=faceEligible(selected);
+ $("person-preview").disabled=faceBusy||!ready;
+ $("person-test").disabled=faceBusy||!ready||!faceBlob||!$("person-approved").checked;
+ $("person-approved").disabled=faceBusy;
+}
+function faceOpen(e){
+ if(mode!=="objects"||e?.label!=="person")return;
+ $("person-local").hidden=false;
+ $("person-ready").textContent=faceEligible(e)?"Motor facial local configurado nesta câmara. Disponibilidade real a confirmar no teste.":!e.has_snapshot?"Evento sem fotografia.":!Number.isFinite(e.end_time)?"Aguarda o fim do evento.":"Reconhecimento facial não confirmado na configuração global e da câmara.";
+ faceButtons();
+}
+$("person-approved").onchange=faceButtons;
+$("person-preview").onclick=async()=>{
+ if(faceBusy||!faceEligible(selected))return;
+ const event=selected,token=++faceGeneration,ctrl=new AbortController();faceController=ctrl;faceBusy=true;
+ if(faceURL)URL.revokeObjectURL(faceURL);faceURL=null;faceBlob=null;
+ $("person-image").removeAttribute("src");$("person-consent").hidden=true;$("person-approved").checked=false;
+ $("person-status").textContent="A preparar fotografia local…";$("person-result").textContent="";faceButtons();
+ try{
+  const r=await fetch(api("events/"+encodeURIComponent(event.id)+"/snapshot.jpg",{crop:1,bbox:0,timestamp:0,height:768,quality:90}),{credentials:"same-origin",cache:"no-store",signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(10000)])});
+  if(!r.ok||!/^image\/(jpeg|png)(;|$)/i.test(r.headers.get("content-type")||""))throw Error("Recorte indisponível.");
+  const b=await r.blob();if(!b.size||b.size>8*1024*1024||!["image/jpeg","image/png"].includes(b.type))throw Error("Recorte inválido.");
+  if(token!==faceGeneration||selected!==event)return;
+  faceBlob=b;faceURL=URL.createObjectURL(b);$("person-image").src=faceURL;$("person-consent").hidden=false;
+  $("person-status").textContent="Verifica a fotografia antes de autorizar o diagnóstico.";
+ }catch(err){if(token===faceGeneration)$("person-status").textContent=err.message;}
+ finally{if(token===faceGeneration){faceBusy=false;faceController=null;faceButtons();}}
+};
+$("person-test").onclick=async()=>{
+ if(faceBusy||!faceEligible(selected)||!faceBlob||!$("person-approved").checked)return;
+ const event=selected,token=++faceGeneration,ctrl=new AbortController(),photo=faceBlob;
+ faceController=ctrl;faceBusy=true;$("person-approved").checked=false;faceButtons();
+ $("person-status").textContent="A verificar o motor existente no ALIEN VISION…";$("person-result").textContent="";
+ try{
+  const cfg=await json(api("config"));
+  if(token!==faceGeneration||selected!==event)return;
+  if(cfg?.face_recognition?.enabled!==true||cfg?.cameras?.[event.camera]?.face_recognition?.enabled!==true)throw Error("Reconhecimento facial desativado; diagnóstico cancelado.");
+  const r=await fetch(api("alien-vision/face-lab"),{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":photo.type,"X-CSRF-Token":"1"},body:photo,signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(50000)])});
+  if(!r.ok)throw Error("Diagnóstico indisponível (HTTP "+r.status+").");
+  const d=await r.json();
+  if(token!==faceGeneration||selected!==event)return;
+  const states={no_face:"Sem face detetada",no_match:"Sem correspondência",unknown:"Desconhecido",library_match:"Correspondência candidata na biblioteca local",engine_unavailable:"Motor indisponível",engine_error:"Falha no motor",invalid_result:"Resposta inválida"};
+  if(d?.schema!=="alien.vision.face.lab.v1"||d.source!=="photo"||d.samples_tested!==1||!Array.isArray(d.results)||d.results.length!==1||!Object.hasOwn(states,d.results[0]?.state))throw Error("Diagnóstico incompatível.");
+  $("person-result").textContent=states[d.results[0].state]+" · diagnóstico local, não confirmação de identidade.";
+  $("person-status").textContent="Diagnóstico concluído; evento original inalterado.";
+ }catch(err){if(token===faceGeneration)$("person-status").textContent=err.message;}
+ finally{if(token===faceGeneration){faceBusy=false;faceController=null;faceButtons();}}
+};
+function closeDetail(){faceClear();mfReset();oiReset();selected=null;$("passage").hidden=false;$("detection-health").hidden=false;$("zone-counts").hidden=false;const v=$("video");v.pause();v.removeAttribute("src");v.load();v.hidden=true;$("photo").hidden=false;$("detail").hidden=true;$("list").hidden=false;}
+function open(e){closeDetail();selected=e;faceOpen(e);oiOpen(e);$("plate-multiframe").hidden=!mfEligible(e);$("passage").hidden=true;$("detection-health").hidden=true;$("zone-counts").hidden=true;$("detail").hidden=false;$("list").hidden=true;$("detail-title").textContent=label(e.label)+" · "+e.camera;$("facts").replaceChildren();$("media-status").textContent="";const img=$("photo");img.hidden=false;img.onerror=()=>{img.onerror=()=>{img.hidden=true;$("media-status").textContent="Imagem indisponível.";};img.src=media(e,"thumbnail.jpg");};img.src=media(e,e.has_snapshot?"snapshot.jpg":"thumbnail.jpg");fact("Câmara",e.camera);fact("Data e hora",fmt(e.start_time));fact("Categoria detetada",label(e.label));fact("ID do evento",e.id);fact("Origem da deteção","NVR");
 if(typeof e.sub_label==="string"&&e.sub_label.trim()&&e.label!=="person"){
  fact("Classificação registada",e.sub_label);
  if(percent(e.data?.sub_label_score))fact("Confiança da classificação",percent(e.data.sub_label_score));
@@ -390,19 +687,26 @@ if(e.zones?.length)fact("Zonas",e.zones.join(", "));for(const key of custom){con
 $("play").onclick=()=>{if(!selected?.has_clip)return;const v=$("video");v.hidden=false;$("photo").hidden=true;v.src=media(selected,"clip.mp4");$("media-status").textContent="";v.play().catch(()=>{$("media-status").textContent="Carrega em Play ou abre o evento original.";});};$("video").onerror=()=>{if(selected){$("media-status").textContent="Vídeo indisponível neste formato. Usa Abrir evento original.";}};$("back").onclick=closeDetail;
 async function load(reset=false){if(reset){offset=0;anchor=Date.now()/1000;closeDetail();}const token=++seq;busy=true;$("refresh").disabled=true;$("prev").disabled=$("next").disabled=true;$("status").textContent="A consultar eventos…";const p={limit:PAGE,offset,sort:"date_desc",include_thumbnails:0,before:anchor};if($("camera").value!=="all")p.cameras=$("camera").value;const days=Number($("period").value);if(days)p.after=anchor-days*86400;const cat=$("category").value;if(cat!=="all")p.labels=cat;else if(mode==="vehicles")p.labels=vehicles.join(",");else if(objectLabels.length)p.labels=objectLabels.join(",");try{const data=await json(api("events",p));if(token!==seq)return;if(!Array.isArray(data))throw Error("Resposta inválida");more=data.length===PAGE;rows=data.filter(e=>validEvent(e)&&(mode==="vehicles"?isVehicle(e.label):!isVehicle(e.label)));$("status").textContent=rows.length+" eventos nesta página · imagens e vídeos do NVR · atualização automática";}catch(e){if(token!==seq)return;rows=[];more=false;$("status").textContent="Não foi possível consultar os eventos: "+e.message;}finally{if(token===seq){busy=false;$("refresh").disabled=false;render();}}}
 async function metadata(){
+ const zoneScope=[$("camera").value,$("category").value].join("\u0000");
  const [cfg,labels,ocr,motion,stats]=await Promise.allSettled([json(api("config")),json(api("labels")),mode==="vehicles"?json(api("alien-vision/plates")):Promise.resolve(null),mode==="vehicles"?json(api("alien-vision/ptz",{speed_safety:true})):Promise.resolve(null),json(api("stats"))]);
  healthConfig=cfg.status==="fulfilled"?cfg.value:null;healthStats=stats.status==="fulfilled"?stats.value:null;
  // Never reuse protected data after a permission change or an expired session.
- plateMap.clear();knownPlates.clear();fixedCameras.clear();
+ plateMap.clear();ocrAttempts.clear();ocrInfo=null;knownPlates.clear();fixedCameras.clear();
  cameraMeta={};custom=[];unit="";
  if(Array.isArray(motion.value?.cameras)&&cfg.status==="fulfilled"){
   for(const entry of motion.value.cameras)if(entry.speed_eligible===true&&(entry.mode==="fixed"||(entry.mode==="auto"&&entry.physical_type==="fixed"))&&cfg.value.cameras?.[entry.name])fixedCameras.add(entry.name);
+ }
+ if(ocr.status==="fulfilled"&&ocr.value&&Array.isArray(ocr.value.attempts)){
+  ocrInfo=ocr.value;
+  for(const x of ocr.value.attempts)if(typeof x.event_id==="string"&&typeof x.camera==="string")ocrAttempts.set(x.event_id,x);
  }
  if(Array.isArray(ocr.value?.known))for(const x of ocr.value.known)if(x.plate&&x.label)knownPlates.set(normalized(x.plate),x.label);
  const classes=new Set(labels.status==="fulfilled"&&Array.isArray(labels.value)?labels.value.filter(x=>typeof x==="string"):[]);
  if(cfg.status==="fulfilled"){const c=cfg.value;unit=c.ui?.unit_system||"";custom=Object.keys(c.classification?.custom||{});choices($("camera"),Object.keys(c.cameras||{}));cameraMeta=Object.fromEntries(Object.entries(c.cameras||{}).map(([k,v])=>[k,{auto:v.onvif?.autotracking?.enabled===true,calibrated:Object.values(v.zones||{}).some(z=>z.enabled!==false&&Array.isArray(z.distances)&&z.distances.length===4&&z.distances.every(n=>Number(n)>0)),lpr:Boolean(c.lpr?.enabled&&v.lpr?.enabled)}]));for(const x of [...(c.objects?.track||[]),...Object.values(c.cameras||{}).flatMap(x=>x.objects?.track||[])])classes.add(x);}
  objectLabels=[...classes].filter(x=>!isVehicle(x)&&typeof x==="string"&&!x.includes(","));
  choices($("category"),mode==="vehicles"?vehicles:objectLabels,label);
+ if(initialCategory){if([...$("category").options].some(o=>o.value===initialCategory))$("category").value=initialCategory;initialCategory="";}
+ if(cfg.status!=="fulfilled"||zoneScope!==[$("camera").value,$("category").value].join("\u0000"))resetZones();
  if(mode==="vehicles"&&Array.isArray(ocr.value?.history)){
   for(const x of ocr.value.history)if(typeof x.event_id==="string"&&typeof x.candidate==="string"&&x.candidate.trim()&&!plateMap.has(x.event_id))plateMap.set(x.event_id,x);
  }
@@ -410,8 +714,9 @@ async function metadata(){
 }
 $("title").textContent=mode==="vehicles"?"Veículos":"Objetos";$("intro").textContent=mode==="vehicles"?"Eventos registados automaticamente pelo detetor do NVR. Seleciona um para ver imagem, vídeo, matrícula e velocidade disponível. Cada evento não equivale necessariamente a um veículo distinto.":"Objetos detetados automaticamente pelas câmaras. Seleciona uma deteção para consultar os detalhes e a gravação.";$("plates").hidden=mode!=="vehicles";if(parent!==window){$("close").hidden=false;$("close").onclick=()=>parent.postMessage({type:"av-close-panel"},location.origin);}
 async function refresh(auto=false){if(refreshing||busy)return;refreshing=true;try{await metadata();if(!auto||(!selected&&offset===0&&!busy))await load(true);}finally{refreshing=false;}}$("query").oninput=render;
-$("refresh").onclick=()=>{resetTrace();refresh();};
-for(const id of ["camera","period","category"])$(id).onchange=()=>{resetTrace();renderDetectionHealth();load(true);};$("prev").onclick=()=>{offset=Math.max(0,offset-PAGE);load();};$("next").onclick=()=>{offset+=PAGE;load();};
+$("refresh").onclick=()=>{resetTrace();resetZones();refresh();};
+for(const id of ["camera","period","category"])$(id).onchange=()=>{resetTrace();resetZones();renderDetectionHealth();load(true);};$("prev").onclick=()=>{offset=Math.max(0,offset-PAGE);load();};$("next").onclick=()=>{offset+=PAGE;load();};
 if(mode==="objects")$("query").placeholder="Categoria ou classificação";
 void refresh();setInterval(()=>{if(!document.hidden&&!busy&&!selected&&offset===0&&!$("passage").open)void refresh(true);},30000);
+for(const a of document.querySelectorAll("[data-nexo-nav]"))a.addEventListener("click",e=>{if(parent!==window){e.preventDefault();parent.postMessage({type:"av-nexo-navigate",kind:a.dataset.nexoNav},location.origin);}});
 </script></body></html>

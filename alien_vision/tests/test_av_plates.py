@@ -12,9 +12,11 @@ class PlateTests(unittest.TestCase):
             self.assertEqual(p.public()["known"],[])
             p.change({"action":"save","plate":"AB-12-CD","label":"Teste","previous":""})
             now=time.time()
-            p.d.atomic(p.d.ROOT/"av_dispatch_results.json",{"e":{"event_id":"e","candidate":"AB-12-CD","status":"candidate","time":now,"event_time":now,"camera":"Sul","mode":"B"},"old":{"status":"candidate","candidate":"AB-12-CD","time":now-90000},"err":{"status":"error","time":now}})
+            p.d.atomic(p.d.ROOT/"av_dispatch_results.json",{"e":{"event_id":"e","candidate":"AB-12-CD","status":"candidate","time":now,"event_time":now,"camera":"Sul","mode":"B"},"old":{"status":"candidate","candidate":"AB-12-CD","time":now-90000},"err":{"event_id":"err","camera":"Sul","status":"error","time":now,"event_time":now,"message":"Sem recorte","attempt":1}})
             r=p.public()
             self.assertEqual(len(r["history"]),1)
+            self.assertEqual({a["status"] for a in r["attempts"]},{"candidate","error"})
+            self.assertEqual(next(a for a in r["attempts"] if a["status"]=="error")["message"],"Sem recorte")
             self.assertTrue(r["history"][0]["known"])
             self.assertFalse(r["history"][0]["confirmed"])
             request={"action":"confirm","event_id":"e","candidate":"AB12CD","camera":"Sul","confirmed":True}

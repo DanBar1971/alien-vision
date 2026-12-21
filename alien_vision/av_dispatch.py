@@ -163,32 +163,77 @@ def update_result(event,mode,outcome,attempt):
         atomic(ROOT/"av_dispatch_results.json",dict(clean))
     return row
 
+def pending_events(events, results, cameras, now):
+    """Serve the least recently attempted eligible camera first; FIFO within it.
+
+    The bounded existing journal is the fairness cursor, surviving restarts.
+    This does not increase concurrency or grant new transfer permissions.
+    """
+    latest={camera:0.0 for camera in cameras}
+    for row in results.values():
+        camera=row.get("camera")
+        stamp=row.get("time")
+        if camera in latest and type(stamp) in (int,float) and math.isfinite(stamp):
+            latest[camera]=max(latest[camera],stamp)
+    candidates=[]
+    for event in events:
+        if event["camera"] not in latest:
+            continue
+        old=results.get(event["id"],{})
+        if old and (old.get("status")!="error" or old.get("attempt",0)>=2 or now-old["time"]<30):
+            continue
+        candidates.append(event)
+    return sorted(candidates,key=lambda e:(latest[e["camera"]],e["end_time"],e["camera"],e["id"]))
+
 def run_once():
     with LOCK:
         cfg=config()
         mode=registry.read().get("processing_mode","B")
         if not cfg["enabled"] or not standalone_authorized(cfg) or mode=="local":
+            STATUS.pop("scan",None)
             STATUS.update(state="idle",message="Encaminhamento desativado ou modo local.")
             return
         if not any(s["ip"]==cfg["server"] for s in choices()):
+            STATUS.pop("scan",None)
             STATUS.update(state="error",message="Servidor OCR não configurado.")
             return
         results=state()
     now=time.time()
     events=[]
+    eligible_by_camera={}
+    unavailable=[]
     for camera in cfg["cameras"]:
-        events.extend(event_list(camera,cfg["since"],now))
-    # One job per loop, bounded queue; errors retried once after 30 seconds.
-    for event in sorted(events,key=lambda e:e["end_time"]):
+        try:
+            current=event_list(camera,cfg["since"],now)
+        except (ValueError,OSError,http.client.HTTPException):
+            # A failed camera query must not prevent service of healthy cameras.
+            unavailable.append(camera)
+            continue
+        eligible_by_camera[camera]=len(current)
+        events.extend(current)
+    pending=pending_events(events,results,cfg["cameras"],now)
+    # Bounded scan, not a count of physical passages. Missing cameras are not zero.
+    with LOCK:
+        if config()!=cfg or registry.read().get("processing_mode","B")!=mode:
+            STATUS.pop("scan",None)
+            return
+        STATUS.update(scan={"time":now,"window_start":max(cfg["since"],now-MAX_AGE),
+                            "eligible_by_camera":eligible_by_camera,
+                            "unavailable_cameras":unavailable,
+                            "unprocessed":sum(e["id"] not in results for e in events),
+                            "ready_to_attempt":len(pending),
+                            "per_camera_limit":40})
+    # One job per loop; alternate eligible cameras, retaining retry limits.
+    for event in pending:
         old=results.get(event["id"],{})
-        if old and (old.get("status")!="error" or old.get("attempt",0)>=2 or now-old["time"]<30):continue
         attempt=old.get("attempt",0)+1
         with LOCK:
             if config()!=cfg or registry.read().get("processing_mode","B")!=mode:return
         try:
             image=vehicle_crop(event)
         except (ValueError,OSError) as exc:
-            update_result(event,mode,{"ok":False,"message":str(exc)[:160]},attempt)
+            row=update_result(event,mode,{"ok":False,"message":str(exc)[:160]},attempt)
+            STATUS.update(state="error",message=row["message"])
             return
         with LOCK:
             # Recheck just before transfer, including saved server permissions.
@@ -198,7 +243,10 @@ def run_once():
         row=update_result(event,mode,outcome,attempt)
         STATUS.update(state="error" if row["status"]=="error" else "ready",message=row["message"])
         return
-    STATUS.update(state="ready",message="A aguardar novos eventos de veículo.")
+    if unavailable:
+        STATUS.update(state="error",message="Consulta incompleta; histórico indisponível em uma ou mais câmaras.")
+    else:
+        STATUS.update(state="ready",message="A aguardar novos eventos de veículo.")
 
 def worker():
     # Keep one worker even if the API is served by multiple processes.
@@ -208,7 +256,10 @@ def worker():
             except BlockingIOError:return
             while True:
                 try:run_once()
-                except Exception:STATUS.update(state="error",message="Falha ao consultar eventos ou processar pedido; nova tentativa automática.")
+                except Exception:
+                    with LOCK:
+                        STATUS.pop("scan",None)
+                        STATUS.update(state="error",message="Falha ao consultar eventos ou processar pedido; nova tentativa automática.")
                 time.sleep(5)
     finally:
         RUN_LOCK.release()

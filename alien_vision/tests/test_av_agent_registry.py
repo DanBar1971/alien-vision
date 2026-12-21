@@ -102,5 +102,27 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             registry.validate({"servers": [{**self.entry(), "port": True}]})
 
+    def test_candidate_format_consistency(self):
+        for raw, fmt, expected in (("AB12CD","AB-12-CD",("AB12CD","AB-12-CD")),
+                                    ("AB123CD",None,("AB123CD",None)),
+                                    ("AB12\nCD",None,(None,None)),
+                                    ("ABCDEFGHI",None,(None,None))):
+            self.assertEqual(registry.plate_candidate(raw,fmt),expected)
+        for raw,fmt in (("AB12CD","XY-12-CD"),("123456","12-34-56"),("AB123CD","AB-12-CD")):
+            with self.assertRaises(ValueError):
+                registry.plate_candidate(raw,fmt)
+
+    def test_conflicting_agent_reply_is_not_success(self):
+        import base64
+        with tempfile.TemporaryDirectory() as tmp, patch.object(registry,"PATH",Path(tmp)/"agents.json"):
+            registry.write({"servers":[{**self.entry(),"token":"a"*64}]})
+            with patch.object(registry.http.client,"HTTPConnection") as factory:
+                response=factory.return_value.getresponse.return_value
+                response.status=200
+                response.read.return_value=b'{"schema":"nexo.agent.plate.v1","candidate":"AB12CD","formatted":"XY-12-CD"}'
+                d=registry.probe({"ip":"192.168.10.25","port":8098,"mode":"photo","image_b64":base64.b64encode(b"\xff\xd8\xfftest").decode()})
+                self.assertFalse(d["ok"])
+                self.assertNotIn("formatted",d)
+
 if __name__ == "__main__":
     unittest.main()

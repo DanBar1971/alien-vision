@@ -63,6 +63,47 @@ class SpeedLabTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 estimate({"summary":{"kind":"video","window":window},"frames":[]},P,3,20,True)
 
+    def test_ambiguous_track_breaks_measurement_and_crossing(self):
+        def track(y):
+            return {"class":"vehicle","track_id":1,"epoch":0,"box":[.4,0,.6,y]}
+        frames=[{"t_s":i*.2,"tracks":[track(y)]} for i,y in enumerate([.3,.4,.55,.6,.7])]
+        frames[2]["tracks"].append(track(.15))
+        result=estimate({"summary":{"kind":"video"},"frames":frames},P,10,20,True)
+        self.assertFalse(result["estimates"])
+        self.assertEqual(result["direction_counts"]["total"],0)
+        self.assertEqual(result["diagnostics"]["ambiguous_track_samples"],1)
+        self.assertEqual(result["diagnostics"]["longest_window_samples"],2)
+        frames[2]["tracks"]=[track(.55),{**track(.55),"box":[.6,0,.4,.55]}]
+        result=estimate({"summary":{"kind":"video"},"frames":frames},P,10,20,True)
+        self.assertEqual(result["diagnostics"]["invalid_track_samples"],1)
+        self.assertEqual(result["diagnostics"]["ambiguous_track_samples"],1)
+        self.assertFalse(result["estimates"])
+
+    def test_invalid_boxes_and_frames_do_not_create_crossings(self):
+        def frame(i,y):
+            return {"t_s":i*.2,"tracks":[{"class":"vehicle","track_id":1,"epoch":0,"box":[.4,0,.6,y]}]}
+        for bad in ([.6,0,.4,.55],[.4,.7,.6,.55],[-.1,0,.6,.55],[.4,0,.6,1.1],
+                    [.4,0,.4,.55],[.4,0,.6,float("nan")]):
+            frames=[frame(i,y) for i,y in enumerate([.3,.4,.55,.6,.7])]
+            frames[2]["tracks"][0]["box"]=bad
+            r=estimate({"summary":{"kind":"video"},"frames":frames},P,10,20,True)
+            self.assertEqual(r["diagnostics"]["invalid_track_samples"],1)
+            self.assertEqual(r["direction_counts"]["total"],0)
+            self.assertFalse(r["estimates"])
+        frames=[frame(i,y) for i,y in enumerate([.3,.4,.55,.6,.7])]
+        frames[2]=None
+        r=estimate({"summary":{"kind":"video"},"frames":frames},P,10,20,True)
+        self.assertEqual(r["diagnostics"]["invalid_frames"],1)
+        self.assertFalse(r["estimates"])
+        self.assertEqual(r["direction_counts"]["total"],0)
+
+    def test_coverage_metadata_fail_closed(self):
+        for window in ({}, {"coverage_complete":1,"sample_fps":5},
+                       {"coverage_complete":True,"sample_fps":float("nan")},
+                       {"coverage_complete":True,"sample_fps":11}):
+            with self.assertRaises(ValueError):
+                estimate({"summary":{"kind":"video","window":window},"frames":[]},P,10,20,True)
+
     def test_reject(self):
         for points in (P[::-1]+[P[0]],[[0,0],[1,1],[0,1],[1,0]]):
             with self.assertRaises(ValueError):homography(points,10,20)

@@ -112,8 +112,13 @@ def event_gallery_smoke(session):
     assert list(map(float,saved["distances"]))==[3,10,3,10] and saved["objects"]==["car"]
     code, raw = request(session, HTTPS.removesuffix("api/"), "alien-vision-events.html?view=vehicles")
     check("Packaged events page over HTTPS", code, (200,))
+    validation={"ip":"192.168.1.175","request":{"action":"validate","name":"Synthetic","category":"car","unknown":True,"image_b64":"invalid"}}
+    check("Holdout validation requires explicit CSRF",request(session,HTTPS,"alien-vision/objects","POST",validation,{"Origin":headers["Origin"]})[0],(400,401,403))
+    check("Holdout rejects unregistered server",request(session,HTTPS,"alien-vision/objects","POST",validation,headers)[0],(400,))
     assert b'id="detail"' in raw and "Veículos".encode() in raw
     assert b'id="object-intelligence"' in raw and b'id="oi-approved"' in raw
+    assert b'id="plate-multiframe"' in raw and b'id="mf-send"' in raw
+    assert b'id="oi-validate"' in raw and b'id="oi-independent"' in raw
     eid = f"{int(time.time())}.000000-avtest"
     rid = eid + "-r"
     start = time.time() - 10
@@ -140,7 +145,21 @@ def event_gallery_smoke(session):
             data = {"type":"object","score":.9,"top_score":.9,"box":[.1,.1,.8,.8],"recognized_license_plate":"TEST123","average_estimated_speed":32.5}
             insert("event", {"id":eid,"camera":camera,"label":"car","sub_label":None,"start_time":start,"end_time":end,"top_score":.9,"score":.9,"false_positive":0,"zones":"[]","thumbnail":thumb,"has_clip":1,"has_snapshot":1,"region":"[]","box":"[]","area":1000,"retain_indefinitely":1,"ratio":1,"plus_id":None,"model_hash":None,"detector_type":None,"model_type":None,"data":json.dumps(data)})
             insert("recordings", {"id":rid,"camera":camera,"path":str(clip),"start_time":start,"end_time":end,"duration":2,"motion":1,"objects":1,"dBFS":0,"segment_size":clip.stat().st_size/1048576})
+            for offset,box in ((.1,[.1,.1,.7,.7]),(1.1,[.2,.1,.7,.7])):
+                db.execute("INSERT INTO timeline (timestamp,camera,source,source_id,class_type,data) VALUES (?,?,?,?,?,?)",
+                           (start+offset,camera,"tracked_object",eid,"visible",json.dumps({"box":box,"label":"car","score":.9})))
             db.commit()
+            body={"event_id":eid,"camera":camera}
+            check("Multiframe preview requires CSRF",request(session,HTTPS,"alien-vision/plate-frames","POST",body,{"Origin":headers["Origin"]})[0],(400,401,403))
+            code, raw = request(session, HTTPS, "alien-vision/plate-frames","POST",body,headers)
+            check("Event-linked local multiframe preview",code,(200,))
+            previews=json.loads(raw)
+            assert previews["event_id"]==eid and previews["camera"]==camera
+            assert len(previews["frames"])==2 and previews["unavailable"]==0
+            assert len({f["timestamp"] for f in previews["frames"]})==2
+            assert len({f["image_b64"] for f in previews["frames"]})==2
+            assert all(base64.b64decode(f["image_b64"]).startswith(bytes.fromhex("ffd8ff")) for f in previews["frames"])
+            check("Multiframe preview denies unknown event",request(session,HTTPS,"alien-vision/plate-frames","POST",{"event_id":"absent","camera":camera},headers)[0],(400,))
             code, raw = request(session, HTTPS, "events?labels=car&event_id="+eid+"&include_thumbnails=0")
             check("Real native vehicle event", code, (200,))
             rows = json.loads(raw)
@@ -168,6 +187,7 @@ def event_gallery_smoke(session):
             check("Anonymous event media denied", code, (401,403))
             print("PASS: real isolated NVR event listing, snapshot, thumbnail and generated MP4 (synthetic fixture)")
     finally:
+        db.execute("DELETE FROM timeline WHERE source_id=?", (eid,))
         db.execute("DELETE FROM recordings WHERE id=?", (rid,))
         db.execute("DELETE FROM event WHERE id=?", (eid,))
         db.commit()
@@ -302,6 +322,8 @@ def neural_live_smoke(session,model="person-vehicle-bike-detection-2001",label="
     check("Neural profile reset",request(session,HTTPS,profile,"PUT",{"reset":True},headers)[0],(200,))
 
 anonymous = client()
+check("anonymous multiframe preview denied",request(anonymous, HTTPS, "alien-vision/plate-frames","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
+check("internal multiframe preview denied",request(anonymous, HTTP, "alien-vision/plate-frames","POST",{},{"X-CSRF-Token":"1"})[0],(403,))
 check("anonymous object analysis denied",request(anonymous, HTTPS, "alien-vision/objects","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
 check("anonymous Face Lab denied",request(anonymous, HTTPS, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
 check("internal Face Lab denied",request(anonymous, HTTP, "alien-vision/face-lab","POST",{},{"X-CSRF-Token":"1"})[0],(403,))
@@ -377,6 +399,7 @@ for role in ("admin", "viewer"):
         for path in ("camera-lab/ha-snapshot", "audio/voices", "audio/announce"):
             check("HA-only denied " + path, request(session, HTTPS, "alien-vision/" + path)[0], (403,))
     else:
+        check("viewer multiframe preview denied",request(session, HTTPS, "alien-vision/plate-frames","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
         check("viewer object analysis denied",request(session, HTTPS, "alien-vision/objects","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
         check("viewer face settings denied", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1"})[0], (401,403))
         check("viewer update request denied", request(session, HTTPS, "alien-vision/update", "POST", {"action":"check","target":"","nonce":"test"}, {"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"})[0], (401,403))

@@ -28,7 +28,15 @@ def public():
             try:p=normalize(v.get("candidate"))
             except ValueError:continue
             rows.append({**{k:v.get(k) for k in ("event_id","camera","candidate","event_time","time","mode","ms","detect_ms")},"known":p in labels,"label":labels.get(p,{}).get("label",""),"confirmed":v.get("confirmed") is True})
-        return {"known":[{"plate":p,**v} for p,v in sorted(labels.items())],"history":sorted(rows,key=lambda x:x["time"],reverse=True)[:d.MAX_RESULTS],"retention_hours":d.RETENTION//3600,"max_results":d.MAX_RESULTS,"dispatch_enabled":d.config()["enabled"] and d.standalone_authorized(d.config()),"mode":d.registry.read().get("processing_mode","B")}
+        cfg=d.config()
+        attempts=[]
+        for v in d.state().values():
+            if v.get("time",0)<now-d.RETENTION or v.get("status") not in ("candidate","no_plate","no_read","error"):continue
+            if not isinstance(v.get("event_id"),str) or not isinstance(v.get("camera"),str):continue
+            attempts.append({k:v.get(k) for k in ("event_id","camera","status","message","time","event_time","attempt","mode")})
+        return {"attempts":sorted(attempts,key=lambda v:v["time"],reverse=True)[:d.MAX_RESULTS],
+                "dispatch_scope":{"since":cfg.get("since",0),"cameras":cfg.get("cameras",[])},
+                "dispatch_status":dict(d.STATUS),"known":[{"plate":p,**v} for p,v in sorted(labels.items())],"history":sorted(rows,key=lambda x:x["time"],reverse=True)[:d.MAX_RESULTS],"retention_hours":d.RETENTION//3600,"max_results":d.MAX_RESULTS,"dispatch_enabled":d.config()["enabled"] and d.standalone_authorized(d.config()),"mode":d.registry.read().get("processing_mode","B")}
 
 def change(value):
     if isinstance(value,dict) and value.get("action")=="confirm":

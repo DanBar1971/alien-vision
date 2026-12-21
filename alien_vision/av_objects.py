@@ -6,8 +6,14 @@ try:
 except ImportError:
     import av_agent_registry as registry
 
+def connection_setup():
+    """Read-only registry diagnostics; never expose tokens or contact unregistered hosts."""
+    entries = registry.read()["servers"]
+    return {"servers": [{"name": s["name"], "ip": s["ip"]} for s in entries if s["key_configured"] and s["port"] == 8098],
+            "setup": [{"name": s["name"], "ip": s["ip"], "port": s["port"], "state": "wrong_port" if s["port"] != 8098 else "missing_key" if not s["key_configured"] else "configured"} for s in entries]}
+
 def servers():
-    return [{"name":s["name"],"ip":s["ip"]} for s in registry.read()["servers"] if s["key_configured"] and s["port"]==8098]
+    return connection_setup()["servers"]
 
 def request(ip,body=None):
     if not isinstance(ip,str):raise ValueError("Seleciona um servidor registado.")
@@ -15,14 +21,18 @@ def request(ip,body=None):
         server=next((s for s in registry._read()["servers"] if s["ip"]==ip and s["port"]==8098 and s["token"]),None)
     if not server:raise ValueError("Regista primeiro o servidor e a chave no NEXO IA.")
     if body is not None:
-        if not isinstance(body,dict) or body.get("action") not in ("defaults","seed","seed_all","add","train","test"):
+        if not isinstance(body,dict) or body.get("action") not in ("defaults","seed","seed_all","add","train","test","validate"):
             raise ValueError("Operação inválida.")
         action=body["action"]
         required={"action"} if action in ("defaults","seed_all") else {"action","name"}
-        if action in ("add","test"):required.add("image_b64")
+        if action in ("add","test","validate"):required.add("image_b64")
+        if action=="validate":
+            if type(body.get("unknown")) is not bool:raise ValueError("Tipo de validação inválido.")
+            required.update(("category","unknown"))
+            if not body["unknown"]:required.add("label")
         if action=="add":required.update(("category","label"))
         if set(body)!=required:raise ValueError("Campos inválidos.")
-        if action in ("add","test"):registry.manual_image(body)
+        if action in ("add","test","validate"):registry.manual_image(body)
         if "name" in body and (not isinstance(body["name"],str) or not 1<=len(body["name"])<=60):raise ValueError("Nome inválido.")
         if "label" in body and (not isinstance(body["label"],str) or not 1<=len(body["label"])<=60):raise ValueError("Classe inválida.")
         if "category" in body and body["category"] not in ("car","truck","motorcycle","bicycle","dog","cat","bird","package","other"):raise ValueError("Categoria inválida.")
@@ -36,8 +46,8 @@ def request(ip,body=None):
         res=conn.getresponse()
         raw=res.read(1024*1024+1)
         if len(raw)>1024*1024:raise ValueError("Resposta demasiado grande.")
-        if res.status==403:raise ValueError("Acesso recusado. Autoriza objetos no NEXO e guarda as autorizações.")
-        if res.status==404:raise ValueError("Atualiza o NEXO para v0.5.17.")
+        if res.status==403:raise ValueError("Acesso recusado. Confirma a chave API, o IPv4 do ALIEN VISION autorizado no CORE e a permissão de objetos; guarda a ligação.")
+        if res.status==404:raise ValueError("API de objetos indisponível nesta versão do NEXO. Consulta as atualizações do CORE.")
         data=json.loads(raw)
         if res.status!=200:raise ValueError(str(data.get("error","Erro no motor NEXO"))[:200])
         if not isinstance(data,dict) or not isinstance(data.get("models"),list) or len(data["models"])>16:raise ValueError("Resposta incompatível.")
