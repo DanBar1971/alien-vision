@@ -49,7 +49,11 @@ with sync_playwright() as p:
     expect(page.locator('[data-av-settings-category="ai"]').get_by_role("link",name="Biblioteca de faces")).to_be_visible()
     expect(page.get_by_text("Gerir câmaras",exact=True)).not_to_be_visible()
     expect(page.get_by_text("Primeiros passos",exact=True)).to_have_count(0)
-    expect(page.get_by_role("link",name="Documentação")).to_have_attribute("href","http://127.0.0.1/alien-vision-docs.html")
+    # The native detail is deliberately inert and hidden while a module is open.
+    expect(page.locator("#pageRoot main a")).to_have_attribute("href","http://127.0.0.1/alien-vision-docs.html")
+    expect(page.locator("#pageRoot main")).to_have_class(__import__("re").compile("av-page-covered"))
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("link",name="Documentação")).to_be_visible()
     ai=page.locator('[data-av-settings-category="ai"]')
     expect(ai.get_by_role("button",name="NEXO · Ligação",exact=True)).to_be_visible()
     expect(ai.get_by_role("button",name="NEXO · Modelos",exact=True)).to_be_visible()
