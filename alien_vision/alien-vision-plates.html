@@ -16,9 +16,14 @@ function tab(known){$("attempt-panel").hidden=true;$("attempt-tab").classList.re
 function attemptTab(){$("known-panel").hidden=true;$("history-panel").hidden=true;$("attempt-panel").hidden=false;$("known-tab").classList.remove("active");$("history-tab").classList.remove("active");$("attempt-tab").classList.add("active");}
 function renderAttempts(){
  const scan=data.dispatch_status?.scan,now=Date.now()/1000;
- $("scan-status").textContent=scan&&Number.isFinite(scan.time)&&now-scan.time<=120&&scan.time<=now+5?
- "Consulta recente · "+Object.entries(scan.eligible_by_camera||{}).map(([k,n])=>k+": "+n).join(" · ")+" · "+scan.unprocessed+" sem tentativa registada (máximo "+scan.per_camera_limit+" por câmara).":
- "Sem consulta recente confirmada.";
+ const recent=scan&&Number.isFinite(scan.time)&&now-scan.time<=120&&scan.time<=now+5;
+ if(recent){
+  const unavailable=Array.isArray(scan.unavailable_cameras)?scan.unavailable_cameras.filter(c=>typeof c==="string").slice(0,64):[];
+  const counts=Object.entries(scan.eligible_by_camera||{}).filter(([k,n])=>!unavailable.includes(k)&&Number.isInteger(n)&&n>=0).map(([k,n])=>k+": "+n);
+  $("scan-status").textContent=(unavailable.length?"Consulta incompleta":"Consulta recente")+" · "+(counts.join(" · ")||"Nenhuma câmara consultada com sucesso")+
+   (unavailable.length?" · Histórico indisponível: "+unavailable.join(", ")+". Não equivale a zero eventos.":"")+
+   " · "+scan.unprocessed+" sem tentativa registada nas câmaras consultadas (máximo "+scan.per_camera_limit+" por câmara).";
+ }else $("scan-status").textContent="Sem consulta recente confirmada.";
  const root=$("attempts");root.replaceChildren();
  const attempts=Array.isArray(data.attempts)?data.attempts:[];
  if(!attempts.length)root.append(el("p","Ainda não há tentativas registadas.","muted"));
