@@ -395,7 +395,11 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                 "delivery_verified":False}
     if name == "vision_update_status":
         state=update()
-        return {"available":boolean(state.get("available")),
+        failure=state.get("failure_code")
+        rollback=state.get("rollback_status")
+        return {"failure_code":failure if failure in ("host_inspection","request_validation","release_check","prepare_verification","apply_verification","prepare_installer","apply_installer","apply_confirmation","unknown") else None,
+                "rollback_status":rollback if rollback=="unconfirmed" else None,
+                "available":boolean(state.get("available")),
                 "pending":boolean(state.get("pending")),"stale":boolean(state.get("stale")),
                 "host_age_s":number(state.get("host_age_s")),"pending_age_s":number(state.get("pending_age_s")),
                 "candidate":version(state.get("candidate")),"verified":boolean(state.get("verified"))}

@@ -153,7 +153,36 @@ def publish(state):
     state["os"] = os_status()
     atomic_json(STATUS / "status.json", state, 0o644)
 
+FAILURE_MESSAGES = {
+    "host_inspection": "Host inspection failed.",
+    "request_validation": "Request refused; refresh the host status before retrying.",
+    "release_check": "Release check or signature verification failed.",
+    "prepare_verification": "Candidate verification before preparation failed.",
+    "apply_verification": "Candidate verification before installation failed.",
+    "prepare_installer": "Candidate preparation or isolated validation failed.",
+    "apply_installer": "Installation failed; rollback has not been independently confirmed.",
+    "apply_confirmation": "Installation result could not be confirmed; inspect host health.",
+    "unknown": "Host operation failed; inspect host logs.",
+}
+
+
+def failure_status(phase):
+    # Fixed public codes only. Never copy exception messages, command arguments,
+    # installer output, private paths or credentials into the web status.
+    code=phase if phase in FAILURE_MESSAGES else "unknown"
+    rollback="unconfirmed" if code in ("apply_installer","apply_confirmation") else None
+    return {"state":"failed","failure_code":code,"rollback_status":rollback,
+            "message":FAILURE_MESSAGES[code]}
+
+
+def clear_failure(state):
+    state.pop("failure_code",None)
+    state.pop("rollback_status",None)
+
+
 def candidate_check(state):
+    clear_failure(state)
+    state["operation_phase"]="release_check"
     state.update(state="checking", candidate=None, verified=False, nonce=secrets.token_hex(16))
     publish(state)
     result = release.select_release(release.fetch_releases(), state["installed"])
@@ -173,6 +202,8 @@ def candidate_check(state):
 
 def signed_operation(state, action):
     # Re-check all downloaded bytes and the stable release channel on each operation.
+    clear_failure(state)
+    state["operation_phase"]=action+"_verification"
     releases=release.fetch_releases()
     tag="av-linux-v"+state["candidate"]
     if not any(isinstance(r,dict) and r.get("tag_name")==tag and r.get("draft") is False and r.get("prerelease") is False for r in releases):
@@ -202,6 +233,7 @@ def signed_operation(state, action):
         raise ValueError("Private installer changed")
     log = PRIVATE / ("job-" + str(int(time.time())) + "-" + secrets.token_hex(4) + ".log")
     with log.open("xb") as f:
+        state["operation_phase"]=action+"_installer"
         subprocess.run(["/bin/bash", str(script), action], cwd=ROOT, check=True,
                        stdout=f, stderr=subprocess.STDOUT,
                        env={"PATH":"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
@@ -211,6 +243,7 @@ def signed_operation(state, action):
         atomic_json(prepared_path, m)
         state.update(state="prepared", message="Candidate prepared and isolated tests passed.")
     else:
+        state["operation_phase"]="apply_confirmation"
         actual = installed_version()
         if actual != state["candidate"]:
             raise ValueError("Installed version did not match the target")
@@ -231,6 +264,8 @@ def main():
         except (OSError, ValueError, TypeError):
             previous={}
         state=dict(previous)
+        state.pop("operation_phase",None)
+        phase="host_inspection"
         now=int(time.time())
         try:
             actual=installed_version()
@@ -238,6 +273,7 @@ def main():
                 state={"installed":actual, "state":"idle", "last_check":0, "candidate":None}
             state["web_install_enabled"]=read_policy()
             state["reboot_automatic"]=False
+            phase="request_validation"
             request=take_request()
             if request is not None:
                 request=validate_request(request, previous, now)
@@ -252,13 +288,15 @@ def main():
                         raise ValueError("Host installation policy denies request")
                     signed_operation(state,action)
             elif state.get("state") in ("preparing","applying","checking"):
+                clear_failure(state)
                 state.update(state="interrupted", message="Previous operation was interrupted. Review host logs before retry.")
             elif state.get("state") not in ("prepared","interrupted") and now-state.get("last_check",0)>=43200:
                 candidate_check(state)
-        except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
-            state.update(state="failed", message="Host operation refused or failed: "+type(error).__name__)
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+            state.update(failure_status(state.get("operation_phase",phase)))
             # Bound retry frequency, do not automatically retry installation.
             state["last_check"]=now
+        state.pop("operation_phase",None)
         publish(state)
     return 0
 

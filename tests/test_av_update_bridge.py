@@ -81,6 +81,20 @@ class BridgeTest(unittest.TestCase):
         for request in [self.request("reboot"),self.request("apply","0.1.69"),self.request("prepare","0.1.70"),self.request(nonce="wrong")]:
             with self.subTest(request=request),self.assertRaises(ValueError):
                 host.validate_request(request,self.status,now)
+    def test_failure_status_is_fixed_and_rollback_not_claimed(self):
+        for phase in ("host_inspection","request_validation","release_check","prepare_verification",
+                      "apply_verification","prepare_installer","apply_installer","apply_confirmation"):
+            d=host.failure_status(phase)
+            self.assertEqual(d["state"],"failed")
+            self.assertEqual(d["failure_code"],phase)
+            self.assertEqual(d["rollback_status"],"unconfirmed" if phase in ("apply_installer","apply_confirmation") else None)
+        d=host.failure_status("secret /private/log token")
+        self.assertEqual(d["failure_code"],"unknown")
+        self.assertNotIn("secret",json.dumps(d))
+        host.clear_failure(d)
+        self.assertNotIn("failure_code",d)
+        self.assertNotIn("rollback_status",d)
+
     def test_missing_status(self):
         bridge.STATUS.unlink()
         self.assertFalse(bridge.read_status()["available"])

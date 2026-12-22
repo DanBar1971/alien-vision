@@ -37,6 +37,19 @@ class TestMcp(unittest.TestCase):
               dispatch=lambda:{"enabled":True,"standalone_confirmed":True,"cameras":["Norte"],"server":"192.168.1.9"},
               update=lambda:{"available":True,"pending":True,"pending_age_s":240,"nonce":"secret","message":"secret"})
 
+    def test_update_failure_status_allowlist(self):
+        def read(code,rollback):
+            return m.diagnostics("vision_update_status",self.config,self.stats,
+                                 update=lambda:{"failure_code":code,"rollback_status":rollback,
+                                                "message":"secret","nonce":"secret"})
+        d=read("apply_installer","unconfirmed")
+        self.assertEqual(d["failure_code"],"apply_installer")
+        self.assertEqual(d["rollback_status"],"unconfirmed")
+        self.assertNotIn("secret",json.dumps(d))
+        d=read("secret","restored")
+        self.assertIsNone(d["failure_code"])
+        self.assertIsNone(d["rollback_status"])
+
     def test_enable_is_explicit_and_fail_closed(self):
         self.assertFalse(m.enabled())
         for body in ({},{"enabled":True},{"enabled":True,"confirmed":False},{"enabled":1,"confirmed":True},{"enabled":True,"confirmed":True,"scope":"write"}):

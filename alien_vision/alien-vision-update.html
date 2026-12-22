@@ -23,6 +23,8 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}dt{color:var(--muted)
 const $=id=>document.getElementById(id);
 let status={},busy=false,plan=null,audio=null,lastCompletion="",initialCheck=false;
 const labels={idle:"Disponível",checking:"A consultar GitHub",no_candidate:"Nenhuma versão estável elegível",key_missing:"Chave pública de confiança em falta",verified:"Versão verificada; pronta para preparação",preparing:"A preparar e testar o candidato",prepared:"Candidato preparado",applying:"A instalar; a ligação poderá ser interrompida",applied:"Atualização concluída",failed:"Operação recusada ou falhou",interrupted:"Operação anterior interrompida; consulta os registos do anfitrião",host_not_installed:"Serviço de manutenção não instalado"};
+const failureLabels=Object.freeze({host_inspection:"Não foi possível verificar o anfitrião.",request_validation:"Pedido recusado. Atualiza o estado antes de repetir.",release_check:"Falhou a consulta da versão ou a verificação da assinatura.",prepare_verification:"Falhou a verificação do candidato antes da preparação.",apply_verification:"Falhou a verificação do candidato antes da instalação.",prepare_installer:"Falhou a preparação ou os testes isolados do candidato.",apply_installer:"Falhou a instalação. O rollback não está confirmado.",apply_confirmation:"Não foi possível confirmar o resultado da instalação.",unknown:"Operação falhou. Consulta os registos do anfitrião."});
+function failureDetail(s){return Object.hasOwn(failureLabels,s.failure_code)?failureLabels[s.failure_code]:"Consulta os registos do anfitrião; não repitas a instalação sem diagnóstico.";}
 function show(id,value){$(id).textContent=value??"—"}
 function flag(value){return value===true?"Sim":value===false?"Não":"Desconhecido"}
 function eligible(s){return s.available&&!s.stale&&!s.pending&&s.web_install_enabled===true&&s.verified===true&&!!s.candidate&&/^[a-f0-9]{40}$/.test(s.source_commit||"")&&["verified","prepared"].includes(s.state)}
@@ -33,7 +35,7 @@ function render(){
   show("installed",s.installed);show("candidate",s.candidate);show("verified",s.verified?"Verificada":s.candidate?"Não verificada":"—");
   show("checked",s.last_check?new Date(s.last_check*1000).toLocaleString("pt-PT"):"—");
   show("policy",s.web_install_enabled===true?"Autorizada pelo anfitrião":"Bloqueada");
-  show("state",s.stale&&!running?"Estado do anfitrião desatualizado":s.pending?"Pedido pendente de execução":(labels[s.state]||"Estado desconhecido")+(s.message?" · "+s.message:""));
+  show("state",s.stale&&!running?"Estado do anfitrião desatualizado":s.pending?"Pedido pendente de execução":(labels[s.state]||"Estado desconhecido")+(s.state==="failed"?" · "+failureDetail(s):(s.message?" · "+s.message:"")));
   const ages=[];
   if(s.available&&Number.isFinite(s.host_age_s))ages.push("Último estado do anfitrião: "+s.host_age_s+" s.");
   if(s.pending){
