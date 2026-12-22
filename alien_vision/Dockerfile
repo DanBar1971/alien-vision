@@ -27,7 +27,8 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( python3 /tmp/patch_face_hd.py && rm /tmp/patch_face_hd.py  && python3 -m py_compile /opt/frigate/frigate/api/av_face_hd.py /opt/frigate/frigate/api/av_face_settings.py /opt/frigate/frigate/data_processing/real_time/face.py ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-update.html' '/opt/frigate/web/alien-vision-update.html' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-docs.html' '/opt/frigate/web/alien-vision-docs.html' ) \
-    && ( python3 -m py_compile /opt/frigate/frigate/api/av_update.py )
+    && ( cp -a --no-preserve=ownership '/av-build-context/av_mcp.py' '/opt/frigate/frigate/api/av_mcp.py' ) \
+    && ( python3 -m py_compile /opt/frigate/frigate/api/av_update.py /opt/frigate/frigate/api/av_mcp.py )
 
 # Batch 2: 12 original operations
 RUN --mount=type=bind,source=.,target=/av-build-context \
