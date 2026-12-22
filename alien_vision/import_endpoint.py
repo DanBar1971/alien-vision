@@ -892,7 +892,7 @@ async def alien_vision_mcp_rpc(request: AVRequest):
     def run(name):
         return av_mcp.diagnostics(name,request.app.frigate_config,request.app.stats_emitter.get_latest_stats(),
                                   registry=av_read_agents,dispatch=__import__("frigate.api.av_dispatch",fromlist=["config"]).config,
-                                  update=av_update_status)
+                                  update=av_update_status,vehicle_events=av_mcp.read_vehicle_events)
     result=await asyncio.to_thread(av_mcp.rpc,body,run,protocol)
     if result is None:
         return AVResponse(status_code=202,headers={"Cache-Control":"no-store"})
