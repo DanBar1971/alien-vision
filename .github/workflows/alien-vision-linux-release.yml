@@ -102,6 +102,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng
       - run: python tests/test_av_the_eyes_installer.py
+      - run: python tests/test_av_01120_installer.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_agent_registry.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plate_multiframe.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_objects_holdout.py
@@ -279,7 +280,7 @@ jobs:
           }
           find_draft > "$RUNNER_TEMP/av-target.json"
           if [[ $(jq length "$RUNNER_TEMP/av-target.json") == 0 ]]; then
-            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update. Object Intelligence: analyse an authorised crop from an existing vehicle/object event using a category-matched trained NEXO model. Preview and explicit consent required. Candidate results are session-only and experimental; no automatic transfer or event modification. Sequential update from 0.1.103. Existing signed recovery assets unchanged. Install from ALIEN UPDATE CENTER."
+            gh release create "$tag" "$RELEASE_DIR"/alien-vision-linux-manifest.json "$RELEASE_DIR"/alien-vision-linux-manifest.sig "$RELEASE_DIR"/alien-vision-linux-upgrade.sh --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "ALIEN VISION Linux $AV_VERSION" --notes "Validated AMD64 build, browser tests, isolated HTTPS tests, signed sequential update from $AV_PREVIOUS. Existing signed recovery assets unchanged. Install from ALIEN UPDATE CENTER."
             # The draft can be briefly absent from the releases listing immediately
             # after creation. Retry lookup only; never recreate or overwrite assets.
             for attempt in $(seq 1 15); do

@@ -7,6 +7,7 @@ on:
       - 'alien_vision/patch_mcp_auth.py'
       - 'alien_vision/import_endpoint.py'
       - 'alien_vision/Dockerfile'
+      - 'alien_vision/config.yaml'
       - 'tests/smoke_av_mcp_https.py'
       - '.github/workflows/alien-vision-mcp-runtime.yml'
 permissions:
@@ -18,12 +19,17 @@ jobs:
   mcp-runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      AV_VERSION: "0.1.119"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Read candidate version
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          version=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' alien_vision/config.yaml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'AV_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
       - name: Build disposable development image only
         run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=1 -t alien-vision-ci:${AV_VERSION} alien_vision
       - name: Verify native face-review asset is packaged
