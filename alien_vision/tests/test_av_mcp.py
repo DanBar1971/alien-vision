@@ -50,6 +50,54 @@ class TestMcp(unittest.TestCase):
         self.assertIsNone(d["failure_code"])
         self.assertIsNone(d["rollback_status"])
 
+    def test_system_health_is_bounded_and_fresh(self):
+        self.stats["cpu_usages"]={"frigate.full_system":{"cpu":"24.5","mem":"60.1","cmd":"secret"},
+                                 "123":{"cpu":"99","cmd":"secret"}}
+        self.stats["service"]["storage"]={"/media/frigate/recordings":{"total":1000,"used":300,"free":700,"path":"secret"},
+                                          "/private/secret":{"total":123}}
+        self.stats["gpu_usages"]={"secret-device":{"vendor":"intel","gpu":"17.5%","mem":"","extra":"secret"}}
+        result=self.call("vision_system_health")
+        self.assertEqual(result["cpu_percent"],24.5)
+        self.assertEqual(result["memory_percent"],60.1)
+        self.assertEqual(result["storage"]["recordings"]["free_mib"],700)
+        self.assertIsNone(result["storage"]["clips"]["free_mib"])
+        self.assertEqual(result["gpus"],[{"vendor":"intel","gpu_percent":17.5,"memory_percent":None}])
+        self.assertNotIn("secret",json.dumps(result))
+        self.stats["service"]["last_updated"]-=900
+        result=self.call("vision_system_health")
+        self.assertIsNone(result["cpu_percent"])
+        self.assertIsNone(result["gpus"])
+        self.assertIsNone(result["storage"]["recordings"]["free_mib"])
+
+    def test_recognition_runtime_metrics_not_precision(self):
+        self.stats["embeddings"]={"face_recognition_speed":24,"face_recognition":0,
+                                  "plate_recognition_speed":38,"plate_recognition":2,
+                                  "identity":"secret","plate":"secret"}
+        d=self.call("vision_recognition_metrics")
+        self.assertEqual(d["face"]["frames_per_second"],0)
+        self.assertEqual(d["ocr"]["processing_ms"],38)
+        self.assertIsNone(d["ocr"]["plate_detector_ms"])
+        self.assertFalse(d["precision_validated"])
+        self.assertIsNone(d["success_rate"])
+        self.assertNotIn("secret",json.dumps(d))
+        self.stats["service"]["last_updated"]-=900
+        self.assertIsNone(self.call("vision_recognition_metrics")["ocr"]["processing_ms"])
+
+    def test_tracking_counts_configuration_without_geometry(self):
+        self.camera.zones={"secret-zone":N(distances=["1","2","3","4"],speed_threshold=10),
+                           "other":N(distances=["1","0","3","4"],speed_threshold=None)}
+        self.camera.record=N(enabled=True)
+        d=self.call("vision_tracking_status")
+        row=d["cameras"][0]
+        self.assertEqual(row["configured_zones"],2)
+        self.assertEqual(row["zones_with_four_positive_distances"],1)
+        self.assertEqual(row["zones_with_speed_threshold"],1)
+        self.assertTrue(row["record_enabled"])
+        self.assertFalse(d["speed_calibration_verified"])
+        self.assertNotIn("secret",json.dumps(d))
+        self.camera.zones=None
+        self.assertIsNone(self.call("vision_tracking_status")["cameras"][0]["configured_zones"])
+
     def test_enable_is_explicit_and_fail_closed(self):
         self.assertFalse(m.enabled())
         for body in ({},{"enabled":True},{"enabled":True,"confirmed":False},{"enabled":1,"confirmed":True},{"enabled":True,"confirmed":True,"scope":"write"}):
@@ -290,8 +338,8 @@ class TestMcp(unittest.TestCase):
         def rpc(method,params=None):
             return m.rpc({"jsonrpc":"2.0","id":1,"method":method,"params":params or {}},self.call)
         self.assertEqual(rpc("initialize",{"protocolVersion":"2025-11-25"})["result"]["protocolVersion"],"2025-11-25")
-        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),9)
-        self.assertIn("vision_camera_health", {tool["name"] for tool in rpc("tools/list")["result"]["tools"]})
+        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),12)
+        self.assertTrue({"vision_camera_health","vision_system_health","vision_recognition_metrics","vision_tracking_status"} <= {tool["name"] for tool in rpc("tools/list")["result"]["tools"]})
         out=rpc("tools/call",{"name":"vision_cameras","arguments":{}})
         self.assertFalse(out["result"]["isError"])
         self.assertIn("error",rpc("tools/call",{"name":"vision_config_apply"}))

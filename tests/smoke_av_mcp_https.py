@@ -65,7 +65,7 @@ def mcp_smoke(session, anonymous):
         code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":2,"method":"tools/list"},headers)
         check("MCP tools list",code,(200,))
         names=[t["name"] for t in json.loads(raw)["result"]["tools"]]
-        assert len(names)==9 and "vision_camera_health" in names
+        assert len(names)==12 and {"vision_camera_health","vision_system_health","vision_recognition_metrics","vision_tracking_status"} <= set(names)
         for name in names:
             code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":name,"arguments":{}}},headers)
             check("MCP tool "+name,code,(200,))

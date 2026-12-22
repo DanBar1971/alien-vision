@@ -21,6 +21,9 @@ MAX_BODY = 16384
 TOOLS = {
     "vision_status": "Estado do servidor, versão e contagem de câmaras; não é teste de precisão.",
     "vision_camera_health": "Saúde do fluxo de vídeo de todas as câmaras, independentemente da deteção de veículos; amostra e contadores agregados.",
+    "vision_system_health": "CPU, memória, GPU e armazenamento a partir de estatísticas recentes; sem caminhos ou processos privados.",
+    "vision_recognition_metrics": "Tempos e taxas nativas de processamento facial e OCR local; não são métricas de precisão.",
+    "vision_tracking_status": "Configuração agregada de zonas, distâncias e gravação; sem coordenadas nem validação física.",
     "vision_cameras": "FPS e estado da deteção por câmara, sem imagens ou URLs.",
     "vision_detection_settings": "Filtros, saúde atual e contagens agregadas de eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
     "vision_engines": "Tipos de detetor e tempos de inferência; não é benchmark.",
@@ -294,9 +297,67 @@ def read_diagnostic_mapping(reader):
         return {}
 
 
+def mapping(value):
+    return value if isinstance(value,dict) else {}
+
+
+def metric_number(value, *, percent=False):
+    """Parse only bounded numeric strings used by native stats, not free text."""
+    if isinstance(value,str):
+        if len(value)>32 or not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?"+(r"%?" if percent else ""),value):
+            return None
+        value=float(value.rstrip("%"))
+    value=number(value)
+    return value if value is not None and value>=0 and (not percent or value<=100) else None
+
+
+def system_health(stats,fresh):
+    sample=stats if fresh else {}
+    cpu=mapping(mapping(sample.get("cpu_usages")).get("frigate.full_system"))
+    storage=mapping(mapping(sample.get("service")).get("storage"))
+    volumes={}
+    for role,source in (("recordings","/media/frigate/recordings"),("clips","/media/frigate/clips"),("cache","/tmp/cache")):
+        row=mapping(storage.get(source))
+        volumes[role]={key+"_mib":metric_number(row.get(key)) for key in ("total","used","free")}
+    raw_gpus=mapping(sample.get("gpu_usages"))
+    gpus=[]
+    # No device identifiers, process IDs, mount paths or raw stats.
+    for row in list(raw_gpus.values())[:16]:
+        row=mapping(row)
+        vendor=row.get("vendor")
+        gpus.append({"vendor":vendor if vendor in ("intel","nvidia","amd","rockchip","rpi") else None,
+                     "gpu_percent":metric_number(row.get("gpu"),percent=True),
+                     "memory_percent":metric_number(row.get("mem"),percent=True)})
+    return {"cpu_percent":metric_number(cpu.get("cpu"),percent=True),
+            "memory_percent":metric_number(cpu.get("mem"),percent=True),
+            "storage":volumes,"gpus":gpus if fresh and isinstance(sample.get("gpu_usages"),dict) else None,
+            "gpu_scope_limited":len(raw_gpus)>16 if fresh and isinstance(sample.get("gpu_usages"),dict) else None,
+            "storage_volumes_may_share_device":True}
+
+
+def zone_configuration(camera):
+    zones=getattr(camera,"zones",None)
+    result={"configured_zones":None,"zones_with_four_positive_distances":None,
+            "zones_with_speed_threshold":None,"zone_scope_limited":None,
+            "record_enabled":boolean(getattr(getattr(camera,"record",None),"enabled",None))}
+    if not isinstance(zones,dict):
+        return result
+    distances_count=threshold_count=0
+    for zone in list(zones.values())[:256]:
+        distances=getattr(zone,"distances",None)
+        if isinstance(distances,(list,tuple)) and len(distances)==4 and all(
+                (metric_number(v) or 0)>0 for v in distances):
+            distances_count+=1
+        if (metric_number(getattr(zone,"speed_threshold",None)) or 0)>0:
+            threshold_count+=1
+    result.update(configured_zones=len(zones),zones_with_four_positive_distances=distances_count,
+                  zones_with_speed_threshold=threshold_count,zone_scope_limited=len(zones)>256)
+    return result
+
+
 def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None):
     stats = stats if isinstance(stats, dict) else {}
-    service = stats.get("service") or {}
+    service = mapping(stats.get("service"))
     stamp = number(service.get("last_updated"))
     fresh = stamp is not None and 0 <= time.time()-stamp <= 180
     cameras = config.cameras
@@ -305,6 +366,30 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                 "upstream_version": version(service.get("version")),
                 "uptime_s": number(service.get("uptime")), "camera_count": len(cameras),
                 "stats_fresh": fresh, "sample_at": stamp}
+    if name == "vision_system_health":
+        return {**system_health(stats,fresh),"stats_fresh":fresh,"sample_at":stamp,
+                "scope":"native_stats_snapshot","hardware_benchmark":False}
+    if name == "vision_recognition_metrics":
+        row=mapping(stats.get("embeddings")) if fresh else {}
+        return {"stats_fresh":fresh,"sample_at":stamp,
+                "face":{"enabled":boolean(config.face_recognition.enabled),
+                        "processing_ms":metric_number(row.get("face_recognition_speed")),
+                        "frames_per_second":metric_number(row.get("face_recognition"))},
+                "ocr":{"enabled":boolean(config.lpr.enabled),
+                       "processing_ms":metric_number(row.get("plate_recognition_speed")),
+                       "plates_per_second":metric_number(row.get("plate_recognition")),
+                       "plate_detector_ms":metric_number(row.get("yolov9_plate_detection_speed"))},
+                "precision_validated":False,"success_rate":None,"remote_metrics_available":False}
+    if name == "vision_tracking_status":
+        result=[]
+        for key,camera in list(sorted(cameras.items()))[:128]:
+            safe=label(key)
+            if safe is not None:
+                result.append({"camera":safe,"detect_enabled":boolean(camera.detect.enabled),
+                               **zone_configuration(camera)})
+        return {"cameras":result,"camera_count":len(cameras),"camera_scope_limited":len(result)!=len(cameras),
+                "speed_calibration_verified":False,"tracking_accuracy_verified":False,
+                "physical_zone_crossings_verified":False,"recording_continuity_verified":False}
     if name == "vision_cameras":
         result = []
         for key, c in list(sorted(cameras.items()))[:128]:
