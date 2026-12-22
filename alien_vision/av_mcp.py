@@ -21,7 +21,7 @@ MAX_BODY = 16384
 TOOLS = {
     "vision_status": "Estado do servidor, versão e contagem de câmaras; não é teste de precisão.",
     "vision_cameras": "FPS e estado da deteção por câmara, sem imagens ou URLs.",
-    "vision_detection_settings": "Filtros de veículos e resolução atualmente configurados; leitura apenas.",
+    "vision_detection_settings": "Filtros, saúde atual e contagens agregadas de eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
     "vision_engines": "Tipos de detetor e tempos de inferência; não é benchmark.",
     "vision_faces_status": "Estado da configuração facial local, sem nomes de pessoas, imagens ou identidades.",
     "vision_ocr_status": "Modo e autorização de encaminhamento OCR; sem matrículas ou eventos individuais.",
@@ -196,7 +196,59 @@ def area_fraction(value,width,height):
     return None
 
 
-def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None):
+MAX_VEHICLE_EVENTS=5000
+HISTORY_CLASSES=VEHICLE_CLASSES+("bike","vehicle","van")
+
+
+def read_vehicle_events(cameras, start, end):
+    """Fixed bounded local query; never retrieve IDs, media or recognition metadata."""
+    from frigate.models import Event
+    if not cameras:
+        return []
+    with Event._meta.database.connection_context():
+        return list(Event.select(Event.camera,Event.label,Event.has_snapshot,Event.has_clip)
+                    .where((Event.camera.in_(cameras))&(Event.label.in_(HISTORY_CLASSES))
+                           &(Event.start_time>=start)&(Event.start_time<end)&(Event.false_positive==False))
+                    .order_by(Event.start_time.desc()).limit(MAX_VEHICLE_EVENTS+1).dicts())
+
+
+def vehicle_history(cameras, reader, end):
+    """A retained-event sample is not a physical passage or a delivery receipt."""
+    start=end-86400
+    result={"available":False,"after":start,"before":end,"limited":None,
+            "row_limit":MAX_VEHICLE_EVENTS,"rows_sampled":None,
+            "scope":"retained_non_false_positive_vehicle_events_started_in_window",
+            "physical_passage_count":False,"sentinel_delivery_verified":False}
+    if reader is None:
+        return result,{}
+    try:
+        rows=reader(cameras,start,end)
+        if not isinstance(rows,list) or len(rows)>MAX_VEHICLE_EVENTS+1:
+            raise ValueError("Invalid history sample")
+        counts={key:{"events":0,"with_snapshot":0,"with_clip":0,"by_class":{}} for key in cameras}
+        for row in rows[:MAX_VEHICLE_EVENTS]:
+            if (not isinstance(row,dict) or row.get("camera") not in counts
+                    or row.get("label") not in HISTORY_CLASSES
+                    or type(row.get("has_snapshot")) is not bool
+                    or type(row.get("has_clip")) is not bool):
+                raise ValueError("Invalid history row")
+            item=counts[row["camera"]]
+            item["events"]+=1
+            item["with_snapshot"]+=int(row["has_snapshot"])
+            item["with_clip"]+=int(row["has_clip"])
+            cls=row["label"]
+            item["by_class"][cls]=item["by_class"].get(cls,0)+1
+        limited=len(rows)>MAX_VEHICLE_EVENTS
+        result.update(available=True,limited=limited,rows_sampled=min(len(rows),MAX_VEHICLE_EVENTS))
+        for item in counts.values():
+            item["complete_within_retained_scope"]=not limited
+        return result,counts
+    except Exception:
+        LOGGER.warning("ALIEN VISION MCP vehicle history unavailable")
+        return result,{}
+
+
+def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None):
     stats = stats if isinstance(stats, dict) else {}
     service = stats.get("service") or {}
     stamp = number(service.get("last_updated"))
@@ -220,6 +272,8 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
         return {"stats_fresh":fresh,"cameras":result,"camera_count":len(cameras)}
     if name == "vision_detection_settings":
         result = []
+        visible_keys=[key for key in sorted(cameras)[:128] if label(key) is not None]
+        history,counts=vehicle_history(visible_keys,vehicle_events,time.time())
         for key,c in list(sorted(cameras.items()))[:128]:
             safe = label(key)
             if safe is None:
@@ -236,9 +290,11 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "width":number(c.detect.width),"height":number(c.detect.height),
                            "fps":number(c.detect.fps),"tracked_vehicle_classes":tracked,
                            "filters":filters,
-                           "health":vehicle_health(c,(stats.get("cameras") or {}).get(key),fresh,tracked)})
+                           "health":vehicle_health(c,(stats.get("cameras") or {}).get(key),fresh,tracked),
+                           "retained_vehicle_events":counts.get(key)})
         return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
-                "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False}
+                "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False,
+                "vehicle_history":history,"camera_scope_limited":len(visible_keys)!=len(cameras)}
     if name == "vision_engines":
         result=[]
         for key,d in list(sorted(config.detectors.items()))[:16]:
