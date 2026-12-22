@@ -249,7 +249,8 @@ class TestMcp(unittest.TestCase):
         def rpc(method,params=None):
             return m.rpc({"jsonrpc":"2.0","id":1,"method":method,"params":params or {}},self.call)
         self.assertEqual(rpc("initialize",{"protocolVersion":"2025-11-25"})["result"]["protocolVersion"],"2025-11-25")
-        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),8)
+        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),9)
+        self.assertIn("vision_camera_health", {tool["name"] for tool in rpc("tools/list")["result"]["tools"]})
         out=rpc("tools/call",{"name":"vision_cameras","arguments":{}})
         self.assertFalse(out["result"]["isError"])
         self.assertIn("error",rpc("tools/call",{"name":"vision_config_apply"}))
