@@ -6,7 +6,7 @@
   const prefix=new URL("clips/faces/train/",root).pathname;
   const MAX=10000;
   let panel=null,host=null,rows=[],cursor=0,highlight=null,request=null,generation=0;
-  let mode="review";
+  let mode="review",loaded=false;
   const titles={review:"A rever primeiro",high:"Confiança elevada",unknown:"Pontuação ou formato desconhecido",all:"Todas as tentativas"};
   function parse(file){
     if(typeof file!=="string"||file.length>512||/[\/\\\x00-\x1f]/.test(file))return null;
@@ -25,7 +25,7 @@
     if(!Number.isFinite(threshold)||threshold<=0||threshold>1)throw Error("Limiar de reconhecimento indisponível.");
     const groups=new Map();
     for(const file of new Set(files)){
-      const sample=parse(file),key=sample?"event:"+sample.event:"invalid:"+file;
+      const sample=parse(file),event=sample?.event||(/^(\d+(?:\.\d+)?-[A-Za-z0-9_]+)-/.exec(file)||[])[1],key=event?"event:"+event:"invalid:"+file;
       if(!groups.has(key))groups.set(key,{files:[],samples:[],invalid:false});
       const group=groups.get(key);
       group.files.push(file);
@@ -47,6 +47,7 @@
   }
   function counts(){
     if(!panel)return;
+    if(!loaded){panel.querySelector("[data-next]").disabled=true;return;}
     const n=rows.length,high=rows.filter(r=>r.kind==="high").length,unknown=rows.filter(r=>r.kind==="unknown").length;
     panel.querySelector("[data-counts]").textContent=n+" grupos de tentativas · "+(n-high)+" a rever · "+high+" confiança elevada · "+unknown+" formato/pontuação desconhecido.";
     panel.querySelector("[data-next]").disabled=!currentRows().length;
@@ -86,7 +87,7 @@
     if(!panel||!route())return;
     if(request)request.abort();
     const local=panel,epoch=++generation,abort=new AbortController();
-    request=abort;rows=[];cursor=0;clearHighlight();
+    request=abort;loaded=false;rows=[];cursor=0;clearHighlight();
     local.querySelector("[data-counts]").textContent="";
     local.querySelector("[data-next]").disabled=true;
     local.querySelector("[data-status]").textContent="A consultar a fila existente…";
@@ -104,7 +105,7 @@
       const data=await get("api/faces");
       const next=summarize(data,config.face_recognition.recognition_threshold);
       if(epoch!==generation||panel!==local||!route())return;
-      rows=next;counts();
+      rows=next;loaded=true;counts();
       local.querySelector("[data-status]").textContent="Consulta de pontuações existentes. Confiança elevada não confirma uma identidade nem adiciona exemplos ao treino.";
     }catch{
       if(epoch!==generation||panel!==local||!route())return;
@@ -118,7 +119,7 @@
   }
   function remove(){
     generation++;
-    request?.abort();request=null;clearHighlight();rows=[];cursor=0;
+    request?.abort();request=null;clearHighlight();loaded=false;rows=[];cursor=0;
     panel?.remove();panel=null;host=null;
   }
   function mount(){
@@ -139,7 +140,8 @@
     sel.onchange=()=>{mode=sel.value;cursor=0;clearHighlight();counts();};
     panel.querySelector("[data-load]").onclick=load;
     panel.querySelector("[data-next]").onclick=locate;
-    panel.addEventListener("toggle",()=>{if(panel.open&&!rows.length&&!request)void load();});
+    const mounted=panel;
+    panel.addEventListener("toggle",()=>{if(panel!==mounted)return;if(!mounted.open){clearHighlight();return;}if(!loaded&&!request)void load();});
     host.prepend(panel);
   }
   const style=document.createElement("style");
