@@ -275,6 +275,22 @@ with sync_playwright() as p:
     assert detail["missing"]=="5000 px²" and detail["invalid"] is None
     assert "limiar mediano de confiança 80%" in detail["text"]
     assert "não regras históricas" in detail["text"]
+    state=page.evaluate("""()=>{
+      const c={enabled:true,detect:{enabled:true,fps:5},objects:{track:["car"]}};
+      const cfg={cameras:{Norte:c},mqtt:{stats_interval:60}};
+      const sample={camera_fps:5,process_fps:1,detection_fps:0};
+      const root=document.createElement("section");
+      currentSettings(root,"Norte",cfg,{service:{last_updated:Date.now()/1000-900},cameras:{Norte:{...sample,detection_enabled:false}}});
+      return {lag:cameraDetectionState(c,sample,true,cfg)[0],
+        idle:cameraDetectionState(c,{...sample,process_fps:5},true,cfg)[0],
+        stale:cameraDetectionState(c,{...sample,detection_enabled:false},false,cfg)[0],
+        detail:root.textContent};
+    }""")
+    assert state["lag"]=="Processamento abaixo da entrada"
+    assert state["idle"]=="A receber vídeo · sem inferência nesta amostra"
+    assert state["stale"]=="Estatísticas indisponíveis ou antigas"
+    assert "Estatísticas atuais indisponíveis ou antigas" in state["detail"]
+    assert "Entrada 5 FPS" not in state["detail"]
     assert requests[-1]["after"]==["1796999940"] and requests[-1]["before"]==["1797000060"]
     page.locator("#passage-result button").first.click()
     expect(page.locator("#facts")).to_contain_text("vehicle1")
