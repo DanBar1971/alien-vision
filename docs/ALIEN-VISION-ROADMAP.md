@@ -58,6 +58,13 @@ Trabalhos seguintes separados: diagnóstico do motor de deteção, biblioteca fa
 - Testes unitários de projeção/segurança e testes de navegador de autorização/revogação; teste HTTPS no contentor descartável incluído na futura compilação de distribuição. Nenhuma ativação em produção.
 - Fases seguintes: credenciais dedicadas com âmbito, auditoria, propostas validadas e aprovação explícita de alterações específicas, sem reutilizar credenciais de administrador nem expor terminal. Revisão facial continua supervisionada; o filtro de revisão não deve transformar uma pontuação de confiança em confirmação de identidade ou treino automático.
 
+### MCP VISION — segunda entrega (candidata, chave dedicada)
+
+- Chave de leitura aleatória, mostrada uma vez, validade de sete dias, digest SHA-256 guardado com permissões 0600. Rotação e desativação revogam a chave anterior. Geração exige sessão de administrador, CSRF e confirmação explícita.
+- A autenticação nativa aceita a chave somente no URI exato /api/alien-vision/mcp, sem query, sem prefixos de caminhos e sem papel admin. O endpoint revalida o mesmo token, autorização ativa e HTTPS; pedidos com Origin são recusados. Sem acesso a configurações nativas, imagens, matrículas, sessões de administrador ou manutenção.
+- Novo workflow de desenvolvimento independente da publicação compila um contentor Linux descartável, verifica limite de camadas e testa HTTPS com fixture desativada e rede isolada. Não publica assets, não usa chaves de assinatura e não instala em produção. A prova de integração continua pendente até concluir o workflow real.
+- Não se declara OAuth, acesso cloud ou ligação ChatGPT operacional. Uma chave de acesso é apenas a primeira etapa; o acesso remoto e as permissões de escrita continuam separados. Biblioteca facial e CLASSIFY permanecem no roadmap, sem treino automático de identidades.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
