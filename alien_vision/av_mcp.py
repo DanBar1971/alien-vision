@@ -35,7 +35,8 @@ def enabled():
             if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
                 return False
             data = f.read(129)
-        return len(data) <= 128 and json.loads(data) == {"enabled": True}
+        value = json.loads(data) if len(data) <= 128 else None
+        return isinstance(value, dict) and set(value) == {"enabled"} and value["enabled"] is True
     except (OSError, ValueError, TypeError):
         return False
 
