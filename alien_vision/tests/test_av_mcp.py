@@ -1,0 +1,99 @@
+"""MCP diagnostic contract, privacy projection and explicit opt-in regressions."""
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace as N
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import av_mcp as m
+
+
+class TestMcp(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path=Path(self.tmp.name)/"settings.json"
+        p=patch.object(m,"PATH",self.path)
+        p.start()
+        self.addCleanup(p.stop)
+        self.camera=N(enabled=True,detect=N(enabled=True,width=640,height=720,fps=5),
+                      objects=N(track=["car","person"],filters={"car":N(min_area=5000,max_area=100000,min_score=.5,threshold=.8)}),
+                      face_recognition=N(enabled=True),rtsp="rtsp://secret:password@example.invalid")
+        self.config=N(cameras={"Norte":self.camera},detectors={"coral":N(type="edgetpu")},
+                      face_recognition=N(enabled=True),lpr=N(enabled=True))
+        self.stats={"service":{"last_updated":time.time(),"version":"0.18.3","uptime":20},
+                    "cameras":{"Norte":{"camera_fps":5,"process_fps":5,"detection_fps":1,"skipped_fps":0,"url":"secret"}},
+                    "detectors":{"coral":{"inference_speed":12,"token":"secret"}}}
+
+    def call(self,name):
+        return m.diagnostics(name,self.config,self.stats,
+              registry=lambda:{"processing_mode":"B","servers":[{"key_configured":True,"token":"secret","ip":"192.168.1.9"}]},
+              dispatch=lambda:{"enabled":True,"standalone_confirmed":True,"cameras":["Norte"],"server":"192.168.1.9"},
+              update=lambda:{"available":True,"pending":True,"pending_age_s":240,"nonce":"secret","message":"secret"})
+
+    def test_enable_is_explicit_and_fail_closed(self):
+        self.assertFalse(m.enabled())
+        for body in ({},{"enabled":True},{"enabled":True,"confirmed":False},{"enabled":1,"confirmed":True},{"enabled":True,"confirmed":True,"scope":"write"}):
+            with self.assertRaises(ValueError): m.save_settings(body)
+        self.assertFalse(m.enabled())
+        m.save_settings({"enabled":True,"confirmed":True})
+        self.assertTrue(m.enabled())
+        self.assertEqual(self.path.stat().st_mode & 0o777,0o600)
+        m.save_settings({"enabled":False,"confirmed":True})
+        self.assertFalse(m.enabled())
+        self.path.write_text("invalid")
+        self.assertFalse(m.enabled())
+
+    def test_symlink_is_not_followed(self):
+        other=self.path.with_name("other")
+        other.write_text('{"enabled":true}')
+        self.path.symlink_to(other)
+        self.assertFalse(m.enabled())
+        m.save_settings({"enabled":False,"confirmed":True})
+        self.assertEqual(other.read_text(),'{"enabled":true}')
+
+    def test_diagnostics_are_allowlisted(self):
+        for name in m.TOOLS:
+            value=json.dumps(self.call(name))
+            for forbidden in ("secret","password","rtsp://","192.168.1.9","nonce","token"):
+                self.assertNotIn(forbidden,value)
+        self.assertEqual(self.call("vision_detection_settings")["cameras"][0]["filters"]["car"]["min_area"],5000)
+        self.assertEqual(self.call("vision_cameras")["cameras"][0]["camera_fps"],5)
+        self.assertEqual(self.call("vision_update_status")["pending_age_s"],240)
+        self.assertFalse(self.call("vision_nexo_status")["connection_tested"])
+        self.assertFalse(self.call("vision_faces_status")["remote_face_available"])
+
+    def test_stale_stats_are_not_current(self):
+        self.stats["service"]["last_updated"]-=900
+        row=self.call("vision_cameras")
+        self.assertFalse(row["stats_fresh"])
+        self.assertIsNone(row["cameras"][0]["camera_fps"])
+        self.assertIsNone(self.call("vision_engines")["detectors"][0]["inference_ms"])
+
+    def test_protocol_and_rejected_writes(self):
+        def rpc(method,params=None):
+            return m.rpc({"jsonrpc":"2.0","id":1,"method":method,"params":params or {}},self.call)
+        self.assertEqual(rpc("initialize",{"protocolVersion":"2025-11-25"})["result"]["protocolVersion"],"2025-11-25")
+        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),8)
+        out=rpc("tools/call",{"name":"vision_cameras","arguments":{}})
+        self.assertFalse(out["result"]["isError"])
+        self.assertIn("error",rpc("tools/call",{"name":"vision_config_apply"}))
+        self.assertIn("error",rpc("tools/call",{"name":"vision_cameras","arguments":{"url":"https://example.invalid"}}))
+        self.assertIn("error",rpc("tools/call",{"name":["vision_cameras"]}))
+        self.assertIsNone(m.rpc({"jsonrpc":"2.0","method":"notifications/initialized"},self.call))
+        self.assertIn("error",m.rpc([],self.call))
+
+    def test_errors_do_not_expose_exception_details(self):
+        def fail(name):
+            raise RuntimeError("secret token")
+        data=m.rpc({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"vision_status"}},fail)
+        self.assertTrue(data["result"]["isError"])
+        self.assertNotIn("secret",json.dumps(data))
+
+if __name__=="__main__":
+    unittest.main()
