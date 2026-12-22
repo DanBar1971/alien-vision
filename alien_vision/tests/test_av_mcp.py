@@ -57,6 +57,46 @@ class TestMcp(unittest.TestCase):
         m.save_settings({"enabled":False,"confirmed":True})
         self.assertEqual(other.read_text(),'{"enabled":true}')
 
+    def test_dedicated_key_lifecycle_and_exact_scope(self):
+        with self.assertRaises(ValueError):
+            m.rotate_key({"confirmed":True})
+        m.save_settings({"enabled":True,"confirmed":True})
+        with self.assertRaises(ValueError):
+            m.rotate_key({"confirmed":False})
+        issued=m.rotate_key({"confirmed":True})
+        token=issued["key"]
+        auth="Bearer "+token
+        self.assertTrue(issued["key_active"])
+        self.assertNotIn(token,self.path.read_text())
+        self.assertNotIn("key",m.settings())
+        self.assertNotIn("digest",m.settings())
+        self.assertEqual(self.path.stat().st_mode & 0o777,0o600)
+        for method in ("GET","POST"):
+            self.assertTrue(m.key_authorized(auth,m.KEY_URL,method))
+        for url in ("/api/config","/api/alien-vision/mcp/settings",
+                    "/api/alien-vision/mcp/key","/api/alien-vision/mcp/",
+                    "/api/alien-vision/mcp?other=1","/api/alien-vision/mcp/../update",
+                    "/clips/faces/train/example.webp",None):
+            self.assertFalse(m.key_authorized(auth,url,"POST"))
+        self.assertFalse(m.key_authorized(auth,m.KEY_URL,"PUT"))
+        self.assertFalse(m.key_authorized("Bearer avmcp_"+"x"*43,m.KEY_URL,"POST"))
+        with patch.object(m.time,"time",return_value=issued["key_expires_at"]):
+            self.assertFalse(m.key_authorized(auth,m.KEY_URL,"POST"))
+            self.assertFalse(m.settings()["key_active"])
+        new=m.rotate_key({"confirmed":True})["key"]
+        self.assertFalse(m.key_authorized(auth,m.KEY_URL,"POST"))
+        self.assertTrue(m.key_authorized("Bearer "+new,m.KEY_URL,"POST"))
+        m.save_settings({"enabled":False,"confirmed":True})
+        m.save_settings({"enabled":True,"confirmed":True})
+        self.assertFalse(m.key_authorized("Bearer "+new,m.KEY_URL,"POST"))
+
+    def test_malformed_key_record_fails_closed(self):
+        for record in ({"enabled":1},{"enabled":True,"digest":"bad","expires_at":9999999999},
+                       {"enabled":True,"digest":"a"*64,"expires_at":True}):
+            self.path.write_text(json.dumps(record))
+            self.assertFalse(m.enabled())
+            self.assertFalse(m.settings()["key_active"])
+
     def test_diagnostics_are_allowlisted(self):
         for name in m.TOOLS:
             value=json.dumps(self.call(name))
