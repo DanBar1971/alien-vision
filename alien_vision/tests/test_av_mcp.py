@@ -175,6 +175,44 @@ class TestMcp(unittest.TestCase):
         self.assertIsNone(m.area_fraction(-1,640,720))
         self.assertIsNone(m.area_fraction(float("nan"),640,720))
 
+    def test_retained_vehicle_history_is_aggregate_and_bounded(self):
+        def reader(cameras,start,end):
+            self.assertEqual(cameras,["Norte"])
+            self.assertEqual(end-start,86400)
+            return [{"camera":"Norte","label":"car","has_snapshot":True,"has_clip":False,
+                     "id":"not-exposed","sub_label":"private-plate"},
+                    {"camera":"Norte","label":"van","has_snapshot":False,"has_clip":True}]
+        result=m.diagnostics("vision_detection_settings",self.config,self.stats,vehicle_events=reader)
+        history=result["vehicle_history"]
+        self.assertTrue(history["available"])
+        self.assertFalse(history["limited"])
+        self.assertFalse(history["physical_passage_count"])
+        self.assertFalse(history["sentinel_delivery_verified"])
+        self.assertEqual(result["cameras"][0]["retained_vehicle_events"],
+                         {"events":2,"with_snapshot":1,"with_clip":1,"by_class":{"car":1,"van":1},
+                          "complete_within_retained_scope":True})
+        self.assertNotIn("private-plate",json.dumps(result))
+        self.assertNotIn("not-exposed",json.dumps(result))
+        with patch.object(m,"MAX_VEHICLE_EVENTS",1):
+            partial=m.diagnostics("vision_detection_settings",self.config,self.stats,vehicle_events=reader)
+            self.assertTrue(partial["vehicle_history"]["limited"])
+            self.assertFalse(partial["cameras"][0]["retained_vehicle_events"]["complete_within_retained_scope"])
+
+    def test_vehicle_history_zero_is_not_unavailable(self):
+        def run(reader):
+            return m.diagnostics("vision_detection_settings",self.config,self.stats,vehicle_events=reader)
+        empty=run(lambda *args:[])
+        self.assertTrue(empty["vehicle_history"]["available"])
+        self.assertEqual(empty["cameras"][0]["retained_vehicle_events"]["events"],0)
+        def fail(*args):
+            raise OSError("private path")
+        for reader in (None,fail,lambda *args:[{"camera":"Norte","label":"person","has_snapshot":True,"has_clip":True}],
+                       lambda *args:[{"camera":"Norte","label":"car","has_snapshot":None,"has_clip":True}]):
+            result=run(reader)
+            self.assertFalse(result["vehicle_history"]["available"])
+            self.assertIsNone(result["cameras"][0]["retained_vehicle_events"])
+            self.assertNotIn("private path",json.dumps(result))
+
     def test_stale_stats_are_not_current(self):
         self.stats["service"]["last_updated"]-=900
         row=self.call("vision_cameras")
