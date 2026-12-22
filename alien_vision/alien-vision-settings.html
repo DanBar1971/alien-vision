@@ -55,7 +55,7 @@ if(view==="mcp"){
    finally{busy=false;refresh();}
  }
  save.onclick=()=>{if(!save.disabled&&confirm(checkbox.checked?"Autorizar consultas MCP de administradores autenticados?":"Revogar autorização MCP?"))void mcpSettings(true);};
- window.avNavigationState=()=>({dirty:loaded&&checkbox.checked!==baseline?["Autorização MCP"]:[],busy});
+ window.avMcpNavigationState=()=>({dirty:loaded&&checkbox.checked!==baseline?["Autorização MCP"]:[],busy});
  void mcpSettings();
 }
 const avAutostart=$("av-monitor-autostart"),avAutostartStatus=$("av-monitor-autostart-status");
@@ -95,7 +95,7 @@ async function patrolLoad(){if(patrolBusy)return;if(patrolDirty&&!confirm("Desca
 $("patrol-reload").onclick=patrolLoad;
 $("patrol-save").onclick=async()=>{if(patrolBusy)return;if(visible(patrolRows).some(r=>r.profiles.day.enabled||r.profiles.night.enabled)&&!confirm(avStandalone?"Guardar perfis locais? A ronda fica desligada até a ativares no vídeo. Confirma sensores e presets.":"Autorizar movimento automático das câmaras selecionadas? Confirma que os presets estão corretos."))return;patrolBusy=true;patrolRender();try{const rows=visible(patrolRows).map(r=>({name:r.name,day:r.profiles.day,night:r.profiles.night,...(avStandalone?{mapping:r.mapping}:{})}));patrolRows=(await patrolRequest("PUT",{cameras:rows})).cameras;patrolSaved=patrolSnapshot();patrolDirty=false;$("patrol-status").textContent=avStandalone?"Perfis guardados. Liga a ronda no vídeo; não inicia automaticamente.":"Perfis guardados. Não é necessário reiniciar.";}catch(e){$("patrol-status").textContent=e.message;}finally{patrolBusy=false;patrolRender();}};
 async function patrolPause(camera,minutes){if(patrolBusy)return;patrolBusy=true;try{const d=await patrolRequest("POST",{camera,minutes});if(!patrolDirty){patrolRows=d.cameras;patrolSaved=patrolSnapshot();}else for(const r of patrolRows){const v=d.cameras.find(x=>x.name===r.name);if(v){r.status=v.status;r.paused_seconds=v.paused_seconds;}}$("patrol-status").textContent=minutes?"Pausa manual solicitada.":"Retoma solicitada.";}catch(e){$("patrol-status").textContent=e.message;}finally{patrolBusy=false;patrolRender();}}
-window.avNavigationState=()=>{const dirty=[];if(ptzSaved&&ptzSnapshot()!==ptzSaved)dirty.push("Inversão PTZ");if(lightSaved&&lightSnapshot()!==lightSaved)dirty.push("Iluminação");if(patrolSaved&&patrolSnapshot()!==patrolSaved)dirty.push("Rondas");return {dirty,busy:!!((busy||lightBusy||patrolBusy)&&dirty.length)}};
+window.avNavigationState=()=>{const mcp=window.avMcpNavigationState?.()||{dirty:[],busy:false};const dirty=[...mcp.dirty];if(ptzSaved&&ptzSnapshot()!==ptzSaved)dirty.push("Inversão PTZ");if(lightSaved&&lightSnapshot()!==lightSaved)dirty.push("Iluminação");if(patrolSaved&&patrolSnapshot()!==patrolSaved)dirty.push("Rondas");return {dirty,busy:mcp.busy||!!((busy||lightBusy||patrolBusy)&&dirty.length)}};
 if(!$("av-camera-ptz").hidden)load();if(!$("av-camera-lights").hidden)lightLoad();if(!$("patrol-section").hidden)patrolLoad();
 </script><script>
 (()=>{if(document.getElementById("camera-manager").hidden)return;const sel=document.getElementById("av-cm-camera"),btn=document.getElementById("av-cm-probe"),status=document.getElementById("av-cm-status"),out=document.getElementById("av-cm-result");
