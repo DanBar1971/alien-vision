@@ -168,6 +168,31 @@ class TestMcp(unittest.TestCase):
         self.camera.enabled=False
         self.assertEqual(health()["state"],"camera_disabled")
 
+    def test_stream_health_independent_of_vehicle_classes_and_detection(self):
+        self.camera.objects.track=["person"]
+        self.camera.detect.enabled=False
+        row=self.stats["cameras"]["Norte"]
+        row.update(camera_fps=5,process_fps=5,skipped_fps=0,stalls_last_hour=126,reconnects_last_hour=0)
+        def health():
+            result=self.call("vision_camera_health")
+            self.assertFalse(result["recording_continuity_verified"])
+            self.assertFalse(result["physical_root_cause_verified"])
+            return result["cameras"][0]
+        self.assertEqual(health()["state"],"recent_interruptions_reported")
+        self.assertEqual(health()["stalls_last_hour"],126)
+        row.update(camera_fps=6.8,process_fps=5.7,skipped_fps=1.1)
+        self.assertEqual(health()["state"],"frames_discarded")
+        row.update(camera_fps=0,process_fps=0)
+        self.assertEqual(health()["state"],"no_input")
+        row.update(camera_fps=5,process_fps=5,skipped_fps=0)
+        row.pop("stalls_last_hour")
+        row.pop("reconnects_last_hour")
+        self.assertIsNone(health()["stalls_last_hour"])
+        self.assertFalse(health()["historical_counters_available"])
+        self.stats["service"]["last_updated"]-=900
+        self.assertEqual(health()["state"],"stats_unavailable")
+        self.assertIsNone(health()["camera_fps"])
+
     def test_area_fractions_use_detection_resolution_only(self):
         self.assertAlmostEqual(m.area_fraction(5000,640,720),5000/(640*720),places=7)
         self.assertEqual(m.area_fraction(.25,None,None),.25)

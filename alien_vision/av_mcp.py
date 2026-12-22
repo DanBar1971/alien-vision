@@ -20,6 +20,7 @@ VERSIONS = ("2025-03-26", "2025-06-18", "2025-11-25")
 MAX_BODY = 16384
 TOOLS = {
     "vision_status": "Estado do servidor, versão e contagem de câmaras; não é teste de precisão.",
+    "vision_camera_health": "Saúde do fluxo de vídeo de todas as câmaras, independentemente da deteção de veículos; amostra e contadores agregados.",
     "vision_cameras": "FPS e estado da deteção por câmara, sem imagens ou URLs.",
     "vision_detection_settings": "Filtros, saúde atual e contagens agregadas de eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
     "vision_engines": "Tipos de detetor e tempos de inferência; não é benchmark.",
@@ -187,6 +188,41 @@ def vehicle_health(camera, sample, fresh, tracked):
             "reconnects_last_hour":fps_value(row.get("reconnects_last_hour"))}
 
 
+def stream_health(camera, sample, fresh):
+    """Do not hide stream failures behind object classes or disabled inference."""
+    row=sample if fresh and isinstance(sample,dict) else {}
+    target=fps_value(camera.detect.fps)
+    incoming,processing,skipped=(fps_value(row.get(k)) for k in ("camera_fps","process_fps","skipped_fps"))
+    stalls=fps_value(row.get("stalls_last_hour"))
+    reconnects=fps_value(row.get("reconnects_last_hour"))
+    if camera.enabled is False:
+        state="camera_disabled"
+    elif camera.enabled is not True:
+        state="configuration_unknown"
+    elif not row:
+        state="stats_unavailable"
+    elif incoming is None or processing is None:
+        state="fps_unknown"
+    elif incoming==0:
+        state="no_input"
+    elif processing==0:
+        state="no_processing"
+    elif target and incoming<target*.8:
+        state="input_below_target"
+    elif processing<incoming*.8:
+        state="processing_below_input"
+    elif skipped is not None and skipped>0:
+        state="frames_discarded"
+    elif (stalls or 0)>0 or (reconnects or 0)>0:
+        state="recent_interruptions_reported"
+    else:
+        state="video_observed"
+    return {"state":state,"stats_fresh":fresh,"target_fps":target,
+            "camera_fps":incoming,"process_fps":processing,"skipped_fps":skipped,
+            "stalls_last_hour":stalls,"reconnects_last_hour":reconnects,
+            "historical_counters_available":stalls is not None and reconnects is not None}
+
+
 def area_fraction(value,width,height):
     value=number(value)
     if value is None or value<0:return None
@@ -270,6 +306,18 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "detect_enabled":boolean(c.detect.enabled),
                            **{k:number(row.get(k)) for k in ("camera_fps","process_fps","detection_fps","skipped_fps")}})
         return {"stats_fresh":fresh,"cameras":result,"camera_count":len(cameras)}
+    if name == "vision_camera_health":
+        result=[]
+        for key,c in list(sorted(cameras.items()))[:128]:
+            safe=label(key)
+            if safe is None:
+                continue
+            result.append({"camera":safe,"detect_enabled":boolean(c.detect.enabled),
+                           **stream_health(c,(stats.get("cameras") or {}).get(key),fresh)})
+        return {"cameras":result,"camera_count":len(cameras),"stats_fresh":fresh,
+                "sample_at":stamp,"camera_scope_limited":len(result)!=len(cameras),
+                "recording_continuity_verified":False,"physical_root_cause_verified":False,
+                "counter_window":"reported_last_hour_not_verified_full_coverage"}
     if name == "vision_detection_settings":
         result = []
         visible_keys=[key for key in sorted(cameras)[:128] if label(key) is not None]
