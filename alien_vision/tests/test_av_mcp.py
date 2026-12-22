@@ -115,7 +115,7 @@ class TestMcp(unittest.TestCase):
                     continue
                 self.assertEqual(result.count(exact),1)
                 # End at the location closing brace, not the inner if block.
-                block=result.split(exact,1)[1].split("\\n        }",1)[0]
+                block=result.split(exact,1)[1].split(chr(10)+"        }",1)[0]
                 self.assertIn('if ($server_port != 8971) { return 403; }',block)
                 self.assertIn('if ($scheme != https) { return 403; }',block)
                 self.assertIn("include auth_request.conf;",block)
