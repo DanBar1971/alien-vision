@@ -839,15 +839,38 @@ def alien_vision_mcp_settings_save(request: AVRequest, body: dict = Body(...)):
     except OSError:
         return JSONResponse(status_code=503, content={"message":"Não foi possível guardar a autorização."})
 
-@router.get("/alien-vision/mcp", dependencies=[Depends(require_role(["admin"]))])
+@router.post("/alien-vision/mcp/key", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_mcp_key(request: AVRequest, body: dict = Body(...)):
+    if av_mcp_denied(request) or request.headers.get("x-csrf-token") != "1":
+        return JSONResponse(status_code=403, content={"message":"Authenticated Linux administrator and CSRF header required."})
+    try:
+        return JSONResponse(content=av_mcp.rotate_key(body), headers={"Cache-Control":"no-store"})
+    except ValueError:
+        return JSONResponse(status_code=400, content={"message":"MCP desativado ou pedido inválido."})
+    except OSError:
+        return JSONResponse(status_code=503, content={"message":"Não foi possível gerar a chave."})
+
+def av_mcp_rpc_denied(request):
+    if (av_environ.get("ALIEN_VISION_STANDALONE") != "1"
+            or not request.app.frigate_config.auth.enabled
+            or not av_mcp.enabled() or "origin" in request.headers):
+        return True
+    if request.headers.get("remote-role") == av_mcp.KEY_ROLE:
+        return (request.headers.get("remote-user") != av_mcp.KEY_ROLE
+                or request.headers.get("x-forwarded-proto") != "https"
+                or not av_mcp.key_authorized(request.headers.get("authorization"),
+                    request.headers.get("x-original-url"),request.method))
+    return av_mcp_denied(request)
+
+@router.get("/alien-vision/mcp")
 def alien_vision_mcp_stream(request: AVRequest):
-    if av_mcp_denied(request) or not av_mcp.enabled() or "origin" in request.headers:
+    if av_mcp_rpc_denied(request):
         return JSONResponse(status_code=403, content={"message":"MCP unavailable or not authorized."})
     return AVResponse(status_code=405, headers={"Allow":"POST","Cache-Control":"no-store"})
 
-@router.post("/alien-vision/mcp", dependencies=[Depends(require_role(["admin"]))])
+@router.post("/alien-vision/mcp")
 async def alien_vision_mcp_rpc(request: AVRequest):
-    if av_mcp_denied(request) or not av_mcp.enabled() or "origin" in request.headers:
+    if av_mcp_rpc_denied(request):
         return JSONResponse(status_code=403, content={"message":"MCP unavailable or not authorized."})
     if request.headers.get("content-type","").split(";")[0].strip().lower() != "application/json":
         return AVResponse(status_code=415)
