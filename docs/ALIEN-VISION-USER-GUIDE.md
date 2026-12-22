@@ -61,3 +61,41 @@ Em Manutenção → ALIEN UPDATE CENTER, procura uma release estável e assinada
 ALIEN VISION utiliza atualmente Frigate como motor de vídeo e deteção, go2rtc e FFmpeg. Os créditos e as licenças de terceiros permanecem aplicáveis. Para detalhes técnicos específicos do motor, consulta [a documentação upstream do Frigate](https://docs.frigate.video/).
 
 [Instalação e atualizações](ALIEN-UPDATE-CENTER.md) · [Publicação Linux](ALIEN-LINUX-AUTOMATIC-RELEASES.md)
+
+
+## CLASSIFY — preparar um plano de referências públicas
+
+No painel **Modelos de objetos**, abre **Preparar referências públicas · verificar plano**. O seletor recebe apenas um manifesto JSON local (até 256 KiB e 200 exemplos); funciona mesmo sem NEXO registado. Não descarrega ficheiros, não importa exemplos, não altera os modelos e não envia o manifesto ao servidor.
+
+O manifesto descreve **um modelo** de categoria car, truck, motorcycle, bicycle, dog, cat, bird, package ou other. Campos obrigatórios de cada exemplo: label (classe verdadeira verificada; null apenas para um desconhecido de validação), split (train ou validation), source_page, file_url (ficheiro original do Wikimedia Commons correspondente à página File:), author, license, license_url, sha256 (64 hexadecimais minúsculos), group (mesmo objeto/sessão/origem), reviewed (true após revisão humana), contains_people e readable_plate (false), reviewed_on (data ISO da revisão).
+
+Exemplo exclusivamente sintético de formato, **não é uma referência real, nem prova de licença ou hash**:
+
+```json
+{
+  "version": 1,
+  "model": "Tipos de veículos",
+  "category": "car",
+  "examples": [
+    {
+      "label": "furgão",
+      "split": "train",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Synthetic_example.jpg",
+      "file_url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Synthetic_example.jpg",
+      "author": "Autor fictício",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "group": "objeto-sessao-001",
+      "reviewed": true,
+      "contains_people": false,
+      "readable_plate": false,
+      "reviewed_on": "2025-01-01"
+    }
+  ]
+}
+```
+
+O verificador aceita nesta fase apenas os identificadores CC0-1.0, CC-BY-4.0 e CC-BY-SA-4.0 com o URL de licença correspondente. É uma lista conservadora de formatos admitidos, não uma verificação jurídica. Consulta a página de cada ficheiro, confirma a autoria e a licença aplicável, as obrigações de atribuição e de partilha quando aplicáveis, e calcula o hash sobre os bytes reais. Não declares que houve revisão se não a efetuaste. Não uses imagens de pessoas, rostos ou matrículas legíveis.
+
+São rejeitados hashes, páginas ou URLs repetidos e grupos declarados em ambos os conjuntos. Os avisos indicam classes sem cobertura em treino e validação, ou falta de desconhecidos. O verificador não compara visualmente fotografias: objetos repetidos com proveniência diferente ou quase duplicados podem escapar. A independência dos conjuntos tem de ser confirmada antes de treino. Uma estrutura válida não significa que o modelo esteja pronto. O importador de manifestos e a execução supervisionada no NEXO são etapas futuras.
