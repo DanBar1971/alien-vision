@@ -65,6 +65,13 @@ Trabalhos seguintes separados: diagnóstico do motor de deteção, biblioteca fa
 - Novo workflow de desenvolvimento independente da publicação compila um contentor Linux descartável, verifica limite de camadas e testa HTTPS com fixture desativada e rede isolada. Não publica assets, não usa chaves de assinatura e não instala em produção. A prova de integração continua pendente até concluir o workflow real.
 - Não se declara OAuth, acesso cloud ou ligação ChatGPT operacional. Uma chave de acesso é apenas a primeira etapa; o acesso remoto e as permissões de escrita continuam separados. Biblioteca facial e CLASSIFY permanecem no roadmap, sem treino automático de identidades.
 
+### Biblioteca facial — revisão prioritária (candidata)
+
+- A imagem Docker usa o frontend nativo pré-compilado. O novo asset av-face-review.js é copiado para a imagem e carregado pelo index.html, sem depender de alterações React não compiladas.
+- Na biblioteca facial existente, painel expansível de revisão: contagens por grupo de tentativas, filtros de prioridade/confiança elevada/formato desconhecido/todas e localização do próximo cartão nativo. A confiança elevada exige pontuações existentes válidas e coerentes no grupo, acima do limiar configurado. Formato ambíguo nunca é considerado confiança elevada.
+- Leitura local, apenas com sessão de administrador, sem pedidos de novas imagens, sem reconhecimento adicional, sem escrita, ocultação de cartões, alteração de seleções, confirmação ou treino automático. O utilizador continua a abrir e rever o cartão nativo.
+- Testes de navegador com dados sintéticos e verificação do asset empacotado. A integração visual com biblioteca real e a redução efetiva do tempo de revisão ainda exigem ensaio local. Motor facial remoto não implementado.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
