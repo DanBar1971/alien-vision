@@ -1,6 +1,7 @@
 """MCP diagnostic contract, privacy projection and explicit opt-in regressions."""
 import json
 import os
+import runpy
 import sys
 import tempfile
 import time
@@ -96,6 +97,34 @@ class TestMcp(unittest.TestCase):
             self.path.write_text(json.dumps(record))
             self.assertFalse(m.enabled())
             self.assertFalse(m.settings()["key_active"])
+
+    def test_nginx_exact_linux_routes_retain_tls_and_authentication(self):
+        root=Path(__file__).resolve().parents[2]
+        original=(root/"docker/main/rootfs/usr/local/nginx/conf/nginx.conf").read_text()
+        patch_script=root/"alien_vision/restrict_import.py"
+        nginx=Path(self.tmp.name)/"nginx.conf"
+        for standalone in ("1","0"):
+            nginx.write_text(original)
+            with patch("pathlib.Path",return_value=nginx),patch.dict(os.environ,{"ALIEN_VISION_STANDALONE":standalone}):
+                runpy.run_path(str(patch_script))
+            result=nginx.read_text()
+            for endpoint,limit in (("mcp","16k"),("mcp/settings","4k"),("mcp/key","4k")):
+                exact="location = /api/alien-vision/"+endpoint+" {"
+                if standalone=="0":
+                    self.assertNotIn(exact,result)
+                    continue
+                self.assertEqual(result.count(exact),1)
+                # End at the location closing brace, not the inner if block.
+                block=result.split(exact,1)[1].split("\\n        }",1)[0]
+                self.assertIn('if ($server_port != 8971) { return 403; }',block)
+                self.assertIn('if ($scheme != https) { return 403; }',block)
+                self.assertIn("include auth_request.conf;",block)
+                self.assertIn("client_max_body_size "+limit+";",block)
+                self.assertIn("proxy_pass http://frigate_api/alien-vision/"+endpoint+";",block)
+                self.assertIn("include proxy.conf;",block)
+                self.assertNotIn("auth_request off",block)
+            if standalone=="1":
+                self.assertIn("location ^~ /api/alien-vision/ { return 403; }",result)
 
     def test_diagnostics_are_allowlisted(self):
         for name in m.TOOLS:
