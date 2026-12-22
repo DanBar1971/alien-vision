@@ -72,6 +72,17 @@ Trabalhos seguintes separados: diagnóstico do motor de deteção, biblioteca fa
 - Leitura local, apenas com sessão de administrador, sem pedidos de novas imagens, sem reconhecimento adicional, sem escrita, ocultação de cartões, alteração de seleções, confirmação ou treino automático. O utilizador continua a abrir e rever o cartão nativo.
 - Testes de navegador com dados sintéticos e verificação do asset empacotado. A integração visual com biblioteca real e a redução efetiva do tempo de revisão ainda exigem ensaio local. Motor facial remoto não implementado.
 
+### DETECTION ENGINE — diagnóstico da cadeia de deteção (candidato)
+
+- A ferramenta de leitura vision_detection_settings do MCP mantém o contrato das oito ferramentas e passa a distinguir câmara desativada, deteção desativada, classes de veículos em falta, estatísticas indisponíveis, desativação em runtime, ausência de entrada ou processamento, entrada abaixo do alvo, processamento abaixo da entrada e vídeo ativo com ou sem inferência observada.
+- Mostra FPS, contadores de interrupções/reconexões quando fornecidos, resolução de deteção e área dos filtros em fração da imagem. O limite de aviso de 80% é uma heurística operacional, não um limiar de qualidade. Sem alterações aos limiares reais das câmaras.
+- Galeria e inspeção de passagem não utilizam estado de runtime antigo como evidência atual; apresentam separadamente ausência de inferência numa amostra e défice de processamento. Nenhuma conclusão sobre passagens físicas, precisão ou entrega Sentinel a partir destes números.
+- Testes unitários e de navegador sintéticos; validação física continua pendente. Próximo ensaio: confirmar passagens reais com intervalo conhecido, gravação, evento, Review e receção Sentinel pelo mesmo identificador, sem publicar imagens privadas.
+
+### CLASSIFY — protocolo de referências públicas (planeamento)
+
+A aprendizagem supervisionada de objetos deve ser independente da biblioteca de identidades. Antes de importar um exemplo, registar classe pretendida, origem, URL do ficheiro original e página de autoria/licença, autor, licença e versão, data de consulta, SHA-256 e grupo de proveniência. Admitir apenas imagens de objetos não biométricos com licença adequada à utilização e eventual redistribuição; excluir imagens com pessoas identificáveis, matrículas legíveis e licenças ambíguas. Não usar os rótulos automáticos de um modelo como verdade de treino. Revisão humana antes da inclusão. Separar treino e validação por objeto/sessão/origem, não por fotogramas do mesmo vídeo; rejeitar duplicados e quase duplicados. Medir resultados por classe e rejeição de desconhecidos com amostras independentes, mantendo contagens e incerteza. Comparar antes/depois com o mesmo conjunto de validação congelado e não promover resultados só por melhoria aparente no treino. O NEXO continua autónomo e inalterado; importador, armazenamento e integração de referências exigem trabalho separado, testes e autorização. Nenhuma imagem pública foi importada nesta etapa.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
