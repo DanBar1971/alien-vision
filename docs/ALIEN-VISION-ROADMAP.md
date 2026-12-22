@@ -50,6 +50,14 @@ Critérios: testar instalação limpa sem NEXO (incluindo primeiro arranque e pr
 
 Trabalhos seguintes separados: diagnóstico do motor de deteção, biblioteca facial com fila de treino distinta do reconhecimento e revisão humana, MCP VISION com permissões explícitas e auditoria, referências públicas licenciadas de objetos com validação independente. Sem aprendizagem automática de identidades faciais, envio de imagens privadas ou escrita remota não autorizada.
 
+### MCP VISION — primeira entrega (candidata, apenas leitura)
+
+- Serviço HTTP MCP em `/api/alien-vision/mcp`, integrado no HTTPS e na autenticação nativa Linux. Desativado inicialmente; administrador autoriza/revoga em Definições → Ligações opcionais → MCP — acesso de IA. Sem porta nova, sem exposição externa, sem HA/NEXO obrigatório.
+- Compatibilidade JSON-RPC com protocolos 2025-03-26, 2025-06-18 e 2025-11-25; não se declara compatibilidade com clientes remotos modernos antes do ensaio. Rejeita origens de browser e chamadas sem sessão administrativa. Não entregar a sessão administrativa a um serviço cloud. A ligação ChatGPT necessita de autorização dedicada e integração remota segura, ainda por implementar.
+- Oito ferramentas: saúde, câmaras, filtros atuais de deteção, motores, configuração facial agregada, OCR agregado, registo NEXO e fila de atualização. Sem imagens, credenciais, matrículas, nomes de pessoas, comandos, escrita de configuração ou pedidos de manutenção. Pontuação e telemetria não equivalem a prova de desempenho ou entrega de eventos.
+- Testes unitários de projeção/segurança e testes de navegador de autorização/revogação; teste HTTPS no contentor descartável incluído na futura compilação de distribuição. Nenhuma ativação em produção.
+- Fases seguintes: credenciais dedicadas com âmbito, auditoria, propostas validadas e aprovação explícita de alterações específicas, sem reutilizar credenciais de administrador nem expor terminal. Revisão facial continua supervisionada; o filtro de revisão não deve transformar uma pontuação de confiança em confirmação de identidade ou treino automático.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
