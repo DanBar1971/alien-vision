@@ -71,6 +71,14 @@ def mcp_smoke(session, anonymous):
             check("MCP tool "+name,code,(200,))
             result=json.loads(raw)["result"]
             assert result["isError"] is False, name
+            if name=="vision_detection_settings":
+                payload=json.loads(result["content"][0]["text"])
+                assert payload["vehicle_history"]["available"] is True, "Native retained event query failed"
+                assert payload["vehicle_history"]["limited"] is False
+                assert payload["vehicle_history"]["rows_sampled"]==0
+                assert payload["vehicle_history"]["physical_passage_count"] is False
+                assert payload["vehicle_history"]["sentinel_delivery_verified"] is False
+                assert payload["cameras"][0]["retained_vehicle_events"]["events"]==0
         code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"vision_config_apply"}},headers)
         check("MCP unknown tool refused",code,(200,))
         assert json.loads(raw)["error"]["code"]==-32602
