@@ -28,7 +28,8 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-update.html' '/opt/frigate/web/alien-vision-update.html' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-docs.html' '/opt/frigate/web/alien-vision-docs.html' ) \
     && ( cp -a --no-preserve=ownership '/av-build-context/av_mcp.py' '/opt/frigate/frigate/api/av_mcp.py' ) \
-    && ( python3 -m py_compile /opt/frigate/frigate/api/av_update.py /opt/frigate/frigate/api/av_mcp.py )
+    && ( python3 -m py_compile /opt/frigate/frigate/api/av_update.py /opt/frigate/frigate/api/av_mcp.py ) \
+    && ( python3 /av-build-context/patch_mcp_auth.py && python3 -m py_compile /opt/frigate/frigate/api/auth.py )
 
 # Batch 2: 12 original operations
 RUN --mount=type=bind,source=.,target=/av-build-context \
