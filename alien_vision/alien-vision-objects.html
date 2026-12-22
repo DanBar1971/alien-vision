@@ -4,13 +4,94 @@
 <header><div><small>ALIEN VISION · IA</small><h1>Inteligência · Modelos de objetos</h1></div><a id="native" href="./classification" target="_parent">Classificação nativa / Estados</a></header>
 <section><h2>1 · Ligação ao NEXO</h2><div class="row"><label>NEXO registado<select id="server"></select></label><button id="connect">Verificar ligação</button><button id="reload-servers" type="button">Recarregar servidores</button><a href="./alien-vision-agents.html" data-nexo-nav="agents">Configurar ligação NEXO</a></div><p id="status" role="status">A consultar…</p><p class="muted">Reutiliza a chave guardada no NEXO IA. No Acer ativa «Autorizar gestão e teste de objetos» e guarda. HTTP local não cifra as fotografias nem a chave. Usa apenas rede isolada ou túnel protegido.</p></section>
 <section><h2>2 · Modelos disponíveis</h2><div class="row"><button id="defaults" disabled>Adicionar modelos iniciais</button><button id="seed-all" class="primary" disabled>Importar e treinar todos</button><button id="refresh" disabled>Atualizar estado</button></div><p id="progress" role="status"></p><div id="models" class="models"></div><p class="muted">As referências públicas são descarregadas pelo Acer, com verificação da licença. O treino inicial não garante precisão. Portões e motas CTT necessitam de exemplos locais.</p></section>
-<section><h2>3 · Ensinar e testar</h2><div class="row"><label>Nome do modelo<input id="name" autocomplete="off" maxlength="60" placeholder="Tipos de veículos"></label><label>Categoria<select id="category"><option value="car">Automóvel</option><option value="truck">Camião</option><option value="motorcycle">Motociclo</option><option value="bicycle">Bicicleta</option><option value="dog">Cão</option><option value="cat">Gato</option><option value="bird">Ave</option><option value="package">Encomenda</option><option value="other">Outro objeto</option></select></label><label>Classe<input id="label" autocomplete="off" list="labels" maxlength="60"><datalist id="labels"></datalist></label></div><p>Escolhe fotografias autorizadas, já recortadas ao objeto (sem pessoas). O treino e o teste são executados no Acer. Um teste avulso mostra uma candidatura. Para registar uma validação independente, usa no NEXO uma imagem nova e indica a classe verdadeira ou «Desconhecido».</p><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple><img id="preview" alt="Primeiro exemplo" hidden><div class="row"><button id="add" disabled>Adicionar exemplos à classe</button><button id="seed" disabled>Importar exemplos públicos deste modelo</button><button id="train" disabled>Treinar modelo</button><button id="test" disabled>Testar primeira fotografia nova</button></div><p id="result" role="status"></p><details><summary>Fontes dos exemplos do modelo</summary><div id="sources"></div></details><p class="muted">Nesta versão, a aprendizagem e os testes são manuais. Não são enviados automaticamente eventos das câmaras nem alteradas as classificações nativas.</p></section></main>
+<section><h2>3 · Ensinar e testar</h2><div class="row"><label>Nome do modelo<input id="name" autocomplete="off" maxlength="60" placeholder="Tipos de veículos"></label><label>Categoria<select id="category"><option value="car">Automóvel</option><option value="truck">Camião</option><option value="motorcycle">Motociclo</option><option value="bicycle">Bicicleta</option><option value="dog">Cão</option><option value="cat">Gato</option><option value="bird">Ave</option><option value="package">Encomenda</option><option value="other">Outro objeto</option></select></label><label>Classe<input id="label" autocomplete="off" list="labels" maxlength="60"><datalist id="labels"></datalist></label></div><p>Escolhe fotografias autorizadas, já recortadas ao objeto (sem pessoas). O treino e o teste são executados no Acer. Um teste avulso mostra uma candidatura. Para registar uma validação independente, usa no NEXO uma imagem nova e indica a classe verdadeira ou «Desconhecido».</p><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple><img id="preview" alt="Primeiro exemplo" hidden><div class="row"><button id="add" disabled>Adicionar exemplos à classe</button><button id="seed" disabled>Importar exemplos públicos deste modelo</button><button id="train" disabled>Treinar modelo</button><button id="test" disabled>Testar primeira fotografia nova</button></div><p id="result" role="status"></p><details><summary>Fontes dos exemplos do modelo</summary><div id="sources"></div></details><details id="reference-plan"><summary>Preparar referências públicas · verificar plano</summary><p>Verifica localmente um manifesto JSON de referências de objetos do Wikimedia Commons, antes de qualquer importação. Separa treino e validação por origem e objeto. Não descarrega imagens, não envia dados ao NEXO e não treina modelos.</p><label>Manifesto JSON (até 256 KiB)<input id="reference-file" type="file" accept=".json,application/json"></label><p id="reference-status" role="status">Nenhum plano selecionado.</p><div id="reference-summary"></div><p class="muted">A verificação estrutural não comprova a licença, a autoria, a ausência de pessoas/matrículas, a autenticidade do SHA-256 ou a independência real das fotografias. Confirma estes elementos manualmente antes de aprovar exemplos. <a href="./alien-vision-docs.html" target="_parent">Documentação</a>.</p></details><p class="muted">Nesta versão, a aprendizagem e os testes são manuais. Não são enviados automaticamente eventos das câmaras nem alteradas as classificações nativas.</p></section></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 let data=null,busy=false,server="",generation=0;
 function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e;}
 function selected(){return data?.models.find(m=>m.name===$("name").value.trim());}
+// Offline reference plan preflight. No downloads, writes, recognition or training.
+// A declaration is not evidence that a source or licence has been verified.
+const REFERENCE_LICENSES=Object.freeze({
+ "CC0-1.0":"https://creativecommons.org/publicdomain/zero/1.0/",
+ "CC-BY-4.0":"https://creativecommons.org/licenses/by/4.0/",
+ "CC-BY-SA-4.0":"https://creativecommons.org/licenses/by-sa/4.0/"
+});
+const REFERENCE_CATEGORIES=new Set(["car","truck","motorcycle","bicycle","dog","cat","bird","package","other"]);
+function referenceText(v,max){return typeof v==="string"&&v.length>0&&v.length<=max&&v.trim()===v&&!/[\x00-\x1f\x7f]/.test(v);}
+function referenceKeys(v,keys){return !!v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));}
+function referenceUrl(value,host,prefix){
+ if(!referenceText(value,2048))return null;
+ try{
+  const u=new URL(value);
+  if(u.protocol!=="https:"||u.hostname!==host||u.username||u.password||u.port||u.search||u.hash||!u.pathname.startsWith(prefix)||u.pathname.length<=prefix.length)return null;
+  const decoded=decodeURIComponent(u.pathname).normalize("NFC");
+  if(/[\x00-\x1f\x7f\\]/.test(decoded)||decoded.split("/").some(x=>x===".."||x==="."))return null;
+  return host+decoded.replace(/ /g,"_");
+ }catch{return null;}
+}
+function referenceDate(value){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const d=new Date(value+"T00:00:00Z");
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value&&d.getTime()<=Date.now();
+}
+function verifyReferencePlan(plan){
+ const bad=message=>{throw Error(message);};
+ if(!referenceKeys(plan,["version","model","category","examples"])||plan.version!==1||!referenceText(plan.model,60)||!REFERENCE_CATEGORIES.has(plan.category)||!Array.isArray(plan.examples)||plan.examples.length<1||plan.examples.length>200)
+  bad("Manifesto inválido: versão 1, modelo, categoria de objeto e 1–200 exemplos.");
+ const fields=["label","split","source_page","file_url","author","license","license_url","sha256","group","reviewed","contains_people","readable_plate","reviewed_on"];
+ const hashes=new Set(),pages=new Set(),urls=new Set(),groups=new Map(),classes=new Map(),licenses=new Map();
+ let train=0,validation=0,unknown=0;
+ for(const [index,e] of plan.examples.entries()){
+  const reject=message=>bad("Exemplo "+(index+1)+": "+message);
+  if(!referenceKeys(e,fields))reject("campos em falta ou não admitidos.");
+  if(!["train","validation"].includes(e.split)||!(referenceText(e.label,60)||e.split==="validation"&&e.label===null))reject("classe ou conjunto inválido.");
+  if(e.reviewed!==true||e.contains_people!==false||e.readable_plate!==false||!referenceDate(e.reviewed_on))reject("falta revisão explícita, data válida ou declaração de ausência de pessoas e matrículas.");
+  if(!referenceText(e.author,200)||!Object.hasOwn(REFERENCE_LICENSES,e.license)||e.license_url!==REFERENCE_LICENSES[e.license])reject("autoria ou licença não admitida neste plano.");
+  const page=referenceUrl(e.source_page,"commons.wikimedia.org","/wiki/File:");
+  const file=referenceUrl(e.file_url,"upload.wikimedia.org","/wikipedia/commons/");
+  if(!page||!file||file.includes("/thumb/")||!/\.(jpe?g|png|webp)$/i.test(file))reject("usa a página File: e o URL HTTPS do ficheiro original Commons, sem parâmetros.");
+  if(typeof e.sha256!=="string"||!/^[a-f0-9]{64}$/.test(e.sha256)||!referenceText(e.group,120))reject("SHA-256 ou grupo de proveniência inválido.");
+  const group=e.group.normalize("NFKC").toLowerCase().replace(/\s+/g," ");
+  if(groups.has(group)&&groups.get(group)!==e.split)reject("grupo de proveniência partilhado entre treino e validação.");
+  if(hashes.has(e.sha256)||pages.has(page)||urls.has(file))reject("referência duplicada no manifesto.");
+  groups.set(group,e.split);hashes.add(e.sha256);pages.add(page);urls.add(file);
+  licenses.set(e.license,(licenses.get(e.license)||0)+1);
+  if(e.split==="train")train++;else validation++;
+  if(e.label===null){unknown++;continue;}
+  const label=e.label.normalize("NFKC").toLowerCase();
+  if(!classes.has(label))classes.set(label,{train:0,validation:0});
+  classes.get(label)[e.split]++;
+ }
+ const warnings=[];
+ if(!train)warnings.push("Sem exemplos de treino.");
+ if(!validation)warnings.push("Sem exemplos de validação.");
+ if(!unknown)warnings.push("Sem exemplos desconhecidos para avaliar rejeição.");
+ for(const counts of classes.values()){
+  if(!counts.train||!counts.validation){warnings.push("Há classes sem cobertura em treino e validação.");break;}
+ }
+ if(licenses.has("CC-BY-SA-4.0"))warnings.push("Referências CC BY-SA: verifica as obrigações de atribuição e partilha pela mesma licença quando aplicáveis.");
+ return {train,validation,unknown,groups:groups.size,classes:classes.size,warnings};
+}
+let referenceGeneration=0;
+$("reference-file").onchange=async()=>{
+ const gen=++referenceGeneration,root=$("reference-summary"),status=$("reference-status");
+ root.replaceChildren();
+ const file=$("reference-file").files[0];
+ status.textContent=file?"A verificar localmente…":"Nenhum plano selecionado.";
+ if(!file)return;
+ try{
+  if(file.size>256*1024)throw Error("Manifesto superior a 256 KiB.");
+  let data;
+  try{data=JSON.parse(await file.text());}catch{throw Error("JSON inválido.");}
+  const result=verifyReferencePlan(data);
+  if(gen!==referenceGeneration)return;
+  status.textContent="Estrutura válida · revisão humana e importação ainda pendentes.";
+  root.append(el("p","Treino: "+result.train+" · Validação: "+result.validation+" · Desconhecidos: "+result.unknown+" · Grupos de proveniência: "+result.groups+" · Classes: "+result.classes));
+  for(const warning of result.warnings)root.append(el("p",warning));
+ }catch(e){if(gen===referenceGeneration)status.textContent="Plano não aceite: "+e.message;}
+};
 function validationSummary(model){
  const lines=[],v=model.independent_validation;
  const n=model.readiness?.missing_minimum;
