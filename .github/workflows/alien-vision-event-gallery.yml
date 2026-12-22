@@ -12,6 +12,7 @@ on:
       - 'alien_vision/av-sidebar.js'
       - 'alien_vision/alien-vision-agents.html'
       - 'alien_vision/alien-vision-objects.html'
+      - 'alien_vision/test_reference_plan_browser.py'
       - 'alien_vision/av_objects.py'
       - 'alien_vision/test_settings_menu_browser.py'
       - 'alien_vision/alien-vision-settings.html'
@@ -48,4 +49,5 @@ jobs:
       - run: python alien_vision/test_mcp_settings_browser.py
       - run: node --check alien_vision/av-face-review.js
       - run: python alien_vision/test_face_review_browser.py
+      - run: python alien_vision/test_reference_plan_browser.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_mcp.py
