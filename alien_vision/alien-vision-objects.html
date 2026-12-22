@@ -4,7 +4,7 @@
 <header><div><small>ALIEN VISION · IA</small><h1>Inteligência · Modelos de objetos</h1></div><a id="native" href="./classification" target="_parent">Classificação nativa / Estados</a></header>
 <section><h2>1 · Ligação ao NEXO</h2><div class="row"><label>NEXO registado<select id="server"></select></label><button id="connect">Verificar ligação</button><button id="reload-servers" type="button">Recarregar servidores</button><a href="./alien-vision-agents.html" data-nexo-nav="agents">Configurar ligação NEXO</a></div><p id="status" role="status">A consultar…</p><p class="muted">Reutiliza a chave guardada no NEXO IA. No Acer ativa «Autorizar gestão e teste de objetos» e guarda. HTTP local não cifra as fotografias nem a chave. Usa apenas rede isolada ou túnel protegido.</p></section>
 <section><h2>2 · Modelos disponíveis</h2><div class="row"><button id="defaults" disabled>Adicionar modelos iniciais</button><button id="seed-all" class="primary" disabled>Importar e treinar todos</button><button id="refresh" disabled>Atualizar estado</button></div><p id="progress" role="status"></p><div id="models" class="models"></div><p class="muted">As referências públicas são descarregadas pelo Acer, com verificação da licença. O treino inicial não garante precisão. Portões e motas CTT necessitam de exemplos locais.</p></section>
-<section><h2>3 · Ensinar e testar</h2><div class="row"><label>Nome do modelo<input id="name" autocomplete="off" maxlength="60" placeholder="Tipos de veículos"></label><label>Categoria<select id="category"><option value="car">Automóvel</option><option value="truck">Camião</option><option value="motorcycle">Motociclo</option><option value="bicycle">Bicicleta</option><option value="dog">Cão</option><option value="cat">Gato</option><option value="bird">Ave</option><option value="package">Encomenda</option><option value="other">Outro objeto</option></select></label><label>Classe<input id="label" autocomplete="off" list="labels" maxlength="60"><datalist id="labels"></datalist></label></div><p>Escolhe fotografias autorizadas, já recortadas ao objeto (sem pessoas). O treino e o teste são executados no Acer. Um teste avulso mostra uma candidatura. Para registar uma validação independente, usa no NEXO uma imagem nova e indica a classe verdadeira ou «Desconhecido».</p><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple><img id="preview" alt="Primeiro exemplo" hidden><div class="row"><button id="add" disabled>Adicionar exemplos à classe</button><button id="seed" disabled>Importar exemplos públicos deste modelo</button><button id="train" disabled>Treinar modelo</button><button id="test" disabled>Testar primeira fotografia nova</button></div><p id="result" role="status"></p><details><summary>Fontes dos exemplos do modelo</summary><div id="sources"></div></details><details id="reference-plan"><summary>Preparar referências públicas · verificar plano</summary><p>Verifica localmente um manifesto JSON de referências de objetos do Wikimedia Commons, antes de qualquer importação. Separa treino e validação por origem e objeto. Não descarrega imagens, não envia dados ao NEXO e não treina modelos.</p><label>Manifesto JSON (até 256 KiB)<input id="reference-file" type="file" accept=".json,application/json"></label><p id="reference-status" role="status">Nenhum plano selecionado.</p><div id="reference-summary"></div><p class="muted">A verificação estrutural não comprova a licença, a autoria, a ausência de pessoas/matrículas, a autenticidade do SHA-256 ou a independência real das fotografias. Confirma estes elementos manualmente antes de aprovar exemplos. <a href="./alien-vision-docs.html" target="_parent">Documentação</a>.</p></details><p class="muted">Nesta versão, a aprendizagem e os testes são manuais. Não são enviados automaticamente eventos das câmaras nem alteradas as classificações nativas.</p></section></main>
+<section><h2>3 · Ensinar e testar</h2><div class="row"><label>Nome do modelo<input id="name" autocomplete="off" maxlength="60" placeholder="Tipos de veículos"></label><label>Categoria<select id="category"><option value="car">Automóvel</option><option value="truck">Camião</option><option value="motorcycle">Motociclo</option><option value="bicycle">Bicicleta</option><option value="dog">Cão</option><option value="cat">Gato</option><option value="bird">Ave</option><option value="package">Encomenda</option><option value="other">Outro objeto</option></select></label><label>Classe<input id="label" autocomplete="off" list="labels" maxlength="60"><datalist id="labels"></datalist></label></div><p>Escolhe fotografias autorizadas, já recortadas ao objeto (sem pessoas). O treino e o teste são executados no Acer. Um teste avulso mostra uma candidatura. Para registar uma validação independente, usa no NEXO uma imagem nova e indica a classe verdadeira ou «Desconhecido».</p><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple><img id="preview" alt="Primeiro exemplo" hidden><div class="row"><button id="add" disabled>Adicionar exemplos à classe</button><button id="seed" disabled>Importar exemplos públicos deste modelo</button><button id="train" disabled>Treinar modelo</button><button id="test" disabled>Testar primeira fotografia nova</button></div><p id="result" role="status"></p><details><summary>Fontes dos exemplos do modelo</summary><div id="sources"></div></details><details id="reference-plan"><summary>Preparar referências públicas · verificar plano</summary><p>Verifica localmente um manifesto JSON de referências de objetos do Wikimedia Commons, antes de qualquer importação. Separa treino e validação por origem e objeto. Não descarrega imagens, não envia dados ao NEXO e não treina modelos.</p><label>Manifesto JSON (até 256 KiB)<input id="reference-file" type="file" accept=".json,application/json"></label><p id="reference-status" role="status">Nenhum plano selecionado.</p><div id="reference-summary"></div><div id="reference-integrity" hidden><h3>Conferir ficheiros originais (opcional)</h3><p>Seleciona os ficheiros locais correspondentes ao manifesto. Compara os bytes por SHA-256, independentemente do nome. Até 200 ficheiros, 15 MiB por ficheiro e 256 MiB no total. Não abre nem envia as imagens.</p><label>Ficheiros originais<input id="reference-images" type="file" accept=".jpg,.jpeg,.png,.webp" multiple disabled></label><p id="reference-integrity-status" role="status">Nenhum ficheiro conferido.</p></div><p class="muted">A verificação estrutural e a correspondência SHA-256 não comprovam a licença, a autoria, o conteúdo visual, a ausência de pessoas/matrículas, a origem dos ficheiros ou a independência real das fotografias. Confirma estes elementos manualmente antes de aprovar exemplos. <a href="./alien-vision-docs.html" target="_parent">Documentação</a>.</p></details><p class="muted">Nesta versão, a aprendizagem e os testes são manuais. Não são enviados automaticamente eventos das câmaras nem alteradas as classificações nativas.</p></section></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -75,10 +75,57 @@ function verifyReferencePlan(plan){
  if(licenses.has("CC-BY-SA-4.0"))warnings.push("Referências CC BY-SA: verifica as obrigações de atribuição e partilha pela mesma licença quando aplicáveis.");
  return {train,validation,unknown,groups:groups.size,classes:classes.size,warnings};
 }
-let referenceGeneration=0;
+let referenceGeneration=0,integrityGeneration=0,referenceExpected=null;
+function resetReferenceIntegrity(){
+ integrityGeneration++;
+ referenceExpected=null;
+ $("reference-images").value="";
+ $("reference-images").disabled=true;
+ $("reference-integrity").hidden=true;
+ $("reference-integrity-status").textContent="Nenhum ficheiro conferido.";
+}
+// Compare bytes only, not the authenticity of metadata or visual content.
+async function verifyReferenceBytes(files,expected,stillCurrent){
+ if(!globalThis.crypto?.subtle||!globalThis.isSecureContext)throw Error("SHA-256 indisponível neste contexto. Usa HTTPS de confiança.");
+ if(files.length<1||files.length>200)throw Error("Seleciona entre 1 e 200 ficheiros.");
+ if(files.some(f=>!Number.isSafeInteger(f.size)||f.size<=0||f.size>15*1024*1024)||files.reduce((n,f)=>n+f.size,0)>256*1024*1024)
+  throw Error("Limite de tamanho excedido ou ficheiro vazio.");
+ const seen=new Set(),matched=new Set();
+ let unexpected=0,duplicates=0,train=0,validation=0;
+ for(const f of files){
+  if(!stillCurrent())return null;
+  const bytes=await f.arrayBuffer();
+  if(!stillCurrent())return null;
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  if(!stillCurrent())return null;
+  const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  if(seen.has(hash)){duplicates++;continue;}
+  seen.add(hash);
+  if(!expected.has(hash)){unexpected++;continue;}
+  matched.add(hash);
+  if(expected.get(hash)==="train")train++;else validation++;
+ }
+ return {matched:matched.size,missing:expected.size-matched.size,unexpected,duplicates,train,validation};
+}
+$("reference-images").onchange=async()=>{
+ const epoch=++integrityGeneration,expected=referenceExpected,status=$("reference-integrity-status"),files=[...$("reference-images").files];
+ if(!expected||!files.length){status.textContent="Nenhum ficheiro conferido.";return;}
+ const current=()=>epoch===integrityGeneration&&expected===referenceExpected;
+ status.textContent="A calcular SHA-256 localmente…";
+ try{
+  const result=await verifyReferenceBytes(files,expected,current);
+  if(!result||!current())return;
+  const complete=result.missing===0&&result.unexpected===0&&result.duplicates===0;
+  status.textContent=(complete?"Todos os hashes declarados correspondem aos ficheiros selecionados.":"Conferência incompleta ou com divergências.")+
+    " Correspondentes: "+result.matched+"/"+expected.size+" · Treino: "+result.train+" · Validação: "+result.validation+
+    " · Em falta: "+result.missing+" · Não previstos: "+result.unexpected+" · Duplicados: "+result.duplicates+
+    ". Não certifica origem, licença, conteúdo nem aprovação para treino.";
+ }catch(e){if(current())status.textContent="Conferência indisponível: "+e.message;}
+};
+
 $("reference-file").onchange=async()=>{
  const gen=++referenceGeneration,root=$("reference-summary"),status=$("reference-status");
- root.replaceChildren();
+ root.replaceChildren();resetReferenceIntegrity();
  const file=$("reference-file").files[0];
  status.textContent=file?"A verificar localmente…":"Nenhum plano selecionado.";
  if(!file)return;
@@ -88,6 +135,8 @@ $("reference-file").onchange=async()=>{
   try{data=JSON.parse(await file.text());}catch{throw Error("JSON inválido.");}
   const result=verifyReferencePlan(data);
   if(gen!==referenceGeneration)return;
+  referenceExpected=new Map(data.examples.map(e=>[e.sha256,e.split]));
+  $("reference-integrity").hidden=false;$("reference-images").disabled=false;
   status.textContent="Estrutura válida · revisão humana e importação ainda pendentes.";
   root.append(el("p","Treino: "+result.train+" · Validação: "+result.validation+" · Desconhecidos: "+result.unknown+" · Grupos de proveniência: "+result.groups+" · Classes: "+result.classes));
   for(const warning of result.warnings)root.append(el("p",warning));
