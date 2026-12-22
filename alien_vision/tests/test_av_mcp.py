@@ -137,6 +137,44 @@ class TestMcp(unittest.TestCase):
         self.assertFalse(self.call("vision_nexo_status")["connection_tested"])
         self.assertFalse(self.call("vision_faces_status")["remote_face_available"])
 
+    def test_vehicle_health_distinguishes_pipeline_states(self):
+        def health():
+            result=self.call("vision_detection_settings")
+            self.assertFalse(result["physical_detection_validated"])
+            return result["cameras"][0]["health"]
+        row=self.stats["cameras"]["Norte"]
+        row.update(camera_fps=5,process_fps=5,detection_fps=0)
+        self.assertEqual(health()["state"],"video_ok_no_inference_sample")
+        row["detection_fps"]=1
+        self.assertEqual(health()["state"],"video_ok_inference_observed")
+        row["process_fps"]=1
+        self.assertEqual(health()["state"],"processing_below_input")
+        row["process_fps"]=0
+        self.assertEqual(health()["state"],"no_processing")
+        row["camera_fps"]=0
+        self.assertEqual(health()["state"],"no_input")
+        row.update(camera_fps=2,process_fps=2)
+        self.assertEqual(health()["state"],"input_below_target")
+        row["detection_enabled"]=False
+        self.assertEqual(health()["state"],"runtime_detection_disabled")
+        self.stats["service"]["last_updated"]-=900
+        self.assertEqual(health()["state"],"stats_unavailable")
+        self.assertIsNone(health()["camera_fps"])
+        self.camera.detect.enabled=False
+        self.assertEqual(health()["state"],"detection_disabled")
+        self.camera.detect.enabled=True
+        self.camera.objects.track=["person"]
+        self.assertEqual(health()["state"],"no_vehicle_classes")
+        self.camera.enabled=False
+        self.assertEqual(health()["state"],"camera_disabled")
+
+    def test_area_fractions_use_detection_resolution_only(self):
+        self.assertAlmostEqual(m.area_fraction(5000,640,720),5000/(640*720),places=7)
+        self.assertEqual(m.area_fraction(.25,None,None),.25)
+        self.assertIsNone(m.area_fraction(5000,None,None))
+        self.assertIsNone(m.area_fraction(-1,640,720))
+        self.assertIsNone(m.area_fraction(float("nan"),640,720))
+
     def test_stale_stats_are_not_current(self):
         self.stats["service"]["last_updated"]-=900
         row=self.call("vision_cameras")
