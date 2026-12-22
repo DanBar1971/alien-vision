@@ -139,6 +139,63 @@ def version(value):
     return value if isinstance(value,str) and re.fullmatch(r"[0-9][A-Za-z0-9_.+-]{0,63}",value) else None
 
 
+VEHICLE_CLASSES = ("car","truck","bus","motorcycle","bicycle")
+def fps_value(value):
+    v=number(value)
+    return v if v is not None and v>=0 else None
+
+
+def vehicle_health(camera, sample, fresh, tracked):
+    """Current observation only. Idle inference is not a detection failure."""
+    row=sample if fresh and isinstance(sample,dict) else {}
+    target=fps_value(camera.detect.fps)
+    incoming,processing,inference=(fps_value(row.get(k)) for k in ("camera_fps","process_fps","detection_fps"))
+    skipped=fps_value(row.get("skipped_fps"))
+    runtime=row.get("detection_enabled")
+    if camera.enabled is False:
+        state="camera_disabled"
+    elif camera.detect.enabled is False:
+        state="detection_disabled"
+    elif camera.detect.enabled is not True:
+        state="configuration_unknown"
+    elif not tracked:
+        state="no_vehicle_classes"
+    elif not fresh or not row:
+        state="stats_unavailable"
+    elif runtime is False or type(runtime) is int and runtime==0:
+        state="runtime_detection_disabled"
+    elif incoming is None or processing is None:
+        state="fps_unknown"
+    elif incoming==0:
+        state="no_input"
+    elif processing==0:
+        state="no_processing"
+    elif target and incoming<target*.8:
+        state="input_below_target"
+    elif processing<incoming*.8:
+        state="processing_below_input"
+    elif inference is None:
+        state="inference_unknown"
+    elif inference==0:
+        state="video_ok_no_inference_sample"
+    else:
+        state="video_ok_inference_observed"
+    return {"state":state,"stats_fresh":fresh,"target_fps":target,
+            "camera_fps":incoming,"process_fps":processing,"detection_fps":inference,
+            "skipped_fps":skipped,
+            "stalls_last_hour":fps_value(row.get("stalls_last_hour")),
+            "reconnects_last_hour":fps_value(row.get("reconnects_last_hour"))}
+
+
+def area_fraction(value,width,height):
+    value=number(value)
+    if value is None or value<0:return None
+    if 0<value<1:return value
+    if type(width) is int and type(height) is int and width>0 and height>0:
+        return round(value/(width*height),8)
+    return None
+
+
 def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None):
     stats = stats if isinstance(stats, dict) else {}
     service = stats.get("service") or {}
@@ -168,15 +225,20 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             if safe is None:
                 continue
             filters = {}
-            for k in ("car","truck","bus","motorcycle","bicycle"):
+            tracked=[k for k in VEHICLE_CLASSES if k in c.objects.track]
+            for k in VEHICLE_CLASSES:
                 f = c.objects.filters.get(k)
                 if f is not None:
                     filters[k] = {x:number(getattr(f,x,None)) for x in ("min_area","max_area","min_score","threshold")}
+                    for bound in ("min_area","max_area"):
+                        filters[k][bound+"_fraction"]=area_fraction(getattr(f,bound,None),c.detect.width,c.detect.height)
             result.append({"camera":safe,"detect_enabled":boolean(c.detect.enabled),
                            "width":number(c.detect.width),"height":number(c.detect.height),
-                           "fps":number(c.detect.fps),"tracked_vehicle_classes":[k for k in ("car","truck","bus","motorcycle","bicycle") if k in c.objects.track],
-                           "filters":filters})
-        return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False}
+                           "fps":number(c.detect.fps),"tracked_vehicle_classes":tracked,
+                           "filters":filters,
+                           "health":vehicle_health(c,(stats.get("cameras") or {}).get(key),fresh,tracked)})
+        return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
+                "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False}
     if name == "vision_engines":
         result=[]
         for key,d in list(sorted(config.detectors.items()))[:16]:
