@@ -321,6 +321,44 @@ def neural_live_smoke(session,model="person-vehicle-bike-detection-2001",label="
                 os.killpg(server.pid,signal.SIGKILL);server.wait()
     check("Neural profile reset",request(session,HTTPS,profile,"PUT",{"reset":True},headers)[0],(200,))
 
+def mcp_smoke(session, anonymous):
+    endpoint="alien-vision/mcp"
+    settings=endpoint+"/settings"
+    headers={"Accept":"application/json, text/event-stream"}
+    browser={"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"}
+    init={"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"isolated-ci","version":"1"}}}
+    code,raw=request(session,HTTPS,settings)
+    check("MCP settings available",code,(200,))
+    assert json.loads(raw)["enabled"] is False
+    check("MCP default disabled",request(session,HTTPS,endpoint,"POST",init,headers)[0],(403,))
+    check("MCP permission without CSRF denied",request(session,HTTPS,settings,"PUT",{"enabled":True,"confirmed":True},{"Origin":browser["Origin"]})[0],(401,403))
+    check("MCP permission explicit opt-in",request(session,HTTPS,settings,"PUT",{"enabled":True,"confirmed":True},browser)[0],(200,))
+    try:
+        check("MCP anonymous denied when enabled",request(anonymous,HTTPS,endpoint,"POST",init,headers)[0],(401,403))
+        check("MCP internal unauthenticated denied",request(anonymous,HTTP,endpoint,"POST",init,headers)[0],(403,))
+        check("MCP origin denied",request(session,HTTPS,endpoint,"POST",init,{**headers,**browser})[0],(403,))
+        check("MCP no server stream",request(session,HTTPS,endpoint,headers=headers)[0],(405,))
+        code,raw=request(session,HTTPS,endpoint,"POST",init,headers)
+        check("MCP initialize",code,(200,))
+        assert json.loads(raw)["result"]["protocolVersion"]=="2025-11-25"
+        headers["MCP-Protocol-Version"]="2025-11-25"
+        code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":2,"method":"tools/list"},headers)
+        check("MCP tools list",code,(200,))
+        names=[t["name"] for t in json.loads(raw)["result"]["tools"]]
+        assert len(names)==8
+        for name in names:
+            code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":name,"arguments":{}}},headers)
+            check("MCP tool "+name,code,(200,))
+            result=json.loads(raw)["result"]
+            assert result["isError"] is False, name
+        code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"vision_config_apply"}},headers)
+        check("MCP unknown tool refused",code,(200,))
+        assert json.loads(raw)["error"]["code"]==-32602
+    finally:
+        check("MCP permission revoked",request(session,HTTPS,settings,"PUT",{"enabled":False,"confirmed":True},browser)[0],(200,))
+    check("MCP disabled after revoke",request(session,HTTPS,endpoint,"POST",init,headers)[0],(403,))
+
+
 anonymous = client()
 check("anonymous multiframe preview denied",request(anonymous, HTTPS, "alien-vision/plate-frames","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
 check("internal multiframe preview denied",request(anonymous, HTTP, "alien-vision/plate-frames","POST",{},{"X-CSRF-Token":"1"})[0],(403,))
@@ -380,6 +418,7 @@ for role in ("admin", "viewer"):
         assert json.loads(raw)["available"] is True
         assert "rf-detr-nano-coco" in json.loads(raw)["model_classes"]
         event_gallery_smoke(session)
+        mcp_smoke(session, anonymous)
         neural_job_smoke(session)
         neural_job_smoke(session,"rf-detr-nano-coco","car")
         neural_live_smoke(session,"rf-detr-nano-coco","car")
@@ -399,6 +438,8 @@ for role in ("admin", "viewer"):
         for path in ("camera-lab/ha-snapshot", "audio/voices", "audio/announce"):
             check("HA-only denied " + path, request(session, HTTPS, "alien-vision/" + path)[0], (403,))
     else:
+        check("viewer MCP authorization denied",request(session,HTTPS,"alien-vision/mcp/settings","PUT",{"enabled":True,"confirmed":True},{"X-CSRF-Token":"1"})[0],(401,403))
+        check("viewer MCP calls denied",request(session,HTTPS,"alien-vision/mcp","POST",{"jsonrpc":"2.0","id":1,"method":"tools/list"},{"Accept":"application/json, text/event-stream"})[0],(401,403))
         check("viewer multiframe preview denied",request(session, HTTPS, "alien-vision/plate-frames","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
         check("viewer object analysis denied",request(session, HTTPS, "alien-vision/objects","POST",{},{"X-CSRF-Token":"1"})[0],(401,403))
         check("viewer face settings denied", request(session, HTTPS, "alien-vision/face-hd", "PUT", {"cameras":[]}, {"X-CSRF-Token":"1"})[0], (401,403))
