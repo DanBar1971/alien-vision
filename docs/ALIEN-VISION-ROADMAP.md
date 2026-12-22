@@ -87,6 +87,10 @@ A aprendizagem supervisionada de objetos deve ser independente da biblioteca de 
 
 O painel de modelos de objetos inclui um verificador de manifesto JSON de referências Commons, sem download, envio, escrita, armazenamento ou treino. Verifica esquema, limites, declarações de revisão, licença admitida, correspondência do nome do ficheiro original e página, SHA-256 declarado, duplicados e separação dos grupos declarados entre treino e validação. Mostra contagens e avisos de cobertura, incluindo desconhecidos. Testes sintéticos de navegador verificam rejeições e ausência de pedidos adicionais de rede durante a validação. O verificador não autentica metadados, licença, bytes, conteúdo visual, quase duplicados ou independência real: todos continuam a exigir revisão humana. O importador e treino supervisionado no NEXO permanecem pendentes; NEXO 1.2.22 não foi alterado.
 
+### DETECTION ENGINE — evidência agregada de eventos via MCP (candidato)
+
+A ferramenta vision_detection_settings cruza a saúde atual da câmara com uma consulta local à base de dados de eventos nativos. Janela fixa de 24 horas, apenas eventos de classes de veículos iniciados na janela, retidos e não marcados como falso positivo. Consulta limitada a 5000 linhas mais uma para detetar truncamento e até 128 câmaras admitidas; as contagens parciais não são totais completos. Retorna contagens por classe e indicadores de fotografia/vídeo, sem IDs, matrículas, imagens, nomes de pessoas ou dados de eventos individuais. Uma consulta indisponível devolve estado desconhecido, não zero. Não mede passagens físicas, não confirma conteúdo dos ficheiros nem entrega Sentinel. Testes unitários sintéticos e verificação da consulta ORM nativa via HTTPS no contentor descartável incluídos; validação local e resultados da nova revisão ainda pendentes.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
