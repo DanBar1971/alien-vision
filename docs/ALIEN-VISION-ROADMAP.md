@@ -91,6 +91,10 @@ O painel de modelos de objetos inclui um verificador de manifesto JSON de refer�
 
 A ferramenta vision_detection_settings cruza a saúde atual da câmara com uma consulta local à base de dados de eventos nativos. Janela fixa de 24 horas, apenas eventos de classes de veículos iniciados na janela, retidos e não marcados como falso positivo. Consulta limitada a 5000 linhas mais uma para detetar truncamento e até 128 câmaras admitidas; as contagens parciais não são totais completos. Retorna contagens por classe e indicadores de fotografia/vídeo, sem IDs, matrículas, imagens, nomes de pessoas ou dados de eventos individuais. Uma consulta indisponível devolve estado desconhecido, não zero. Não mede passagens físicas, não confirma conteúdo dos ficheiros nem entrega Sentinel. Testes unitários sintéticos e verificação da consulta ORM nativa via HTTPS no contentor descartável incluídos; validação local e resultados da nova revisão ainda pendentes.
 
+### CLASSIFY — conferência de integridade local (candidato)
+
+**Conferência local dos ficheiros:** após aceitar a estrutura do manifesto, seleciona os ficheiros originais já obtidos legalmente. O browser calcula SHA-256 através de Web Crypto num contexto seguro, sem transferir dados. Limites: 200 ficheiros, 15 MiB por ficheiro e 256 MiB no lote. Compara os bytes com os hashes declarados; distingue correspondentes por treino/validação, referências em falta, ficheiros inesperados e duplicados no lote. Mudar o manifesto invalida a conferência anterior. O resultado não autentica a origem, licença, autoria, conteúdo visual, tipo de imagem ou independência dos objetos. Não importa nem treina. Testes usam exclusivamente bytes sintéticos; integração com NEXO requer autorização e implementação próprias.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.
