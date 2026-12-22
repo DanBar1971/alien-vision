@@ -47,7 +47,7 @@ def mcp_smoke(session, anonymous):
     headers={"Accept":"application/json, text/event-stream"}
     browser={"X-CSRF-Token":"1","Origin":"https://127.0.0.1:8971"}
     init={"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"isolated-ci","version":"1"}}}
-    code,raw=request(session,HTTPS,settings)
+    code,raw=request(session,HTTPS,settings,headers={"X-Cache-Bypass":"1"})
     check("MCP settings available",code,(200,))
     assert json.loads(raw)["enabled"] is False
     check("MCP default disabled",request(session,HTTPS,endpoint,"POST",init,headers)[0],(403,))
@@ -111,5 +111,12 @@ password="Aa1!"+secrets.token_urlsafe(24)
 check("create isolated MCP admin",request(anonymous,HTTP,"users","POST",{"username":username,"password":password,"role":"admin"},{"X-CSRF-Token":"1"})[0],(200,201))
 session=client()
 check("login isolated MCP admin",request(session,HTTPS,"login","POST",{"user":username,"password":password},{"X-CSRF-Token":"1"})[0],(200,))
+# Distinguish a native login/session failure from the extension guard.
+code,raw=request(session,HTTPS,"profile",headers={"X-Cache-Bypass":"1"})
+check("Native authenticated profile",code,(200,))
+profile=json.loads(raw)
+assert profile.get("role")=="admin", "Native profile is not admin"
+assert profile.get("username")==username, "Native profile does not match test account"
+check("Existing native-admin VISION settings",request(session,HTTPS,"alien-vision/agents",headers={"X-Cache-Bypass":"1"})[0],(200,))
 mcp_smoke(session,anonymous)
 print("ISOLATED MCP HTTPS SMOKE OK")
