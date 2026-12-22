@@ -815,6 +815,89 @@ def alien_vision_update_post(request: AVRequest, body: dict = Body(...)):
         return JSONResponse(status_code=409,content={"message":"Operação indisponível, ocupada ou não autorizada pelo anfitrião."})
 
 
+# Native-admin, opt-in MCP transport; no new port or authentication bypass.
+from frigate.api import av_mcp
+from fastapi.responses import Response as AVResponse
+
+def av_mcp_denied(request):
+    return av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request)
+
+@router.get("/alien-vision/mcp/settings", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_mcp_settings(request: AVRequest):
+    if av_mcp_denied(request):
+        return JSONResponse(status_code=403, content={"message":"Authenticated Linux administrator required."})
+    return JSONResponse(content=av_mcp.settings(), headers={"Cache-Control":"no-store"})
+
+@router.put("/alien-vision/mcp/settings", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_mcp_settings_save(request: AVRequest, body: dict = Body(...)):
+    if av_mcp_denied(request) or request.headers.get("x-csrf-token") != "1":
+        return JSONResponse(status_code=403, content={"message":"Authenticated Linux administrator and CSRF header required."})
+    try:
+        return JSONResponse(content=av_mcp.save_settings(body), headers={"Cache-Control":"no-store"})
+    except ValueError:
+        return JSONResponse(status_code=400, content={"message":"Pedido inválido."})
+    except OSError:
+        return JSONResponse(status_code=503, content={"message":"Não foi possível guardar a autorização."})
+
+@router.post("/alien-vision/mcp/key", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_mcp_key(request: AVRequest, body: dict = Body(...)):
+    if av_mcp_denied(request) or request.headers.get("x-csrf-token") != "1":
+        return JSONResponse(status_code=403, content={"message":"Authenticated Linux administrator and CSRF header required."})
+    try:
+        return JSONResponse(content=av_mcp.rotate_key(body), headers={"Cache-Control":"no-store"})
+    except ValueError:
+        return JSONResponse(status_code=400, content={"message":"MCP desativado ou pedido inválido."})
+    except OSError:
+        return JSONResponse(status_code=503, content={"message":"Não foi possível gerar a chave."})
+
+def av_mcp_rpc_denied(request):
+    if (av_environ.get("ALIEN_VISION_STANDALONE") != "1"
+            or not request.app.frigate_config.auth.enabled
+            or not av_mcp.enabled() or "origin" in request.headers):
+        return True
+    if request.headers.get("remote-role") == av_mcp.KEY_ROLE:
+        return (request.headers.get("remote-user") != av_mcp.KEY_ROLE
+                or request.headers.get("x-forwarded-proto") != "https"
+                or not av_mcp.key_authorized(request.headers.get("authorization"),
+                    request.headers.get("x-original-url"),request.method))
+    return av_mcp_denied(request)
+
+@router.get("/alien-vision/mcp")
+def alien_vision_mcp_stream(request: AVRequest):
+    if av_mcp_rpc_denied(request):
+        return JSONResponse(status_code=403, content={"message":"MCP unavailable or not authorized."})
+    return AVResponse(status_code=405, headers={"Allow":"POST","Cache-Control":"no-store"})
+
+@router.post("/alien-vision/mcp")
+async def alien_vision_mcp_rpc(request: AVRequest):
+    if av_mcp_rpc_denied(request):
+        return JSONResponse(status_code=403, content={"message":"MCP unavailable or not authorized."})
+    if request.headers.get("content-type","").split(";")[0].strip().lower() != "application/json":
+        return AVResponse(status_code=415)
+    accept=request.headers.get("accept","")
+    if not all(t in accept.lower() for t in ("application/json","text/event-stream")):
+        return AVResponse(status_code=406)
+    protocol=request.headers.get("mcp-protocol-version","2025-03-26")
+    if protocol not in av_mcp.VERSIONS:
+        return AVResponse(status_code=400)
+    raw=bytearray()
+    try:
+        async for part in request.stream():
+            if len(raw)+len(part)>av_mcp.MAX_BODY:
+                return AVResponse(status_code=413)
+            raw.extend(part)
+        body=json.loads(raw)
+    except (ValueError,TypeError):
+        return JSONResponse(status_code=400,content={"jsonrpc":"2.0","id":None,"error":{"code":-32700,"message":"Parse error"}})
+    def run(name):
+        return av_mcp.diagnostics(name,request.app.frigate_config,request.app.stats_emitter.get_latest_stats(),
+                                  registry=av_read_agents,dispatch=__import__("frigate.api.av_dispatch",fromlist=["config"]).config,
+                                  update=av_update_status,vehicle_events=av_mcp.read_vehicle_events)
+    result=await asyncio.to_thread(av_mcp.rpc,body,run,protocol)
+    if result is None:
+        return AVResponse(status_code=202,headers={"Cache-Control":"no-store"})
+    return JSONResponse(content=result,headers={"Cache-Control":"no-store"})
+
 from frigate.api.av_face_settings import inventory as av_face_inventory, save as av_face_save
 
 @router.get("/alien-vision/face-hd", dependencies=[Depends(require_role(["admin"]))])

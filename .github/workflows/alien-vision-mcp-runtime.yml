@@ -1,0 +1,72 @@
+name: ALIEN VISION MCP development runtime
+on:
+  pull_request:
+    branches: [alien-vision-linux-release]
+    paths:
+      - 'alien_vision/av_mcp.py'
+      - 'alien_vision/patch_mcp_auth.py'
+      - 'alien_vision/import_endpoint.py'
+      - 'alien_vision/Dockerfile'
+      - 'alien_vision/config.yaml'
+      - 'tests/smoke_av_mcp_https.py'
+      - '.github/workflows/alien-vision-mcp-runtime.yml'
+permissions:
+  contents: read
+concurrency:
+  group: av-mcp-development-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  mcp-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read candidate version
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          version=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' alien_vision/config.yaml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'AV_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
+      - name: Build disposable development image only
+        run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=1 -t alien-vision-ci:${AV_VERSION} alien_vision
+      - name: Verify native face-review asset is packaged
+        run: |
+          docker run --rm --network none --entrypoint python3 "alien-vision-ci:$AV_VERSION" -c 'from pathlib import Path; root=Path("/opt/frigate/web"); assert (root/"assets/av-face-review-01119.js").is_file(); assert (root/"index.html").read_text().count("/BASE_PATH/assets/av-face-review-01119.js")==1'
+      - name: Check layer budget
+        run: |
+          set -Eeuo pipefail
+          count=$(docker image inspect "alien-vision-ci:$AV_VERSION" --format '{{len .RootFS.Layers}}')
+          [[ "$count" =~ ^[0-9]+$ && "$count" -le 100 ]]
+      - name: Isolated MCP HTTPS authentication smoke
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          work=$(mktemp -d)
+          mkdir "$work/config" "$work/media" "$work/tls"
+          cp tests/fixtures/av-linux-smoke.yaml "$work/config/config.yml"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=av-smoke' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$work/tls/privkey.pem" -out "$work/tls/fullchain.pem" >/dev/null 2>&1
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            docker rm -f av-ci-smoke >/dev/null 2>&1 || true
+            # The disposable container creates root-owned files in this unique temp directory.
+            if ! sudo rm -rf -- "$work"; then
+              echo "Failed to clean isolated CI directory" >&2
+              if [[ "$rc" == 0 ]]; then rc=1; fi
+            fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          docker run -d --name av-ci-smoke --network none --restart no --shm-size 256m --cpus=1.5 --tmpfs /tmp/cache:size=536870912 --mount "type=bind,src=$work/config,dst=/config" --mount "type=bind,src=$work/media,dst=/av_media" --mount "type=bind,src=$work/tls,dst=/etc/letsencrypt/live/frigate,readonly" alien-vision-ci:${AV_VERSION}
+          healthy=0
+          for i in $(seq 1 120); do
+            state=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' av-ci-smoke)
+            if [[ "$state" == healthy ]]; then healthy=1; break; fi
+            if [[ "$state" == exited || "$state" == dead ]]; then break; fi
+            sleep 2
+          done
+          if [[ "$healthy" != 1 ]]; then echo "Isolated candidate not healthy"; exit 1; fi
+          timeout 360 docker exec -i av-ci-smoke python3 - < tests/smoke_av_mcp_https.py

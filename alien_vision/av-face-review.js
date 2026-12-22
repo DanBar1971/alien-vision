@@ -1,0 +1,158 @@
+/* Prioritize existing local face-training attempts. No recognition, training or writes. */
+(() => {
+  "use strict";
+  const root=new URL("../",document.currentScript.src);
+  const route=()=>location.pathname.replace(/\/$/,"")===new URL("faces",root).pathname.replace(/\/$/,"");
+  const prefix=new URL("clips/faces/train/",root).pathname;
+  const MAX=10000;
+  let panel=null,host=null,rows=[],cursor=0,highlight=null,request=null,generation=0;
+  let mode="review",loaded=false;
+  const titles={review:"A rever primeiro",high:"Confiança elevada",unknown:"Pontuação ou formato desconhecido",all:"Todas as tentativas"};
+  function parse(file){
+    if(typeof file!=="string"||file.length>512||/[\/\\\x00-\x1f]/.test(file))return null;
+    // Match the native existing event-id/timestamp/candidate/score filename format.
+    // Unknown or ambiguous formats remain in the review queue, never high confidence.
+    const m=/^(\d+(?:\.\d+)?-[A-Za-z0-9_]+)-(\d+(?:\.\d+)?)-([^-]+)-(\d+(?:\.\d+)?)\.(webp|png|jpe?g)$/i.exec(file);
+    if(!m)return null;
+    const score=Number(m[4]),stamp=Number(m[2]);
+    if(!Number.isFinite(score)||score<0||score>1||!Number.isFinite(stamp)||stamp<=0)return null;
+    return {event:m[1],stamp,candidate:m[3],score};
+  }
+  function summarize(data,threshold){
+    if(!data||typeof data!=="object"||Array.isArray(data))throw Error("Biblioteca indisponível.");
+    const files=data.train===undefined?[]:data.train;
+    if(!Array.isArray(files)||files.length>MAX||files.some(f=>typeof f!=="string"))throw Error("Fila indisponível ou demasiado extensa; não foram calculadas contagens parciais.");
+    if(!Number.isFinite(threshold)||threshold<=0||threshold>1)throw Error("Limiar de reconhecimento indisponível.");
+    const groups=new Map();
+    for(const file of new Set(files)){
+      const sample=parse(file),event=sample?.event||(/^(\d+(?:\.\d+)?-[A-Za-z0-9_]+)-/.exec(file)||[])[1],key=event?"event:"+event:"invalid:"+file;
+      if(!groups.has(key))groups.set(key,{files:[],samples:[],invalid:false});
+      const group=groups.get(key);
+      group.files.push(file);
+      if(sample)group.samples.push(sample);else group.invalid=true;
+    }
+    return [...groups.values()].map(g=>{
+      const scores=g.samples.map(s=>s.score),names=new Set(g.samples.map(s=>s.candidate));
+      const known=g.samples.every(s=>!["unknown","none",""].includes(s.candidate.toLowerCase()));
+      const high=!g.invalid&&scores.length>0&&known&&names.size===1&&scores.every(s=>s>=threshold);
+      return {files:g.files,kind:g.invalid?"unknown":high?"high":"review",
+              stamp:g.samples.length?Math.max(...g.samples.map(s=>s.stamp)):0};
+    }).sort((a,b)=>b.stamp-a.stamp);
+  }
+  function clearHighlight(){
+    if(highlight){highlight.classList.remove("av-face-review-highlight");highlight=null;}
+  }
+  function currentRows(){
+    return rows.filter(r=>mode==="all"||mode==="review"&&r.kind!=="high"||r.kind===mode);
+  }
+  function counts(){
+    if(!panel)return;
+    if(!loaded){panel.querySelector("[data-next]").disabled=true;return;}
+    const n=rows.length,high=rows.filter(r=>r.kind==="high").length,unknown=rows.filter(r=>r.kind==="unknown").length;
+    panel.querySelector("[data-counts]").textContent=n+" grupos de tentativas · "+(n-high)+" a rever · "+high+" confiança elevada · "+unknown+" formato/pontuação desconhecido.";
+    panel.querySelector("[data-next]").disabled=!currentRows().length;
+  }
+  function locate(){
+    clearHighlight();
+    if(!host||!panel)return;
+    const selected=currentRows();
+    if(!selected.length)return;
+    // Only locate an already-rendered native training card. Never hide cards,
+    // click on them, change native selections, open images or alter training.
+    const imgs=[...host.querySelectorAll("img[src]")].filter(img=>img.getClientRects().length);
+    const existing=new Map();
+    for(const img of imgs){
+      try{
+        const u=new URL(img.src,location.href);
+        if(u.origin===root.origin&&u.pathname.startsWith(prefix)){
+          const name=decodeURIComponent(u.pathname.slice(prefix.length));
+          if(!existing.has(name))existing.set(name,img);
+        }
+      }catch{}
+    }
+    for(let i=0;i<selected.length;i++){
+      const index=(cursor+i)%selected.length;
+      const img=selected[index].files.map(file=>existing.get(file)).find(Boolean);
+      if(!img)continue;
+      cursor=(index+1)%selected.length;
+      highlight=img.parentElement;
+      highlight.classList.add("av-face-review-highlight");
+      highlight.scrollIntoView({block:"center",inline:"nearest",behavior:"auto"});
+      panel.querySelector("[data-status]").textContent="Grupo localizado ("+(index+1)+"/"+selected.length+"). Abre o cartão nativo se quiseres rever.";
+      return;
+    }
+    panel.querySelector("[data-status]").textContent="Nenhum cartão correspondente visível. Seleciona o separador de treino nativo e atualiza a fila.";
+  }
+  async function load(){
+    if(!panel||!route())return;
+    if(request)request.abort();
+    const local=panel,epoch=++generation,abort=new AbortController();
+    request=abort;loaded=false;rows=[];cursor=0;clearHighlight();
+    local.querySelector("[data-counts]").textContent="";
+    local.querySelector("[data-next]").disabled=true;
+    local.querySelector("[data-status]").textContent="A consultar a fila existente…";
+    const get=async path=>{
+      const res=await fetch(new URL(path,root),{credentials:"same-origin",cache:"no-store",headers:{"X-Cache-Bypass":"1"},signal:abort.signal});
+      if(!res.ok)throw Error("Consulta indisponível.");
+      return res.json();
+    };
+    const timer=setTimeout(()=>abort.abort(),8000);
+    try{
+      const profile=await get("api/profile");
+      if(profile?.role!=="admin")throw Error("Sessão de administrador necessária.");
+      const config=await get("api/config");
+      if(config?.face_recognition?.enabled!==true)throw Error("Reconhecimento facial local desativado.");
+      const data=await get("api/faces");
+      const next=summarize(data,config.face_recognition.recognition_threshold);
+      if(epoch!==generation||panel!==local||!route())return;
+      rows=next;loaded=true;counts();
+      local.querySelector("[data-status]").textContent="Consulta de pontuações existentes. Confiança elevada não confirma uma identidade nem adiciona exemplos ao treino.";
+    }catch{
+      if(epoch!==generation||panel!==local||!route())return;
+      rows=[];counts();
+      local.querySelector("[data-counts]").textContent="Contagens indisponíveis.";
+      local.querySelector("[data-status]").textContent="Não foi possível consultar a fila e o limiar atuais. Nenhuma alteração efetuada.";
+    }finally{
+      clearTimeout(timer);
+      if(request===abort)request=null;
+    }
+  }
+  function remove(){
+    generation++;
+    request?.abort();request=null;clearHighlight();loaded=false;rows=[];cursor=0;
+    panel?.remove();panel=null;host=null;
+  }
+  function mount(){
+    if(!route()){if(panel)remove();return;}
+    // Pinned native FaceLibrary uses this flex wrapper; fail closed if absent.
+    const nextHost=document.querySelector("#pageRoot > div.flex.size-full.flex-col.p-2");
+    if(!nextHost){if(panel)remove();return;}
+    if(panel?.isConnected&&host===nextHost)return;
+    if(panel)remove();
+    host=nextHost;
+    panel=document.createElement("details");
+    panel.id="av-face-review";
+    panel.style.cssText="flex:none;border:1px solid hsl(var(--border));border-radius:8px;margin-bottom:8px;padding:8px;font-size:13px;";
+    panel.innerHTML='<summary style="cursor:pointer;font-weight:600">Revisão prioritária · pontuações existentes</summary><div style="max-height:180px;overflow:auto;padding-top:8px"><p data-counts></p><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label>Mostrar <select aria-label="Prioridade de revisão" data-filter></select></label><button type="button" data-load>Atualizar fila</button><button type="button" data-next disabled>Localizar próximo</button></div><p data-status role="status" style="margin-top:6px">Abre a fila para consultar. Nenhuma confirmação automática.</p></div>';
+    const sel=panel.querySelector("[data-filter]");
+    for(const [key,title] of Object.entries(titles)){const op=document.createElement("option");op.value=key;op.textContent=title;sel.append(op);}
+    sel.value=mode;
+    sel.onchange=()=>{mode=sel.value;cursor=0;clearHighlight();counts();};
+    panel.querySelector("[data-load]").onclick=load;
+    panel.querySelector("[data-next]").onclick=locate;
+    const mounted=panel;
+    panel.addEventListener("toggle",()=>{if(panel!==mounted)return;if(!mounted.open){clearHighlight();return;}if(!loaded&&!request)void load();});
+    host.prepend(panel);
+  }
+  const style=document.createElement("style");
+  style.textContent="#av-face-review select,#av-face-review button{border:1px solid hsl(var(--border));border-radius:5px;padding:5px;background:hsl(var(--background));color:hsl(var(--foreground))}#av-face-review button:disabled{opacity:.5}.av-face-review-highlight{outline:3px solid #eab308!important;outline-offset:3px}";
+  document.head.append(style);
+  // A bounded DOM-only reconciliation handles native SPA navigation/remounts.
+  // Never poll any API; network reads occur only after opening or refreshing.
+  let pending=false;
+  const observer=new MutationObserver(()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;mount();});}});
+  observer.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener("popstate",mount);
+  window.addEventListener("pagehide",remove);
+  mount();
+})();

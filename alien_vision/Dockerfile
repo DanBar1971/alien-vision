@@ -27,7 +27,9 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( python3 /tmp/patch_face_hd.py && rm /tmp/patch_face_hd.py  && python3 -m py_compile /opt/frigate/frigate/api/av_face_hd.py /opt/frigate/frigate/api/av_face_settings.py /opt/frigate/frigate/data_processing/real_time/face.py ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-update.html' '/opt/frigate/web/alien-vision-update.html' ) \
     && ( mkdir -p '/opt/frigate/web' && cp -a --no-preserve=ownership '/av-build-context/alien-vision-docs.html' '/opt/frigate/web/alien-vision-docs.html' ) \
-    && ( python3 -m py_compile /opt/frigate/frigate/api/av_update.py )
+    && ( cp -a --no-preserve=ownership '/av-build-context/av_mcp.py' '/opt/frigate/frigate/api/av_mcp.py' ) \
+    && ( python3 -m py_compile /opt/frigate/frigate/api/av_update.py /opt/frigate/frigate/api/av_mcp.py ) \
+    && ( python3 /av-build-context/patch_mcp_auth.py && python3 -m py_compile /opt/frigate/frigate/api/auth.py )
 
 # Batch 2: 12 original operations
 RUN --mount=type=bind,source=.,target=/av-build-context \
@@ -109,6 +111,7 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     ( python3 /opt/frigate/av_seed_sounds.py build ) \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/restrict_import.py' '/tmp/restrict_import.py' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-sidebar.js' '/opt/frigate/web/assets/av-sidebar-01104.js' ) \
+    && ( cp -a --no-preserve=ownership '/av-build-context/av-face-review.js' '/opt/frigate/web/assets/av-face-review-01119.js' ) \
     && ( if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-01104.js; fi ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-theme.js' '/opt/frigate/web/assets/av-theme-0167.js' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-theme.css' '/opt/frigate/web/assets/av-theme-0167.css' ) \

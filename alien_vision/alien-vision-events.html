@@ -201,11 +201,16 @@ function resetTrace(){
  $("passage-result").replaceChildren();
  $("passage-run").disabled=false;
 }
-function cameraDetectionState(c,s,fresh){
- const track=c.objects?.track||healthConfig?.objects?.track||[];
+function detectionStatsFresh(cfg,stats,now=Date.now()/1000){
+ const ts=stats?.service?.last_updated;
+ const interval=Number(cfg?.mqtt?.stats_interval)||60;
+ return Number.isFinite(ts)&&ts<=now+5&&now-ts<=Math.max(120,interval*3);
+}
+function cameraDetectionState(c,s,fresh,cfg=healthConfig){
+ const track=c.objects?.track||cfg?.objects?.track||[];
  const suitable=track.some(x=>isVehicle(x)===(mode==="vehicles"));
  if(c.enabled===false)return ["Câmara desativada","disabled"];
- if(c.detect?.enabled===false||s?.detection_enabled===false||s?.detection_enabled===0)return ["Deteção desativada","disabled"];
+ if(c.detect?.enabled===false||fresh&&(s?.detection_enabled===false||s?.detection_enabled===0))return ["Deteção desativada","disabled"];
  if(c.detect?.enabled!==true)return ["Deteção por confirmar","unknown"];
  if(!suitable)return ["Sem classes desta galeria","disabled"];
  if(!fresh||!s)return ["Estatísticas indisponíveis ou antigas","unknown"];
@@ -213,6 +218,7 @@ function cameraDetectionState(c,s,fresh){
  if(s.camera_fps<=0)return ["Sem imagens na entrada","warning"];
  if(s.process_fps<=0)return ["Sem processamento","warning"];
  if(s.camera_fps<Number(c.detect?.fps||0)*.8)return ["Entrada abaixo do alvo","warning"];
+ if(s.process_fps<s.camera_fps*.8)return ["Processamento abaixo da entrada","warning"];
  if(!Number.isFinite(s.detection_fps))return ["Deteção por confirmar","unknown"];
  if(s.detection_fps<=0)return ["A receber vídeo · sem inferência nesta amostra","ok"];
  return ["A receber vídeo · inferência ativa","ok"];
@@ -222,8 +228,7 @@ function renderDetectionHealth(){
  const summary=$("health-summary"),note=$("health-note");
  if(!healthConfig){summary.textContent="· indisponível";note.textContent="Configuração não disponível para esta sessão.";return;}
  const ts=healthStats?.service?.last_updated;
- const interval=Number(healthConfig.mqtt?.stats_interval)||60;
- const fresh=Number.isFinite(ts)&&ts<=Date.now()/1000+5&&Date.now()/1000-ts<=Math.max(120,interval*3);
+ const fresh=detectionStatsFresh(healthConfig,healthStats);
  const cams=Object.entries(healthConfig.cameras||{}).filter(([name])=>["all",name].includes($("camera").value));
  let warnings=0,disabled=0,unknown=0;
  for(const [name,c] of cams){
@@ -248,8 +253,20 @@ function renderDetectionHealth(){
  summary.textContent="· "+cams.length+" câmaras · "+warnings+" alertas · "+disabled+" desativadas/sem classes · "+unknown+" por confirmar";
  note.textContent=fresh?"Amostra de "+fmt(ts)+". Estado atual, não comprova deteção de uma passagem nem entrega MQTT.":"Estatísticas antigas ou indisponíveis; nenhum estado de stream foi inferido.";
 }
+// Diagnostic conversion only. Native Frigate accepts integer pixel areas or fractions.
+// Never change filters or infer a missed detection from a threshold alone.
+function areaDescription(value,w,h){
+ if(!Number.isFinite(value)||value<0)return null;
+ const validFrame=Number.isInteger(w)&&w>0&&Number.isInteger(h)&&h>0&&Number.isSafeInteger(w*h);
+ if(value>0&&value<1){
+  const percent=(100*value).toLocaleString("pt-PT",{maximumFractionDigits:3});
+  return percent+"% da imagem"+(validFrame?" (≈ "+Math.round(value*w*h)+" px²)":"");
+ }
+ const percent=validFrame?(100*value/(w*h)).toLocaleString("pt-PT",{maximumFractionDigits:3}):null;
+ return value+" px²"+(percent!==null?" ("+percent+"% da imagem)":"");
+}
 function currentSettings(root,cam,cfg,stats){
- const c=cfg?.cameras?.[cam],s=stats?.cameras?.[cam];
+ const c=cfg?.cameras?.[cam],fresh=detectionStatsFresh(cfg,stats),s=fresh?stats?.cameras?.[cam]:null;
  const line=text=>root.append(el("p",text));
  const enabled=v=>v===true?"ativo":v===false?"desativado":"por confirmar";
  line("Estado atual · "+cam);
@@ -257,13 +274,18 @@ function currentSettings(root,cam,cfg,stats){
   const fps=k=>Number.isFinite(s[k])?s[k].toLocaleString("pt-PT"):"?";
   line("Entrada "+fps("camera_fps")+" FPS · processamento "+fps("process_fps")+" FPS · deteção "+fps("detection_fps")+" FPS.");
   if(s.camera_fps===0||s.process_fps===0)line("Sem imagens na entrada ou no processamento desta amostra. Confirma o stream nas definições da câmara.");
- }else line("Estatísticas atuais indisponíveis.");
+ }else line("Estatísticas atuais indisponíveis ou antigas.");
  if(!c){line("Não foi possível consultar a configuração atual.");return;}
+ line("Diagnóstico · "+cameraDetectionState(c,s,fresh,cfg)[0]+". Não comprova deteção de uma passagem.");
  line("Movimento "+enabled(c.motion?.enabled)+" · detetor "+enabled(c.detect?.enabled)+" · gravação "+enabled(c.record?.enabled)+" · fotografias "+enabled(c.snapshots?.enabled)+".");
  const track=c.objects?.track||cfg.objects?.track||[];
  const maps=Object.values(cfg.detectors||{}).map(d=>d?.model?.labelmap).filter(Boolean);
  const labels=new Set(maps.flatMap(m=>Object.values(m)));
  line("Classes seguidas · "+(track.join(", ")||"sem informação"));
+ if(Number.isInteger(c.detect?.width)&&c.detect.width>0&&Number.isInteger(c.detect?.height)&&c.detect.height>0)
+  line("Resolução de deteção · "+c.detect.width+" × "+c.detect.height+" px.");
+ else line("Resolução de deteção por confirmar; percentagem dos filtros em pixels indisponível.");
+ line("Filtros atuais, não regras históricas. Uma área ou confiança exigida não demonstra, por si só, a causa de uma passagem perdida.");
  if(mode==="vehicles"){
   if(!track.some(isVehicle))line("Nenhuma classe de veículo configurada para seguimento.");
   if(labels.has("truck")&&!track.includes("truck"))line("O modelo distingue truck. Esta câmara não segue essa classe.");
@@ -274,9 +296,12 @@ function currentSettings(root,cam,cfg,stats){
   const f=c.objects?.filters?.[name]||cfg.objects?.filters?.[name];
   if(!f)continue;
   const filters=[];
-  if(Number.isFinite(f.min_area))filters.push("área mínima "+f.min_area+(f.min_area>0&&f.min_area<1?" da imagem":" px²"));
+  const minArea=areaDescription(f.min_area,c.detect?.width,c.detect?.height);
+  const maxArea=areaDescription(f.max_area,c.detect?.width,c.detect?.height);
+  if(minArea!==null)filters.push("área mínima "+minArea);
+  if(maxArea!==null)filters.push("área máxima "+maxArea);
   if(percent(f.min_score))filters.push("confiança inicial "+percent(f.min_score));
-  if(percent(f.threshold))filters.push("limiar de seguimento "+percent(f.threshold));
+  if(percent(f.threshold))filters.push("limiar mediano de confiança "+percent(f.threshold));
   if(f.mask&&Object.keys(f.mask).length)filters.push("máscara configurada");
   if(filters.length)line(label(name)+" · "+filters.join(" · "));
  }

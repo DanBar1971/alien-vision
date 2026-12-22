@@ -42,6 +42,59 @@ Por pedido de Daniel, consolidar as correções do PR #33 numa atualização dir
 - O controlador Linux instalado não é substituído. Diagnóstico de timer/serviço e reparação de uma fila efetivamente bloqueada continuam a exigir inspeção local autorizada. A atualização não é uma reparação confirmada do host.
 - A versão 0.1.119 só pode ser publicada após validação da revisão exata, assinatura Ed25519, integridade dos assets, compilação Linux/HAOS AMD64, testes gerais e instalador com backup/rollback. Ensaios físicos continuam pendentes.
 
+### Próxima fase — produto independente e interface simples
+
+A pedido de Daniel, tornar VISION instalável e compreensível sem NEXO, Home Assistant ou conhecimentos Frigate. O guia inicial começa por câmaras, vídeo e gravação, explica detetores locais, funções opcionais, NEXO na LAN e serviços generativos/API. Não instala motores nem ativa integrações automaticamente. A lista de opções principais tem pesquisa sem acentos e inclui atalhos para configurações técnicas nativas; o modo avançado preserva formulários e permissões existentes. O gestor de câmaras apresenta sete separadores essenciais e um único grupo secundário, sem remover funções.
+
+Critérios: testar instalação limpa sem NEXO (incluindo primeiro arranque e primeira câmara), navegação desktop/móvel, perfis viewer/admin, atalhos nativos, edição pendente e tradução. A nova interface ainda necessita de validação no servidor instalado. Não confundir guia de configuração com instalador universal.
+
+Trabalhos seguintes separados: diagnóstico do motor de deteção, biblioteca facial com fila de treino distinta do reconhecimento e revisão humana, MCP VISION com permissões explícitas e auditoria, referências públicas licenciadas de objetos com validação independente. Sem aprendizagem automática de identidades faciais, envio de imagens privadas ou escrita remota não autorizada.
+
+### MCP VISION — primeira entrega (candidata, apenas leitura)
+
+- Serviço HTTP MCP em `/api/alien-vision/mcp`, integrado no HTTPS e na autenticação nativa Linux. Desativado inicialmente; administrador autoriza/revoga em Definições → Ligações opcionais → MCP — acesso de IA. Sem porta nova, sem exposição externa, sem HA/NEXO obrigatório.
+- Compatibilidade JSON-RPC com protocolos 2025-03-26, 2025-06-18 e 2025-11-25; não se declara compatibilidade com clientes remotos modernos antes do ensaio. Rejeita origens de browser e chamadas sem sessão administrativa. Não entregar a sessão administrativa a um serviço cloud. A ligação ChatGPT necessita de autorização dedicada e integração remota segura, ainda por implementar.
+- Oito ferramentas: saúde, câmaras, filtros atuais de deteção, motores, configuração facial agregada, OCR agregado, registo NEXO e fila de atualização. Sem imagens, credenciais, matrículas, nomes de pessoas, comandos, escrita de configuração ou pedidos de manutenção. Pontuação e telemetria não equivalem a prova de desempenho ou entrega de eventos.
+- Testes unitários de projeção/segurança e testes de navegador de autorização/revogação; teste HTTPS no contentor descartável incluído na futura compilação de distribuição. Nenhuma ativação em produção.
+- Fases seguintes: credenciais dedicadas com âmbito, auditoria, propostas validadas e aprovação explícita de alterações específicas, sem reutilizar credenciais de administrador nem expor terminal. Revisão facial continua supervisionada; o filtro de revisão não deve transformar uma pontuação de confiança em confirmação de identidade ou treino automático.
+
+### MCP VISION — segunda entrega (candidata, chave dedicada)
+
+- Chave de leitura aleatória, mostrada uma vez, validade de sete dias, digest SHA-256 guardado com permissões 0600. Rotação e desativação revogam a chave anterior. Geração exige sessão de administrador, CSRF e confirmação explícita.
+- A autenticação nativa aceita a chave somente no URI exato /api/alien-vision/mcp, sem query, sem prefixos de caminhos e sem papel admin. O endpoint revalida o mesmo token, autorização ativa e HTTPS; pedidos com Origin são recusados. Sem acesso a configurações nativas, imagens, matrículas, sessões de administrador ou manutenção.
+- Novo workflow de desenvolvimento independente da publicação compila um contentor Linux descartável, verifica limite de camadas e testa HTTPS com fixture desativada e rede isolada. Não publica assets, não usa chaves de assinatura e não instala em produção. A prova de integração continua pendente até concluir o workflow real.
+- Não se declara OAuth, acesso cloud ou ligação ChatGPT operacional. Uma chave de acesso é apenas a primeira etapa; o acesso remoto e as permissões de escrita continuam separados. Biblioteca facial e CLASSIFY permanecem no roadmap, sem treino automático de identidades.
+
+### Biblioteca facial — revisão prioritária (candidata)
+
+- A imagem Docker usa o frontend nativo pré-compilado. O novo asset av-face-review.js é copiado para a imagem e carregado pelo index.html, sem depender de alterações React não compiladas.
+- Na biblioteca facial existente, painel expansível de revisão: contagens por grupo de tentativas, filtros de prioridade/confiança elevada/formato desconhecido/todas e localização do próximo cartão nativo. A confiança elevada exige pontuações existentes válidas e coerentes no grupo, acima do limiar configurado. Formato ambíguo nunca é considerado confiança elevada.
+- Leitura local, apenas com sessão de administrador, sem pedidos de novas imagens, sem reconhecimento adicional, sem escrita, ocultação de cartões, alteração de seleções, confirmação ou treino automático. O utilizador continua a abrir e rever o cartão nativo.
+- Testes de navegador com dados sintéticos e verificação do asset empacotado. A integração visual com biblioteca real e a redução efetiva do tempo de revisão ainda exigem ensaio local. Motor facial remoto não implementado.
+
+### DETECTION ENGINE — diagnóstico da cadeia de deteção (candidato)
+
+- A ferramenta de leitura vision_detection_settings do MCP mantém o contrato das oito ferramentas e passa a distinguir câmara desativada, deteção desativada, classes de veículos em falta, estatísticas indisponíveis, desativação em runtime, ausência de entrada ou processamento, entrada abaixo do alvo, processamento abaixo da entrada e vídeo ativo com ou sem inferência observada.
+- Mostra FPS, contadores de interrupções/reconexões quando fornecidos, resolução de deteção e área dos filtros em fração da imagem. O limite de aviso de 80% é uma heurística operacional, não um limiar de qualidade. Sem alterações aos limiares reais das câmaras.
+- Galeria e inspeção de passagem não utilizam estado de runtime antigo como evidência atual; apresentam separadamente ausência de inferência numa amostra e défice de processamento. Nenhuma conclusão sobre passagens físicas, precisão ou entrega Sentinel a partir destes números.
+- Testes unitários e de navegador sintéticos; validação física continua pendente. Próximo ensaio: confirmar passagens reais com intervalo conhecido, gravação, evento, Review e receção Sentinel pelo mesmo identificador, sem publicar imagens privadas.
+
+### CLASSIFY — protocolo de referências públicas (planeamento)
+
+A aprendizagem supervisionada de objetos deve ser independente da biblioteca de identidades. Antes de importar um exemplo, registar classe pretendida, origem, URL do ficheiro original e página de autoria/licença, autor, licença e versão, data de consulta, SHA-256 e grupo de proveniência. Admitir apenas imagens de objetos não biométricos com licença adequada à utilização e eventual redistribuição; excluir imagens com pessoas identificáveis, matrículas legíveis e licenças ambíguas. Não usar os rótulos automáticos de um modelo como verdade de treino. Revisão humana antes da inclusão. Separar treino e validação por objeto/sessão/origem, não por fotogramas do mesmo vídeo; rejeitar duplicados e quase duplicados. Medir resultados por classe e rejeição de desconhecidos com amostras independentes, mantendo contagens e incerteza. Comparar antes/depois com o mesmo conjunto de validação congelado e não promover resultados só por melhoria aparente no treino. O NEXO continua autónomo e inalterado; importador, armazenamento e integração de referências exigem trabalho separado, testes e autorização. Nenhuma imagem pública foi importada nesta etapa.
+
+### CLASSIFY — pré-validação local de referências (candidato)
+
+O painel de modelos de objetos inclui um verificador de manifesto JSON de referências Commons, sem download, envio, escrita, armazenamento ou treino. Verifica esquema, limites, declarações de revisão, licença admitida, correspondência do nome do ficheiro original e página, SHA-256 declarado, duplicados e separação dos grupos declarados entre treino e validação. Mostra contagens e avisos de cobertura, incluindo desconhecidos. Testes sintéticos de navegador verificam rejeições e ausência de pedidos adicionais de rede durante a validação. O verificador não autentica metadados, licença, bytes, conteúdo visual, quase duplicados ou independência real: todos continuam a exigir revisão humana. O importador e treino supervisionado no NEXO permanecem pendentes; NEXO 1.2.22 não foi alterado.
+
+### DETECTION ENGINE — evidência agregada de eventos via MCP (candidato)
+
+A ferramenta vision_detection_settings cruza a saúde atual da câmara com uma consulta local à base de dados de eventos nativos. Janela fixa de 24 horas, apenas eventos de classes de veículos iniciados na janela, retidos e não marcados como falso positivo. Consulta limitada a 5000 linhas mais uma para detetar truncamento e até 128 câmaras admitidas; as contagens parciais não são totais completos. Retorna contagens por classe e indicadores de fotografia/vídeo, sem IDs, matrículas, imagens, nomes de pessoas ou dados de eventos individuais. Uma consulta indisponível devolve estado desconhecido, não zero. Não mede passagens físicas, não confirma conteúdo dos ficheiros nem entrega Sentinel. Testes unitários sintéticos e verificação da consulta ORM nativa via HTTPS no contentor descartável incluídos; validação local e resultados da nova revisão ainda pendentes.
+
+### CLASSIFY — conferência de integridade local (candidato)
+
+**Conferência local dos ficheiros:** após aceitar a estrutura do manifesto, seleciona os ficheiros originais já obtidos legalmente. O browser calcula SHA-256 através de Web Crypto num contexto seguro, sem transferir dados. Limites: 200 ficheiros, 15 MiB por ficheiro e 256 MiB no lote. Compara os bytes com os hashes declarados; distingue correspondentes por treino/validação, referências em falta, ficheiros inesperados e duplicados no lote. Mudar o manifesto invalida a conferência anterior. O resultado não autentica a origem, licença, autoria, conteúdo visual, tipo de imagem ou independência dos objetos. Não importa nem treina. Testes usam exclusivamente bytes sintéticos; integração com NEXO requer autorização e implementação próprias.
+
 ### Próximas etapas por prioridade
 
 1. **P0 — saúde e recuperação:** resolver com evidência o estado pendente do Update Center; testar fila/status sem executar pedidos; diagnosticar backup CORE separadamente.

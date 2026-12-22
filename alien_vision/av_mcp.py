@@ -1,0 +1,379 @@
+"""Opt-in local MCP diagnostics. No images, credentials, command or config writes."""
+import json
+import hashlib
+import hmac
+import secrets
+import logging
+import math
+import os
+import re
+import stat
+import tempfile
+import time
+from pathlib import Path
+from threading import Lock
+
+PATH = Path("/config/av_mcp.json")
+LOCK = Lock()
+LOGGER = logging.getLogger(__name__)
+VERSIONS = ("2025-03-26", "2025-06-18", "2025-11-25")
+MAX_BODY = 16384
+TOOLS = {
+    "vision_status": "Estado do servidor, versão e contagem de câmaras; não é teste de precisão.",
+    "vision_cameras": "FPS e estado da deteção por câmara, sem imagens ou URLs.",
+    "vision_detection_settings": "Filtros, saúde atual e contagens agregadas de eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
+    "vision_engines": "Tipos de detetor e tempos de inferência; não é benchmark.",
+    "vision_faces_status": "Estado da configuração facial local, sem nomes de pessoas, imagens ou identidades.",
+    "vision_ocr_status": "Modo e autorização de encaminhamento OCR; sem matrículas ou eventos individuais.",
+    "vision_nexo_status": "Contagem de servidores registados; não confirma a ligação remota.",
+    "vision_update_status": "Estado e idade da fila de atualização; não executa pedidos.",
+}
+SCHEMA = {"type":"object","properties":{},"additionalProperties":False}
+
+
+KEY_TTL = 7 * 86400
+KEY_PREFIX = "avmcp_"
+KEY_ROLE = "av_mcp_reader"
+KEY_URL = "/api/alien-vision/mcp"
+
+
+def _read():
+    """Never follow links, accept only bounded exact-schema records."""
+    try:
+        fd = os.open(PATH, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                return {"enabled": False}
+            data = f.read(513)
+        value = json.loads(data) if len(data) <= 512 else None
+        if not isinstance(value, dict) or type(value.get("enabled")) is not bool:
+            return {"enabled": False}
+        if set(value) == {"enabled"}:
+            return value
+        if (set(value) == {"enabled", "digest", "expires_at"}
+                and value["enabled"] is True and isinstance(value["digest"], str)
+                and re.fullmatch(r"[a-f0-9]{64}", value["digest"])
+                and type(value["expires_at"]) is int):
+            return value
+    except (OSError, ValueError, TypeError):
+        pass
+    return {"enabled": False}
+
+
+def enabled():
+    return _read()["enabled"]
+
+
+def settings():
+    record = _read()
+    expires = record.get("expires_at")
+    return {"enabled": record["enabled"], "scope": "read_only", "remote_oauth": False,
+            "key_active": bool(record["enabled"] and expires and expires > time.time()),
+            "key_expires_at": expires, "protocol_versions": list(VERSIONS), "tools": list(TOOLS)}
+
+
+def _write(record):
+    fd, tmp = tempfile.mkstemp(prefix=".av-mcp-", dir=PATH.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(record, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, PATH)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def save_settings(body):
+    if (not isinstance(body, dict) or set(body) != {"enabled", "confirmed"}
+            or type(body["enabled"]) is not bool or body["confirmed"] is not True):
+        raise ValueError("Pedido inválido.")
+    with LOCK:
+        # Revocation and re-enabling both invalidate the old dedicated key.
+        _write({"enabled": body["enabled"]})
+        LOGGER.info("ALIEN VISION MCP read-only access enabled=%s", body["enabled"])
+    return settings()
+
+
+def rotate_key(body):
+    if not isinstance(body,dict) or set(body)!={"confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Pedido inválido.")
+    with LOCK:
+        if not enabled():
+            raise ValueError("MCP disabled")
+        token=KEY_PREFIX+secrets.token_urlsafe(32)
+        _write({"enabled":True,"digest":hashlib.sha256(token.encode()).hexdigest(),
+                "expires_at":int(time.time())+KEY_TTL})
+        LOGGER.info("ALIEN VISION MCP dedicated read-only key rotated")
+        return {**settings(),"key":token}
+
+
+def key_authorized(authorization, original_url, original_method):
+    # A dedicated key is never a native JWT, and cannot authorize any other URI.
+    if original_url != KEY_URL or original_method not in ("GET","POST"):
+        return False
+    if not isinstance(authorization,str) or not re.fullmatch(r"Bearer avmcp_[A-Za-z0-9_-]{43}",authorization):
+        return False
+    record=_read()
+    if not record["enabled"] or record.get("expires_at",0)<=time.time():
+        return False
+    digest=hashlib.sha256(authorization[7:].encode()).hexdigest()
+    return hmac.compare_digest(record["digest"],digest)
+
+
+def number(value):
+    return value if type(value) in (float, int) and math.isfinite(value) else None
+
+
+def boolean(value):
+    return value if type(value) is bool else None
+
+
+def label(value):
+    # Only bounded ordinary identifiers; no arbitrary configuration strings.
+    return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", value) else None
+
+
+def version(value):
+    return value if isinstance(value,str) and re.fullmatch(r"[0-9][A-Za-z0-9_.+-]{0,63}",value) else None
+
+
+VEHICLE_CLASSES = ("car","truck","bus","motorcycle","bicycle")
+def fps_value(value):
+    v=number(value)
+    return v if v is not None and v>=0 else None
+
+
+def vehicle_health(camera, sample, fresh, tracked):
+    """Current observation only. Idle inference is not a detection failure."""
+    row=sample if fresh and isinstance(sample,dict) else {}
+    target=fps_value(camera.detect.fps)
+    incoming,processing,inference=(fps_value(row.get(k)) for k in ("camera_fps","process_fps","detection_fps"))
+    skipped=fps_value(row.get("skipped_fps"))
+    runtime=row.get("detection_enabled")
+    if camera.enabled is False:
+        state="camera_disabled"
+    elif camera.detect.enabled is False:
+        state="detection_disabled"
+    elif camera.detect.enabled is not True:
+        state="configuration_unknown"
+    elif not tracked:
+        state="no_vehicle_classes"
+    elif not fresh or not row:
+        state="stats_unavailable"
+    elif runtime is False or type(runtime) is int and runtime==0:
+        state="runtime_detection_disabled"
+    elif incoming is None or processing is None:
+        state="fps_unknown"
+    elif incoming==0:
+        state="no_input"
+    elif processing==0:
+        state="no_processing"
+    elif target and incoming<target*.8:
+        state="input_below_target"
+    elif processing<incoming*.8:
+        state="processing_below_input"
+    elif inference is None:
+        state="inference_unknown"
+    elif inference==0:
+        state="video_ok_no_inference_sample"
+    else:
+        state="video_ok_inference_observed"
+    return {"state":state,"stats_fresh":fresh,"target_fps":target,
+            "camera_fps":incoming,"process_fps":processing,"detection_fps":inference,
+            "skipped_fps":skipped,
+            "stalls_last_hour":fps_value(row.get("stalls_last_hour")),
+            "reconnects_last_hour":fps_value(row.get("reconnects_last_hour"))}
+
+
+def area_fraction(value,width,height):
+    value=number(value)
+    if value is None or value<0:return None
+    if 0<value<1:return value
+    if type(width) is int and type(height) is int and width>0 and height>0:
+        return round(value/(width*height),8)
+    return None
+
+
+MAX_VEHICLE_EVENTS=5000
+HISTORY_CLASSES=VEHICLE_CLASSES+("bike","vehicle","van")
+
+
+def read_vehicle_events(cameras, start, end):
+    """Fixed bounded local query; never retrieve IDs, media or recognition metadata."""
+    from frigate.models import Event
+    if not cameras:
+        return []
+    with Event._meta.database.connection_context():
+        return list(Event.select(Event.camera,Event.label,Event.has_snapshot,Event.has_clip)
+                    .where((Event.camera.in_(cameras))&(Event.label.in_(HISTORY_CLASSES))
+                           &(Event.start_time>=start)&(Event.start_time<end)&(Event.false_positive==False))
+                    .order_by(Event.start_time.desc()).limit(MAX_VEHICLE_EVENTS+1).dicts())
+
+
+def vehicle_history(cameras, reader, end):
+    """A retained-event sample is not a physical passage or a delivery receipt."""
+    start=end-86400
+    result={"available":False,"after":start,"before":end,"limited":None,
+            "row_limit":MAX_VEHICLE_EVENTS,"rows_sampled":None,
+            "scope":"retained_non_false_positive_vehicle_events_started_in_window",
+            "physical_passage_count":False,"sentinel_delivery_verified":False}
+    if reader is None:
+        return result,{}
+    try:
+        rows=reader(cameras,start,end)
+        if not isinstance(rows,list) or len(rows)>MAX_VEHICLE_EVENTS+1:
+            raise ValueError("Invalid history sample")
+        counts={key:{"events":0,"with_snapshot":0,"with_clip":0,"by_class":{}} for key in cameras}
+        for row in rows[:MAX_VEHICLE_EVENTS]:
+            if (not isinstance(row,dict) or row.get("camera") not in counts
+                    or row.get("label") not in HISTORY_CLASSES
+                    or type(row.get("has_snapshot")) is not bool
+                    or type(row.get("has_clip")) is not bool):
+                raise ValueError("Invalid history row")
+            item=counts[row["camera"]]
+            item["events"]+=1
+            item["with_snapshot"]+=int(row["has_snapshot"])
+            item["with_clip"]+=int(row["has_clip"])
+            cls=row["label"]
+            item["by_class"][cls]=item["by_class"].get(cls,0)+1
+        limited=len(rows)>MAX_VEHICLE_EVENTS
+        result.update(available=True,limited=limited,rows_sampled=min(len(rows),MAX_VEHICLE_EVENTS))
+        for item in counts.values():
+            item["complete_within_retained_scope"]=not limited
+        return result,counts
+    except Exception:
+        LOGGER.warning("ALIEN VISION MCP vehicle history unavailable")
+        return result,{}
+
+
+def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None):
+    stats = stats if isinstance(stats, dict) else {}
+    service = stats.get("service") or {}
+    stamp = number(service.get("last_updated"))
+    fresh = stamp is not None and 0 <= time.time()-stamp <= 180
+    cameras = config.cameras
+    if name == "vision_status":
+        return {"version": version(os.environ.get("ALIEN_VISION_VERSION")),
+                "upstream_version": version(service.get("version")),
+                "uptime_s": number(service.get("uptime")), "camera_count": len(cameras),
+                "stats_fresh": fresh, "sample_at": stamp}
+    if name == "vision_cameras":
+        result = []
+        for key, c in list(sorted(cameras.items()))[:128]:
+            safe = label(key)
+            if safe is None:
+                continue
+            row = (stats.get("cameras") or {}).get(key) or {} if fresh else {}
+            result.append({"camera":safe,"enabled":boolean(c.enabled),
+                           "detect_enabled":boolean(c.detect.enabled),
+                           **{k:number(row.get(k)) for k in ("camera_fps","process_fps","detection_fps","skipped_fps")}})
+        return {"stats_fresh":fresh,"cameras":result,"camera_count":len(cameras)}
+    if name == "vision_detection_settings":
+        result = []
+        visible_keys=[key for key in sorted(cameras)[:128] if label(key) is not None]
+        history,counts=vehicle_history(visible_keys,vehicle_events,time.time())
+        for key,c in list(sorted(cameras.items()))[:128]:
+            safe = label(key)
+            if safe is None:
+                continue
+            filters = {}
+            tracked=[k for k in VEHICLE_CLASSES if k in c.objects.track]
+            for k in VEHICLE_CLASSES:
+                f = c.objects.filters.get(k)
+                if f is not None:
+                    filters[k] = {x:number(getattr(f,x,None)) for x in ("min_area","max_area","min_score","threshold")}
+                    for bound in ("min_area","max_area"):
+                        filters[k][bound+"_fraction"]=area_fraction(getattr(f,bound,None),c.detect.width,c.detect.height)
+            result.append({"camera":safe,"detect_enabled":boolean(c.detect.enabled),
+                           "width":number(c.detect.width),"height":number(c.detect.height),
+                           "fps":number(c.detect.fps),"tracked_vehicle_classes":tracked,
+                           "filters":filters,
+                           "health":vehicle_health(c,(stats.get("cameras") or {}).get(key),fresh,tracked),
+                           "retained_vehicle_events":counts.get(key)})
+        return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
+                "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False,
+                "vehicle_history":history,"camera_scope_limited":len(visible_keys)!=len(cameras)}
+    if name == "vision_engines":
+        result=[]
+        for key,d in list(sorted(config.detectors.items()))[:16]:
+            if label(key) is None:
+                continue
+            sample=(stats.get("detectors") or {}).get(key) or {} if fresh else {}
+            result.append({"name":label(key),"type":label(getattr(d.type,"value",d.type)),
+                           "inference_ms":number(sample.get("inference_speed"))})
+        return {"detectors":result,"stats_fresh":fresh}
+    if name == "vision_faces_status":
+        return {"local_enabled":boolean(config.face_recognition.enabled),
+                "enabled_camera_count":sum(c.face_recognition.enabled is True for c in cameras.values()),
+                "remote_face_available":False,"engine_tested":False}
+    if name == "vision_ocr_status":
+        reg=registry()
+        mode=reg.get("processing_mode")
+        cfg=dispatch()
+        return {"mode":mode if mode in ("A","B","local") else None,
+                "dispatch_enabled":cfg.get("enabled") is True and cfg.get("standalone_confirmed") is True and mode in ("A","B"),
+                "configured_camera_count":len(cfg["cameras"]) if isinstance(cfg.get("cameras"),list) else None,
+                "local_lpr_enabled":boolean(config.lpr.enabled)}
+    if name == "vision_nexo_status":
+        servers=registry().get("servers",[])
+        return {"registered":len(servers),"keys_configured":sum(s.get("key_configured") is True for s in servers),
+                "connection_tested":False,"face_remote_available":False}
+    if name == "vision_update_status":
+        state=update()
+        return {"available":boolean(state.get("available")),
+                "pending":boolean(state.get("pending")),"stale":boolean(state.get("stale")),
+                "host_age_s":number(state.get("host_age_s")),"pending_age_s":number(state.get("pending_age_s")),
+                "candidate":version(state.get("candidate")),"verified":boolean(state.get("verified"))}
+    raise ValueError("Unknown tool")
+
+
+def rpc(body, run, protocol="2025-03-26"):
+    """Bounded stateless JSON-RPC for the legacy MCP lifecycle, JSON replies only."""
+    def error(code, message, ident=None):
+        return {"jsonrpc":"2.0","id":ident,"error":{"code":code,"message":message}}
+    if not isinstance(body,dict) or body.get("jsonrpc")!="2.0" or not isinstance(body.get("method"),str):
+        return error(-32600,"Invalid request")
+    ident=body.get("id")
+    if "id" in body and (type(ident) not in (int,str) or isinstance(ident,str) and len(ident)>128):
+        return error(-32600,"Invalid id")
+    method=body["method"]
+    params=body.get("params",{})
+    if not isinstance(params,dict):
+        return error(-32602,"Invalid params",ident)
+    if "id" not in body:
+        if method in ("notifications/initialized","notifications/cancelled"):
+            return None
+        return error(-32600,"Invalid notification")
+    def result(data):
+        return {"jsonrpc":"2.0","id":ident,"result":data}
+    if method=="initialize":
+        requested=params.get("protocolVersion")
+        if not isinstance(requested,str):
+            return error(-32602,"Invalid protocol version",ident)
+        return result({"protocolVersion":requested if requested in VERSIONS else VERSIONS[-1],
+                       "capabilities":{"tools":{}},"serverInfo":{"name":"ALIEN VISION","version":"0.1"},
+                       "instructions":"Read-only diagnostics. No images, configuration changes or maintenance actions."})
+    if protocol not in VERSIONS:
+        return error(-32602,"Unsupported protocol version",ident)
+    if method=="ping":
+        return result({})
+    if method=="tools/list":
+        if params:
+            return error(-32602,"Invalid params",ident)
+        return result({"tools":[{"name":k,"description":v,"inputSchema":SCHEMA,
+                                  "annotations":{"readOnlyHint":True,"destructiveHint":False,"openWorldHint":False}} for k,v in TOOLS.items()]})
+    if method!="tools/call":
+        return error(-32601,"Method not found",ident)
+    name=params.get("name")
+    if not isinstance(name,str) or name not in TOOLS or set(params)-{"name","arguments","_meta"} or params.get("arguments",{})!={}:
+        return error(-32602,"Unknown tool or invalid arguments",ident)
+    try:
+        data=run(name)
+        payload=json.dumps(data,ensure_ascii=False,allow_nan=False)
+        LOGGER.info("ALIEN VISION MCP tool=%s success=true",name)
+        return result({"content":[{"type":"text","text":payload}],"isError":False})
+    except Exception:
+        LOGGER.warning("ALIEN VISION MCP tool=%s success=false",name)
+        return result({"content":[{"type":"text","text":"Diagnóstico indisponível."}],"isError":True})

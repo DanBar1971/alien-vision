@@ -1,0 +1,244 @@
+"""MCP diagnostic contract, privacy projection and explicit opt-in regressions."""
+import json
+import os
+import runpy
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace as N
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import av_mcp as m
+
+
+class TestMcp(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path=Path(self.tmp.name)/"settings.json"
+        p=patch.object(m,"PATH",self.path)
+        p.start()
+        self.addCleanup(p.stop)
+        self.camera=N(enabled=True,detect=N(enabled=True,width=640,height=720,fps=5),
+                      objects=N(track=["car","person"],filters={"car":N(min_area=5000,max_area=100000,min_score=.5,threshold=.8)}),
+                      face_recognition=N(enabled=True),rtsp="rtsp://secret:password@example.invalid")
+        self.config=N(cameras={"Norte":self.camera},detectors={"coral":N(type="edgetpu")},
+                      face_recognition=N(enabled=True),lpr=N(enabled=True))
+        self.stats={"service":{"last_updated":time.time(),"version":"0.18.3","uptime":20},
+                    "cameras":{"Norte":{"camera_fps":5,"process_fps":5,"detection_fps":1,"skipped_fps":0,"url":"secret"}},
+                    "detectors":{"coral":{"inference_speed":12,"token":"secret"}}}
+
+    def call(self,name):
+        return m.diagnostics(name,self.config,self.stats,
+              registry=lambda:{"processing_mode":"B","servers":[{"key_configured":True,"token":"secret","ip":"192.168.1.9"}]},
+              dispatch=lambda:{"enabled":True,"standalone_confirmed":True,"cameras":["Norte"],"server":"192.168.1.9"},
+              update=lambda:{"available":True,"pending":True,"pending_age_s":240,"nonce":"secret","message":"secret"})
+
+    def test_enable_is_explicit_and_fail_closed(self):
+        self.assertFalse(m.enabled())
+        for body in ({},{"enabled":True},{"enabled":True,"confirmed":False},{"enabled":1,"confirmed":True},{"enabled":True,"confirmed":True,"scope":"write"}):
+            with self.assertRaises(ValueError): m.save_settings(body)
+        self.assertFalse(m.enabled())
+        m.save_settings({"enabled":True,"confirmed":True})
+        self.assertTrue(m.enabled())
+        self.assertEqual(self.path.stat().st_mode & 0o777,0o600)
+        m.save_settings({"enabled":False,"confirmed":True})
+        self.assertFalse(m.enabled())
+        self.path.write_text("invalid")
+        self.assertFalse(m.enabled())
+
+    def test_symlink_is_not_followed(self):
+        other=self.path.with_name("other")
+        other.write_text('{"enabled":true}')
+        self.path.symlink_to(other)
+        self.assertFalse(m.enabled())
+        m.save_settings({"enabled":False,"confirmed":True})
+        self.assertEqual(other.read_text(),'{"enabled":true}')
+
+    def test_dedicated_key_lifecycle_and_exact_scope(self):
+        with self.assertRaises(ValueError):
+            m.rotate_key({"confirmed":True})
+        m.save_settings({"enabled":True,"confirmed":True})
+        with self.assertRaises(ValueError):
+            m.rotate_key({"confirmed":False})
+        issued=m.rotate_key({"confirmed":True})
+        token=issued["key"]
+        auth="Bearer "+token
+        self.assertTrue(issued["key_active"])
+        self.assertNotIn(token,self.path.read_text())
+        self.assertNotIn("key",m.settings())
+        self.assertNotIn("digest",m.settings())
+        self.assertEqual(self.path.stat().st_mode & 0o777,0o600)
+        for method in ("GET","POST"):
+            self.assertTrue(m.key_authorized(auth,m.KEY_URL,method))
+        for url in ("/api/config","/api/alien-vision/mcp/settings",
+                    "/api/alien-vision/mcp/key","/api/alien-vision/mcp/",
+                    "/api/alien-vision/mcp?other=1","/api/alien-vision/mcp/../update",
+                    "/clips/faces/train/example.webp",None):
+            self.assertFalse(m.key_authorized(auth,url,"POST"))
+        self.assertFalse(m.key_authorized(auth,m.KEY_URL,"PUT"))
+        self.assertFalse(m.key_authorized("Bearer avmcp_"+"x"*43,m.KEY_URL,"POST"))
+        with patch.object(m.time,"time",return_value=issued["key_expires_at"]):
+            self.assertFalse(m.key_authorized(auth,m.KEY_URL,"POST"))
+            self.assertFalse(m.settings()["key_active"])
+        new=m.rotate_key({"confirmed":True})["key"]
+        self.assertFalse(m.key_authorized(auth,m.KEY_URL,"POST"))
+        self.assertTrue(m.key_authorized("Bearer "+new,m.KEY_URL,"POST"))
+        m.save_settings({"enabled":False,"confirmed":True})
+        m.save_settings({"enabled":True,"confirmed":True})
+        self.assertFalse(m.key_authorized("Bearer "+new,m.KEY_URL,"POST"))
+
+    def test_malformed_key_record_fails_closed(self):
+        for record in ({"enabled":1},{"enabled":True,"digest":"bad","expires_at":9999999999},
+                       {"enabled":True,"digest":"a"*64,"expires_at":True}):
+            self.path.write_text(json.dumps(record))
+            self.assertFalse(m.enabled())
+            self.assertFalse(m.settings()["key_active"])
+
+    def test_nginx_exact_linux_routes_retain_tls_and_authentication(self):
+        root=Path(__file__).resolve().parents[2]
+        original=(root/"docker/main/rootfs/usr/local/nginx/conf/nginx.conf").read_text()
+        patch_script=root/"alien_vision/restrict_import.py"
+        nginx=Path(self.tmp.name)/"nginx.conf"
+        for standalone in ("1","0"):
+            nginx.write_text(original)
+            with patch("pathlib.Path",return_value=nginx),patch.dict(os.environ,{"ALIEN_VISION_STANDALONE":standalone}):
+                runpy.run_path(str(patch_script))
+            result=nginx.read_text()
+            for endpoint,limit in (("mcp","16k"),("mcp/settings","4k"),("mcp/key","4k")):
+                exact="location = /api/alien-vision/"+endpoint+" {"
+                if standalone=="0":
+                    self.assertNotIn(exact,result)
+                    continue
+                self.assertEqual(result.count(exact),1)
+                # End at the location closing brace, not the inner if block.
+                block=result.split(exact,1)[1].split(chr(10)+"        }",1)[0]
+                self.assertIn('if ($server_port != 8971) { return 403; }',block)
+                self.assertIn('if ($scheme != https) { return 403; }',block)
+                self.assertIn("include auth_request.conf;",block)
+                self.assertIn("client_max_body_size "+limit+";",block)
+                self.assertIn("proxy_pass http://frigate_api/alien-vision/"+endpoint+";",block)
+                self.assertIn("include proxy.conf;",block)
+                self.assertNotIn("auth_request off",block)
+            if standalone=="1":
+                self.assertIn("location ^~ /api/alien-vision/ { return 403; }",result)
+
+    def test_diagnostics_are_allowlisted(self):
+        for name in m.TOOLS:
+            value=json.dumps(self.call(name))
+            for forbidden in ("secret","password","rtsp://","192.168.1.9","nonce","token"):
+                self.assertNotIn(forbidden,value)
+        self.assertEqual(self.call("vision_detection_settings")["cameras"][0]["filters"]["car"]["min_area"],5000)
+        self.assertEqual(self.call("vision_cameras")["cameras"][0]["camera_fps"],5)
+        self.assertEqual(self.call("vision_update_status")["pending_age_s"],240)
+        self.assertFalse(self.call("vision_nexo_status")["connection_tested"])
+        self.assertFalse(self.call("vision_faces_status")["remote_face_available"])
+
+    def test_vehicle_health_distinguishes_pipeline_states(self):
+        def health():
+            result=self.call("vision_detection_settings")
+            self.assertFalse(result["physical_detection_validated"])
+            return result["cameras"][0]["health"]
+        row=self.stats["cameras"]["Norte"]
+        row.update(camera_fps=5,process_fps=5,detection_fps=0)
+        self.assertEqual(health()["state"],"video_ok_no_inference_sample")
+        row["detection_fps"]=1
+        self.assertEqual(health()["state"],"video_ok_inference_observed")
+        row["process_fps"]=1
+        self.assertEqual(health()["state"],"processing_below_input")
+        row["process_fps"]=0
+        self.assertEqual(health()["state"],"no_processing")
+        row["camera_fps"]=0
+        self.assertEqual(health()["state"],"no_input")
+        row.update(camera_fps=2,process_fps=2)
+        self.assertEqual(health()["state"],"input_below_target")
+        row["detection_enabled"]=False
+        self.assertEqual(health()["state"],"runtime_detection_disabled")
+        self.stats["service"]["last_updated"]-=900
+        self.assertEqual(health()["state"],"stats_unavailable")
+        self.assertIsNone(health()["camera_fps"])
+        self.camera.detect.enabled=False
+        self.assertEqual(health()["state"],"detection_disabled")
+        self.camera.detect.enabled=True
+        self.camera.objects.track=["person"]
+        self.assertEqual(health()["state"],"no_vehicle_classes")
+        self.camera.enabled=False
+        self.assertEqual(health()["state"],"camera_disabled")
+
+    def test_area_fractions_use_detection_resolution_only(self):
+        self.assertAlmostEqual(m.area_fraction(5000,640,720),5000/(640*720),places=7)
+        self.assertEqual(m.area_fraction(.25,None,None),.25)
+        self.assertIsNone(m.area_fraction(5000,None,None))
+        self.assertIsNone(m.area_fraction(-1,640,720))
+        self.assertIsNone(m.area_fraction(float("nan"),640,720))
+
+    def test_retained_vehicle_history_is_aggregate_and_bounded(self):
+        def reader(cameras,start,end):
+            self.assertEqual(cameras,["Norte"])
+            self.assertEqual(end-start,86400)
+            return [{"camera":"Norte","label":"car","has_snapshot":True,"has_clip":False,
+                     "id":"not-exposed","sub_label":"private-plate"},
+                    {"camera":"Norte","label":"van","has_snapshot":False,"has_clip":True}]
+        result=m.diagnostics("vision_detection_settings",self.config,self.stats,vehicle_events=reader)
+        history=result["vehicle_history"]
+        self.assertTrue(history["available"])
+        self.assertFalse(history["limited"])
+        self.assertFalse(history["physical_passage_count"])
+        self.assertFalse(history["sentinel_delivery_verified"])
+        self.assertEqual(result["cameras"][0]["retained_vehicle_events"],
+                         {"events":2,"with_snapshot":1,"with_clip":1,"by_class":{"car":1,"van":1},
+                          "complete_within_retained_scope":True})
+        self.assertNotIn("private-plate",json.dumps(result))
+        self.assertNotIn("not-exposed",json.dumps(result))
+        with patch.object(m,"MAX_VEHICLE_EVENTS",1):
+            partial=m.diagnostics("vision_detection_settings",self.config,self.stats,vehicle_events=reader)
+            self.assertTrue(partial["vehicle_history"]["limited"])
+            self.assertFalse(partial["cameras"][0]["retained_vehicle_events"]["complete_within_retained_scope"])
+
+    def test_vehicle_history_zero_is_not_unavailable(self):
+        def run(reader):
+            return m.diagnostics("vision_detection_settings",self.config,self.stats,vehicle_events=reader)
+        empty=run(lambda *args:[])
+        self.assertTrue(empty["vehicle_history"]["available"])
+        self.assertEqual(empty["cameras"][0]["retained_vehicle_events"]["events"],0)
+        def fail(*args):
+            raise OSError("private path")
+        for reader in (None,fail,lambda *args:[{"camera":"Norte","label":"person","has_snapshot":True,"has_clip":True}],
+                       lambda *args:[{"camera":"Norte","label":"car","has_snapshot":None,"has_clip":True}]):
+            result=run(reader)
+            self.assertFalse(result["vehicle_history"]["available"])
+            self.assertIsNone(result["cameras"][0]["retained_vehicle_events"])
+            self.assertNotIn("private path",json.dumps(result))
+
+    def test_stale_stats_are_not_current(self):
+        self.stats["service"]["last_updated"]-=900
+        row=self.call("vision_cameras")
+        self.assertFalse(row["stats_fresh"])
+        self.assertIsNone(row["cameras"][0]["camera_fps"])
+        self.assertIsNone(self.call("vision_engines")["detectors"][0]["inference_ms"])
+
+    def test_protocol_and_rejected_writes(self):
+        def rpc(method,params=None):
+            return m.rpc({"jsonrpc":"2.0","id":1,"method":method,"params":params or {}},self.call)
+        self.assertEqual(rpc("initialize",{"protocolVersion":"2025-11-25"})["result"]["protocolVersion"],"2025-11-25")
+        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),8)
+        out=rpc("tools/call",{"name":"vision_cameras","arguments":{}})
+        self.assertFalse(out["result"]["isError"])
+        self.assertIn("error",rpc("tools/call",{"name":"vision_config_apply"}))
+        self.assertIn("error",rpc("tools/call",{"name":"vision_cameras","arguments":{"url":"https://example.invalid"}}))
+        self.assertIn("error",rpc("tools/call",{"name":["vision_cameras"]}))
+        self.assertIsNone(m.rpc({"jsonrpc":"2.0","method":"notifications/initialized"},self.call))
+        self.assertIn("error",m.rpc([],self.call))
+
+    def test_errors_do_not_expose_exception_details(self):
+        def fail(name):
+            raise RuntimeError("secret token")
+        data=m.rpc({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"vision_status"}},fail)
+        self.assertTrue(data["result"]["isError"])
+        self.assertNotIn("secret",json.dumps(data))
+
+if __name__=="__main__":
+    unittest.main()
