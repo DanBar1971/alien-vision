@@ -1,5 +1,8 @@
 """Opt-in local MCP diagnostics. No images, credentials, command or config writes."""
 import json
+import hashlib
+import hmac
+import secrets
 import logging
 import math
 import os
@@ -28,22 +31,58 @@ TOOLS = {
 SCHEMA = {"type":"object","properties":{},"additionalProperties":False}
 
 
-def enabled():
+KEY_TTL = 7 * 86400
+KEY_PREFIX = "avmcp_"
+KEY_ROLE = "av_mcp_reader"
+KEY_URL = "/api/alien-vision/mcp"
+
+
+def _read():
+    """Never follow links, accept only bounded exact-schema records."""
     try:
         fd = os.open(PATH, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as f:
             if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
-                return False
-            data = f.read(129)
-        value = json.loads(data) if len(data) <= 128 else None
-        return isinstance(value, dict) and set(value) == {"enabled"} and value["enabled"] is True
+                return {"enabled": False}
+            data = f.read(513)
+        value = json.loads(data) if len(data) <= 512 else None
+        if not isinstance(value, dict) or type(value.get("enabled")) is not bool:
+            return {"enabled": False}
+        if set(value) == {"enabled"}:
+            return value
+        if (set(value) == {"enabled", "digest", "expires_at"}
+                and value["enabled"] is True and isinstance(value["digest"], str)
+                and re.fullmatch(r"[a-f0-9]{64}", value["digest"])
+                and type(value["expires_at"]) is int):
+            return value
     except (OSError, ValueError, TypeError):
-        return False
+        pass
+    return {"enabled": False}
+
+
+def enabled():
+    return _read()["enabled"]
 
 
 def settings():
-    return {"enabled": enabled(), "scope": "read_only", "remote_oauth": False,
-            "protocol_versions": list(VERSIONS), "tools": list(TOOLS)}
+    record = _read()
+    expires = record.get("expires_at")
+    return {"enabled": record["enabled"], "scope": "read_only", "remote_oauth": False,
+            "key_active": bool(record["enabled"] and expires and expires > time.time()),
+            "key_expires_at": expires, "protocol_versions": list(VERSIONS), "tools": list(TOOLS)}
+
+
+def _write(record):
+    fd, tmp = tempfile.mkstemp(prefix=".av-mcp-", dir=PATH.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(record, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, PATH)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def save_settings(body):
@@ -51,18 +90,36 @@ def save_settings(body):
             or type(body["enabled"]) is not bool or body["confirmed"] is not True):
         raise ValueError("Pedido inválido.")
     with LOCK:
-        fd, tmp = tempfile.mkstemp(prefix=".av-mcp-", dir=PATH.parent)
-        try:
-            with os.fdopen(fd, "w") as f:
-                json.dump({"enabled": body["enabled"]}, f)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, PATH)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+        # Revocation and re-enabling both invalidate the old dedicated key.
+        _write({"enabled": body["enabled"]})
         LOGGER.info("ALIEN VISION MCP read-only access enabled=%s", body["enabled"])
     return settings()
+
+
+def rotate_key(body):
+    if not isinstance(body,dict) or set(body)!={"confirmed"} or body["confirmed"] is not True:
+        raise ValueError("Pedido inválido.")
+    with LOCK:
+        if not enabled():
+            raise ValueError("MCP disabled")
+        token=KEY_PREFIX+secrets.token_urlsafe(32)
+        _write({"enabled":True,"digest":hashlib.sha256(token.encode()).hexdigest(),
+                "expires_at":int(time.time())+KEY_TTL})
+        LOGGER.info("ALIEN VISION MCP dedicated read-only key rotated")
+        return {**settings(),"key":token}
+
+
+def key_authorized(authorization, original_url, original_method):
+    # A dedicated key is never a native JWT, and cannot authorize any other URI.
+    if original_url != KEY_URL or original_method not in ("GET","POST"):
+        return False
+    if not isinstance(authorization,str) or not re.fullmatch(r"Bearer avmcp_[A-Za-z0-9_-]{43}",authorization):
+        return False
+    record=_read()
+    if not record["enabled"] or record.get("expires_at",0)<=time.time():
+        return False
+    digest=hashlib.sha256(authorization[7:].encode()).hexdigest()
+    return hmac.compare_digest(record["digest"],digest)
 
 
 def number(value):
