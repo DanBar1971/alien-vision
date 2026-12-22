@@ -69,6 +69,8 @@ jobs:
       - run: python alien_vision/test_settings_menu_browser.py
       - run: python alien_vision/test_first_steps_browser.py
       - run: python alien_vision/test_mcp_settings_browser.py
+      - run: node --check alien_vision/av-face-review.js
+      - run: python alien_vision/test_face_review_browser.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_mcp.py
       - run: python alien_vision/test_live_controls_browser.py
       - run: python alien_vision/test_mqtt_stats_retain.py
