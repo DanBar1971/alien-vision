@@ -137,6 +137,34 @@ class TestMcp(unittest.TestCase):
         self.assertFalse(self.call("vision_nexo_status")["connection_tested"])
         self.assertFalse(self.call("vision_faces_status")["remote_face_available"])
 
+    def test_nexo_and_ocr_unknown_are_not_zero_or_disabled(self):
+        def run(name, registry=None, dispatch=None):
+            return m.diagnostics(name,self.config,self.stats,registry=registry,dispatch=dispatch)
+        def fail():
+            raise OSError("private endpoint")
+        for reader in (None,fail,lambda:{"servers":None},lambda:{"servers":[None]}):
+            result=run("vision_nexo_status",reader)
+            self.assertIsNone(result["registered"])
+            self.assertIsNone(result["keys_configured"])
+            self.assertFalse(result["registry_available"])
+            self.assertNotIn("private endpoint",json.dumps(result))
+        empty=run("vision_nexo_status",lambda:{"servers":[]})
+        self.assertEqual(empty["registered"],0)
+        self.assertEqual(empty["keys_configured"],0)
+        self.assertIsNone(run("vision_nexo_status",lambda:{"servers":[{}]})["keys_configured"])
+        self.assertIsNone(run("vision_ocr_status",fail,fail)["dispatch_enabled"])
+        self.assertIsNone(run("vision_ocr_status",lambda:{"processing_mode":"B"},
+                              lambda:{"enabled":True})["dispatch_enabled"])
+        off=run("vision_ocr_status",lambda:{"processing_mode":"B"},lambda:{"enabled":False})
+        self.assertIs(off["dispatch_enabled"],False)
+        self.assertIsNone(off["remote_dispatch_enabled"])
+        on=self.call("vision_ocr_status")
+        self.assertIs(on["dispatch_enabled"],True)
+        self.assertIs(on["standalone_confirmed"],True)
+        self.assertFalse(on["connection_tested"])
+        self.assertFalse(on["delivery_verified"])
+        self.assertIsNone(on["remote_dispatch_enabled"])
+
     def test_vehicle_health_distinguishes_pipeline_states(self):
         def health():
             result=self.call("vision_detection_settings")

@@ -284,6 +284,16 @@ def vehicle_history(cameras, reader, end):
         return result,{}
 
 
+def read_diagnostic_mapping(reader):
+    """Missing or failed local readers are unknown, never confirmed empty."""
+    try:
+        value=reader() if reader is not None else None
+        return value if isinstance(value,dict) else {}
+    except Exception:
+        LOGGER.warning("ALIEN VISION MCP configuration diagnostic unavailable")
+        return {}
+
+
 def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None):
     stats = stats if isinstance(stats, dict) else {}
     service = stats.get("service") or {}
@@ -357,17 +367,32 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                 "enabled_camera_count":sum(c.face_recognition.enabled is True for c in cameras.values()),
                 "remote_face_available":False,"engine_tested":False}
     if name == "vision_ocr_status":
-        reg=registry()
+        reg=read_diagnostic_mapping(registry)
+        cfg=read_diagnostic_mapping(dispatch)
         mode=reg.get("processing_mode")
-        cfg=dispatch()
-        return {"mode":mode if mode in ("A","B","local") else None,
-                "dispatch_enabled":cfg.get("enabled") is True and cfg.get("standalone_confirmed") is True and mode in ("A","B"),
-                "configured_camera_count":len(cfg["cameras"]) if isinstance(cfg.get("cameras"),list) else None,
-                "local_lpr_enabled":boolean(config.lpr.enabled)}
+        mode=mode if mode in ("A","B","local") else None
+        enabled=boolean(cfg.get("enabled"))
+        confirmed=boolean(cfg.get("standalone_confirmed"))
+        effective=False if enabled is False or confirmed is False or mode=="local" else (
+            True if enabled is True and confirmed is True and mode in ("A","B") else None)
+        selected=cfg.get("cameras")
+        count=len(selected) if isinstance(selected,list) and len(selected)<=128 and all(
+            isinstance(item,str) for item in selected) else None
+        return {"mode":mode,"dispatch_enabled":effective,
+                "dispatch_config_enabled":enabled,"standalone_confirmed":confirmed,
+                "configured_camera_count":count,
+                "local_lpr_enabled":boolean(config.lpr.enabled),
+                "connection_tested":False,"remote_dispatch_enabled":None,
+                "delivery_verified":False}
     if name == "vision_nexo_status":
-        servers=registry().get("servers",[])
-        return {"registered":len(servers),"keys_configured":sum(s.get("key_configured") is True for s in servers),
-                "connection_tested":False,"face_remote_available":False}
+        servers=read_diagnostic_mapping(registry).get("servers")
+        valid=isinstance(servers,list) and len(servers)<=128 and all(isinstance(s,dict) for s in servers)
+        keys=[boolean(s.get("key_configured")) for s in servers] if valid else []
+        return {"registered":len(servers) if valid else None,
+                "keys_configured":sum(k is True for k in keys) if valid and None not in keys else None,
+                "registry_available":valid,"connection_tested":False,
+                "remote_dispatch_enabled":None,"face_remote_available":False,
+                "delivery_verified":False}
     if name == "vision_update_status":
         state=update()
         return {"available":boolean(state.get("available")),
