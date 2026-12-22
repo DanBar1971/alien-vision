@@ -354,9 +354,29 @@ def mcp_smoke(session, anonymous):
         code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"vision_config_apply"}},headers)
         check("MCP unknown tool refused",code,(200,))
         assert json.loads(raw)["error"]["code"]==-32602
+        # Dedicated key issued by the disposable admin, not an admin session.
+        code,raw=request(session,HTTPS,endpoint+"/key","POST",{"confirmed":True},browser)
+        check("MCP dedicated key issuance",code,(200,))
+        token=json.loads(raw)["key"]
+        scoped={**headers,"Authorization":"Bearer "+token}
+        code,raw=request(anonymous,HTTPS,endpoint,"POST",init,scoped)
+        check("MCP dedicated key without admin cookie",code,(200,))
+        assert "result" in json.loads(raw)
+        for path in ("config","profile","stats","alien-vision/mcp/settings","alien-vision/update","alien-vision/agents"):
+            check("MCP key cannot access "+path,request(anonymous,HTTPS,path,headers=scoped)[0],(401,403))
+        check("MCP key cannot rotate itself",request(anonymous,HTTPS,endpoint+"/key","POST",{"confirmed":True},{**scoped,"X-CSRF-Token":"1"})[0],(401,403))
+        check("MCP key cannot access media",request(anonymous,HTTPS.removesuffix("api/"),"clips/faces/train/example.webp",headers=scoped)[0],(401,403))
+        check("MCP key rejected on plain HTTP",request(anonymous,HTTP,endpoint,"POST",init,scoped)[0],(401,403))
+        check("MCP key browser origin rejected",request(anonymous,HTTPS,endpoint,"POST",init,{**scoped,**browser})[0],(403,))
+        code,raw=request(session,HTTPS,endpoint+"/key","POST",{"confirmed":True},browser)
+        check("MCP key rotation",code,(200,))
+        fresh={**headers,"Authorization":"Bearer "+json.loads(raw)["key"]}
+        check("MCP old key revoked",request(anonymous,HTTPS,endpoint,"POST",init,scoped)[0],(401,403))
+        check("MCP rotated key accepted",request(anonymous,HTTPS,endpoint,"POST",init,fresh)[0],(200,))
     finally:
         check("MCP permission revoked",request(session,HTTPS,settings,"PUT",{"enabled":False,"confirmed":True},browser)[0],(200,))
     check("MCP disabled after revoke",request(session,HTTPS,endpoint,"POST",init,headers)[0],(403,))
+    check("MCP dedicated key revoked",request(anonymous,HTTPS,endpoint,"POST",init,fresh)[0],(401,403))
 
 
 anonymous = client()
