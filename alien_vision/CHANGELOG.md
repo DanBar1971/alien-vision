@@ -1,3 +1,11 @@
+## 0.1.120 — DETECTION ENGINE / independent operation (candidate, Linux AMD64)
+
+- Simplified settings, first-run guide and per-camera navigation; local operation does not require NEXO or Home Assistant.
+- Dedicated, revocable read-only MCP key, native HTTPS path isolation and explicit opt-in. Direct ChatGPT/OAuth integration is not certified.
+- Facial review organisation retains human confirmation; no new automatic identity enrolment or training.
+- Read-only retained-event detection diagnostics and local CLASSIFY reference manifest preflight with provenance, duplicate and train/validation isolation checks. No external image retrieval or training; real licences, hashes, accuracy and physical passage counts are not independently validated.
+- Sequential 0.1.119 upgrade candidate with isolated HTTPS smoke and rollback verification; publication, live installation and field acceptance remain pending.
+
 ## 0.1.98 — RF-DETR MODEL LAB (Linux AMD64)
 
 - Add experimental RF-DETR Nano COCO via OpenVINO using a pinned ONNX Community export. Verified SHA256 and sparse 80-category source metadata; expose the same 17 selected surveillance classes as SSD COCO. No PyTorch dependency, no cloud inference and no automatic detector replacement.
