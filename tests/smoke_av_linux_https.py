@@ -345,12 +345,19 @@ def mcp_smoke(session, anonymous):
         code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":2,"method":"tools/list"},headers)
         check("MCP tools list",code,(200,))
         names=[t["name"] for t in json.loads(raw)["result"]["tools"]]
-        assert len(names)==8
+        assert len(names)==13 and {"vision_camera_health","vision_system_health","vision_recognition_metrics","vision_tracking_status","vision_recording_health"} <= set(names)
         for name in names:
             code,raw=request(session,HTTPS,endpoint,"POST",{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":name,"arguments":{}}},headers)
             check("MCP tool "+name,code,(200,))
             result=json.loads(raw)["result"]
             assert result["isError"] is False, name
+            if name=="vision_recording_health":
+                payload=json.loads(result["content"][0]["text"])
+                assert payload["history"]["available"] is True, "Native recordings query failed"
+                assert payload["history"]["limited"] is False
+                assert payload["history"]["rows_sampled"]==0
+                assert payload["history"]["physical_continuity_verified"] is False
+                assert payload["cameras"][0]["retained_coverage"]["covered_seconds_lower_bound"]==0
             if name=="vision_detection_settings":
                 payload=json.loads(result["content"][0]["text"])
                 assert payload["vehicle_history"]["available"] is True, "Native retained event query failed"

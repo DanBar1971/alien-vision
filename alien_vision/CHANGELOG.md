@@ -1,3 +1,11 @@
+## 0.1.121 — Diagnostics maintenance candidate (Linux AMD64)
+
+- Refresh settings navigation and expose read-only MCP links in both menus.
+- Expand MCP diagnostics to 13 tools, including stream health, system usage, recognition runtime metrics, tracking configuration and retained recording coverage. Missing, stale or partial data is not evidence of zero events or physical failure.
+- Report bounded updater failure phases; new host-controller messages require a compatible host-controller deployment. No verified physical rollback is inferred.
+- Maintenance candidate only: physical stream recovery, vehicle detection accuracy, OCR, facial recognition, calibrated speed, tracking and engine comparison still require field validation or further development. No automatic NEXO dispatch or training enabled.
+- Sequential 0.1.120-to-0.1.121 installer candidate; no production signing, publication or installation authorized by this build.
+
 ## 0.1.120 — DETECTION ENGINE / independent operation (candidate, Linux AMD64)
 
 - Simplified settings, first-run guide and per-camera navigation; local operation does not require NEXO or Home Assistant.
