@@ -474,7 +474,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             safe = label(key)
             if safe is None:
                 continue
-            row = (stats.get("cameras") or {}).get(key) or {} if fresh else {}
+            row = mapping(mapping(stats.get("cameras")).get(key)) if fresh else {}
             result.append({"camera":safe,"enabled":boolean(c.enabled),
                            "detect_enabled":boolean(c.detect.enabled),
                            **{k:number(row.get(k)) for k in ("camera_fps","process_fps","detection_fps","skipped_fps")}})
@@ -486,7 +486,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             if safe is None:
                 continue
             result.append({"camera":safe,"detect_enabled":boolean(c.detect.enabled),
-                           **stream_health(c,(stats.get("cameras") or {}).get(key),fresh)})
+                           **stream_health(c,mapping(stats.get("cameras")).get(key),fresh)})
         return {"cameras":result,"camera_count":len(cameras),"stats_fresh":fresh,
                 "sample_at":stamp,"camera_scope_limited":len(result)!=len(cameras),
                 "recording_continuity_verified":False,"physical_root_cause_verified":False,
@@ -511,7 +511,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "width":number(c.detect.width),"height":number(c.detect.height),
                            "fps":number(c.detect.fps),"tracked_vehicle_classes":tracked,
                            "filters":filters,
-                           "health":vehicle_health(c,(stats.get("cameras") or {}).get(key),fresh,tracked),
+                           "health":vehicle_health(c,mapping(stats.get("cameras")).get(key),fresh,tracked),
                            "retained_vehicle_events":counts.get(key)})
         return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
                 "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False,
@@ -521,7 +521,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
         for key,d in list(sorted(config.detectors.items()))[:16]:
             if label(key) is None:
                 continue
-            sample=(stats.get("detectors") or {}).get(key) or {} if fresh else {}
+            sample=mapping(mapping(stats.get("detectors")).get(key)) if fresh else {}
             result.append({"name":label(key),"type":label(getattr(d.type,"value",d.type)),
                            "inference_ms":number(sample.get("inference_speed"))})
         return {"detectors":result,"stats_fresh":fresh}

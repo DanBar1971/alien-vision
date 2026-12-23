@@ -373,6 +373,22 @@ class TestMcp(unittest.TestCase):
             self.assertIsNone(result["cameras"][0]["retained_vehicle_events"])
             self.assertNotIn("private path",json.dumps(result))
 
+    def test_malformed_stats_sections_do_not_hide_camera_diagnostics(self):
+        for bad in ([], "private endpoint", 123, {"Norte":"private endpoint"}):
+            self.stats["cameras"]=bad
+            self.stats["detectors"]=bad
+            cameras=self.call("vision_cameras")
+            self.assertIsNone(cameras["cameras"][0]["camera_fps"])
+            self.assertEqual(self.call("vision_camera_health")["cameras"][0]["state"],
+                             "stats_unavailable")
+            self.assertEqual(self.call("vision_detection_settings")["cameras"][0]["health"]["state"],
+                             "stats_unavailable")
+            engines=self.call("vision_engines")
+            self.assertIsNone(engines["detectors"][0]["inference_ms"])
+            self.assertNotIn("private endpoint",json.dumps(cameras))
+        self.stats["detectors"]={"coral":"private endpoint"}
+        self.assertIsNone(self.call("vision_engines")["detectors"][0]["inference_ms"])
+
     def test_stale_stats_are_not_current(self):
         self.stats["service"]["last_updated"]-=900
         row=self.call("vision_cameras")
