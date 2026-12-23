@@ -845,6 +845,8 @@ body[data-av-module="cameras"] #pageRoot [data-av-unified-cameras],body[data-av-
   document.addEventListener("keydown",e=>{if(active&&e.key==="Escape"&&!modal&&!nativePopupOpen()&&canLeavePanel())closePanel();},true);
   function schedule(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;reconcile();});}
   new MutationObserver(records=>{
+    // Redrawing labels is independent of navigation and camera controls.
+    if(records.every(r=>r.target instanceof Element && r.target.closest(".av-tracks")))return;
     // The historical timeline mutates constantly while playing. It does not
     // need custom sidebar reconciliation on every frame.
     if(/\/(?:review|recordings?)(?:\/|$)/.test(location.pathname)&&!active&&records.every(r=>r.target instanceof Element&&r.target.closest("#pageRoot")&&!r.target.closest('[role="menu"],[role="dialog"]')))return;

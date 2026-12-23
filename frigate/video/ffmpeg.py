@@ -111,6 +111,8 @@ def capture_frames(
             except queue.Full:
                 # if the queue is full, skip this frame
                 skipped_eps.update()
+                # Reuse the rejected slot until a frame is actually queued.
+                continue
 
             frame_index = 0 if frame_index == shm_frame_count - 1 else frame_index + 1
     finally:

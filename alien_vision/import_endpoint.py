@@ -184,6 +184,28 @@ def alien_vision_ptz_save(request: AVRequest, body: dict = Body(...)):
     except OSError:
         return JSONResponse(status_code=500,content={"message":"Não foi possível guardar."})
 
+@router.get("/alien-vision/live-tracks", dependencies=[Depends(require_role(["admin"]))])
+async def alien_vision_live_tracks(request: AVRequest, camera: str):
+    """Read live metadata only after authorizing the entire visible camera set."""
+    import asyncio
+    from frigate.api.auth import require_camera_access
+    from frigate.api.av_live_tracks import collect, select
+
+    headers = {"Cache-Control": "private, no-store"}
+    if av_standalone_settings_denied(request):
+        return JSONResponse(status_code=403, content={}, headers=headers)
+    config = request.app.frigate_config
+    try:
+        names = select(camera, config.cameras)
+    except ValueError:
+        return JSONResponse(status_code=400, content={}, headers=headers)
+    for name in names:
+        await require_camera_access(name, request=request)
+    processor = getattr(request.app, "detected_frames_processor", None)
+    data = await asyncio.to_thread(collect, config, processor, names)
+    return JSONResponse(content=data, headers=headers)
+
+
 # Read-only zone statistics for one authorized camera; no image or identity data.
 @router.get("/alien-vision/zone-counts", dependencies=[Depends(require_role(["admin"]))])
 async def alien_vision_zone_counts(request: AVRequest, camera: str, hours: int = 24, view: str = "vehicles", category: str = "all"):
@@ -891,7 +913,7 @@ async def alien_vision_mcp_rpc(request: AVRequest):
         return JSONResponse(status_code=400,content={"jsonrpc":"2.0","id":None,"error":{"code":-32700,"message":"Parse error"}})
     def run(name):
         return av_mcp.diagnostics(name,request.app.frigate_config,request.app.stats_emitter.get_latest_stats(),
-                                  registry=av_read_agents,dispatch=__import__("frigate.api.av_dispatch",fromlist=["config"]).config,
+                                  registry=av_read_agents,dispatch=__import__("frigate.api.av_dispatch",fromlist=["diagnostic_config"]).diagnostic_config,
                                   update=av_update_status,vehicle_events=av_mcp.read_vehicle_events,
                                   recording_intervals=av_mcp.read_recording_intervals)
     result=await asyncio.to_thread(av_mcp.rpc,body,run,protocol)

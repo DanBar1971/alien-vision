@@ -1,3 +1,11 @@
+## 0.1.123 · Live object labels and stream recovery (Linux AMD64 candidate)
+
+- Opt in per camera with **Caixas** in Live, the grid or Monitor Mode. This browser preference only draws current confirmed native detections on playing video. Stationary snapshots do not receive live overlays. No new stream, inference, training, or media export.
+- **Linha** in a single camera counts first crossings in either direction during this viewing session. Only use it with a stationary view. Native speed estimates require a fixed, eligible metric view with a single configured four-sided speed zone. See [field checks](LIVE_TRACKS.md).
+- Group consistent matches separately in the read-only face review queue. This requires a known profile, two distinct high-scoring samples and a matching finalized native person event. Keep uncertain cases pending and retain manual review, with no automatic training, assignment or deletion.
+- Reuse the rejected capture slot under sustained queue pressure. Separate stream health from vehicle configuration and expose freshness and coverage of the existing OCR scan in read-only diagnostics.
+- Development only. Real stream alignment, recall, calibrated speed, continuous recording, camera recovery and rollback on hardware still require field acceptance.
+
 ## 0.1.122 — STREAM RECOVERY (development candidate, Linux AMD64)
 
 - Pace incomplete FFmpeg frame reads while the child remains active, avoiding a tight error loop. Keep existing complete-frame heartbeat, tracking timestamps and single-reader recovery safeguards.

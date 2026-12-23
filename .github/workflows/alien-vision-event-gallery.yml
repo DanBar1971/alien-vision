@@ -23,6 +23,12 @@ on:
       - 'alien_vision/test_mcp_settings_browser.py'
       - 'alien_vision/av-face-review.js'
       - 'alien_vision/test_face_review_browser.py'
+      - 'alien_vision/av-live-tracks.js'
+      - 'alien_vision/av_live_tracks.py'
+      - 'alien_vision/test_live_tracks.cjs'
+      - 'alien_vision/tests/test_av_live_tracks.py'
+      - 'alien_vision/test_live_tracks_browser.py'
+      - 'alien_vision/alien-vision-monitor.html'
       - 'alien_vision/brand_frontend.py'
       - 'alien_vision/import_endpoint.py'
       - '.github/workflows/alien-vision-event-gallery.yml'
@@ -51,3 +57,7 @@ jobs:
       - run: python alien_vision/test_face_review_browser.py
       - run: python alien_vision/test_reference_plan_browser.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_mcp.py
+      - run: node --check alien_vision/av-live-tracks.js
+      - run: node alien_vision/test_live_tracks.cjs
+      - run: python alien_vision/tests/test_av_live_tracks.py
+      - run: python alien_vision/test_live_tracks_browser.py

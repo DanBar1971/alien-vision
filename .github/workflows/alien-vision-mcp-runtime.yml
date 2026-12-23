@@ -36,7 +36,7 @@ jobs:
         run: docker build --build-arg BUILD_ARCH=amd64 --build-arg BUILD_VERSION=${AV_VERSION} --build-arg AV_STANDALONE=1 -t alien-vision-ci:${AV_VERSION} alien_vision
       - name: Verify native face-review asset is packaged
         run: |
-          docker run --rm --network none --entrypoint python3 "alien-vision-ci:$AV_VERSION" -c 'from pathlib import Path; root=Path("/opt/frigate/web"); assert (root/"assets/av-face-review-01119.js").is_file(); assert (root/"index.html").read_text().count("/BASE_PATH/assets/av-face-review-01119.js")==1'
+          docker run --rm --network none --entrypoint python3 "alien-vision-ci:$AV_VERSION" -c 'from pathlib import Path; root=Path("/opt/frigate/web"); assert (root/"assets/av-face-review-01123.js").is_file(); assert (root/"index.html").read_text().count("/BASE_PATH/assets/av-face-review-01123.js")==1'
       - name: Check layer budget
         run: |
           set -Eeuo pipefail

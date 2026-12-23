@@ -347,6 +347,43 @@ class TestMcp(unittest.TestCase):
         self.assertEqual(self.call("vision_camera_health")["cameras"][0]["state"],
                          "no_processing")
 
+    def test_ocr_scan_is_bounded_and_no_evidence_is_not_zero(self):
+        scan = dict(mode="B",time=90,eligible_by_camera={"private":4},
+                    unavailable_cameras=["second"],ready_to_attempt=1)
+        cfg = dict(_scan=scan,_worker_state="ready",cameras=["private","second"])
+        data = m.ocr_scan(cfg,"B",True,100)
+        self.assertEqual((data["eligible"],data["ready_to_attempt"]),(4,1))
+        self.assertTrue(data["partial"])
+        self.assertNotIn("private",json.dumps(data))
+        self.assertIsNone(m.ocr_scan(cfg,"B",True,125)["eligible"])
+        self.assertIsNone(m.ocr_scan(cfg,"A",True,100)["eligible"])
+        self.assertIsNone(m.ocr_scan(cfg,"B",False,100)["eligible"])
+        scan.update(eligible_by_camera={},unavailable_cameras=cfg["cameras"],ready_to_attempt=0)
+        data = m.ocr_scan(cfg,"B",True,100)
+        self.assertIsNone(data["eligible"])
+        self.assertEqual(data["unavailable_cameras"],2)
+        scan.update(eligible_by_camera={"private":0,"second":0},unavailable_cameras=[])
+        self.assertEqual(m.ocr_scan(cfg,"B",True,100)["eligible"],0)
+
+    def test_stream_state_visible_without_vehicle_classes(self):
+        self.camera.objects.track = ["person"]
+        self.stats["cameras"]["Norte"].update(camera_fps=6.0, process_fps=3.0,
+            skipped_fps=3.0, stalls_last_hour=8, reconnects_last_hour=3)
+        diagnostics = self.call("vision_detection_settings")["cameras"][0]
+        self.assertEqual(diagnostics["health"]["state"], "no_vehicle_classes")
+        self.assertEqual(diagnostics["stream"]["state"], "processing_below_input")
+        self.assertEqual(diagnostics["stream"]["stalls_last_hour"], 8)
+        self.assertEqual(diagnostics["stream"], self.call("vision_cameras")["cameras"][0]["stream"])
+        self.stats["service"]["last_updated"] -= 900
+        self.assertIsNone(self.call("vision_cameras")["cameras"][0]["stream"]["stalls_last_hour"])
+
+    def test_vehicle_aliases_match_retained_scope(self):
+        self.camera.objects.track = ["van", "bike", "vehicle"]
+        self.camera.objects.filters["van"] = self.camera.objects.filters["car"]
+        row = self.call("vision_detection_settings")["cameras"][0]
+        self.assertEqual(set(row["tracked_vehicle_classes"]), {"van", "bike", "vehicle"})
+        self.assertEqual(row["filters"]["van"]["min_area"], 5000)
+
     def test_area_fractions_use_detection_resolution_only(self):
         self.assertAlmostEqual(m.area_fraction(5000,640,720),5000/(640*720),places=7)
         self.assertEqual(m.area_fraction(.25,None,None),.25)

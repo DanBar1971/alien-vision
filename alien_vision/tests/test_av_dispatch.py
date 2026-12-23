@@ -45,6 +45,10 @@ class DispatchTests(unittest.TestCase):
             probe.assert_not_called()
             self.assertEqual(d.STATUS["state"],"error")
             self.assertEqual(d.STATUS["scan"]["eligible_by_camera"],{"Camera-Sul":1})
+            info = d.diagnostic_config()
+            self.assertEqual(info["_scan"]["mode"],"B")
+            self.assertEqual(info["_worker_state"],"error")
+            self.assertNotIn("evt1",str(info))
             self.assertEqual(d.state()["evt1"]["status"],"error")
             self.assertEqual(d.STATUS["message"],"Snapshot limpo indisponível.")
 
