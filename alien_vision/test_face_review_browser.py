@@ -47,7 +47,13 @@ with sync_playwright() as p:
     panel.locator("summary").click()
     expect(panel.locator("[data-counts]")).to_contain_text("4 grupos de tentativas · 3 a rever · 1 confiança elevada · 1 formato")
     assert set(reads)=={"profile","config","faces","event_ids"},reads
-    expect(panel.locator("[data-queue] button")).to_have_count(3)
+    expect(panel.locator("[data-locate-group]")).to_have_count(3)
+    expect(panel.locator("[data-preview] img")).to_have_count(0)
+    panel.locator("[data-preview-group]").first.click()
+    expect(panel.locator("[data-preview] img")).to_have_count(2)
+    assert all("/clips/faces/train/" in x for x in panel.locator("[data-preview] img").evaluate_all("(els)=>els.map(e=>e.src)"))
+    panel.get_by_role("button",name="Fechar amostras").click()
+    expect(panel.locator("[data-preview] img")).to_have_count(0)
     panel.locator("[data-next]").click()
     expect(page.locator(".av-face-review-highlight")).to_have_count(1)
     assert page.locator(".av-face-review-highlight img").get_attribute("src").endswith(CONFLICT1)
@@ -55,7 +61,7 @@ with sync_playwright() as p:
     panel.locator("[data-next]").click()
     assert page.locator(".av-face-review-highlight img").get_attribute("src").endswith(MIX)
     panel.locator("[data-filter]").select_option("high")
-    expect(panel.locator("[data-queue] button")).to_have_count(1)
+    expect(panel.locator("[data-locate-group]")).to_have_count(1)
     panel.locator("[data-next]").click()
     assert page.locator(".av-face-review-highlight img").get_attribute("src").endswith(HIGH)
     assert page.locator(".card").count()==4
