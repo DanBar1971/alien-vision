@@ -64,6 +64,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'window.baseUrl="' + prefix + '/"' in html
         direct, _ = fetch("/", ingress=False)
         assert 'src="' + asset + '"' in direct, "Direct URL not rewritten"
+        live = "/assets/av-live-tracks-01123.js"
+        assert html.count('src="' + prefix + live + '"') == 1
+        assert direct.count('src="' + live + '"') == 1
+        live_js, live_type = fetch(live)
+        assert live_type == "application/javascript" and "api/alien-vision/live-tracks" in live_js
+        assert 'src=".' + live + '"' in fetch("/alien-vision-monitor.html")[0]
         assert "av-history-" not in html, "Custom history runtime must not load"
         native = re.search(r'<script\b[^>]*src="([^"]+-av01102\.js)"', html)
         assert native, "Versioned native entry missing"

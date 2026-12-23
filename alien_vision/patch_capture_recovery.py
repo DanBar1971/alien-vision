@@ -80,6 +80,10 @@ def patch(s):
     # An incomplete read with a still-running child must not spin and flood logs.
     once("                    break\n\n                continue\n\n            current_frame.value", 
          "                    break\n\n                if stop_event.wait(0.25):\n                    break\n                continue\n\n            current_frame.value")
+    # A rejected slot was never handed to the consumer. Reuse it instead
+    # of wrapping the ring and overwriting a frame still waiting in the queue.
+    once("                skipped_eps.update()\n",
+         "                skipped_eps.update()\n                continue\n")
     # A new reader starts with a grace timestamp, avoiding immediate stale watchdog detection.
     once('        self.current_frame = Value("d", 0.0)\n','        self.current_frame = Value("d", datetime.now().timestamp())\n')
     ast.parse(s)
@@ -97,7 +101,7 @@ def verify_capture_heartbeat(source):
     now = [100.0]
     heartbeat = N(value=100.0)
     stop = N(value=False)
-    seen, queued, waits = [], [], []
+    seen, queued, waits, slots = [], [], [], []
     def read(size):
         seen.append(heartbeat.value)
         now[0] += 1
@@ -106,8 +110,11 @@ def verify_capture_heartbeat(source):
         waits.append(delay)
         return stop.value
     def put(item, block):
+        slots.append(item[0])
+        if 2 <= len(slots) <= 5:
+            raise queue.Full
         queued.append(item)
-        stop.value = True
+        stop.value = len(slots) == 6
     class EPS:
         def start(self): pass
         def eps(self): return 0
@@ -125,11 +132,12 @@ def verify_capture_heartbeat(source):
         2, 0, (2, 2), N(write=lambda name: memoryview(bytearray(4)), close=noop),
         N(put=put), N(value=0), N(value=0), heartbeat,
         N(is_set=lambda: stop.value, wait=wait))
-    assert seen == [100.0, 100.0, 100.0], seen
+    assert seen == [100.0, 100.0, 100.0, 103.0, 104.0, 105.0, 106.0, 107.0], seen
     assert waits == [0.25, 0.25], waits
-    assert heartbeat.value == 103.0, heartbeat.value
+    assert heartbeat.value == 108.0, heartbeat.value
     # Preserve the packaged runtime's complete-frame timestamp.
-    assert queued == [("fixture_frame0", 103.0)], queued
+    assert slots == ["fixture_frame0"] + ["fixture_frame1"] * 5, slots
+    assert queued == [("fixture_frame0", 103.0), ("fixture_frame1", 108.0)], queued
 
 
 if __name__=="__main__":

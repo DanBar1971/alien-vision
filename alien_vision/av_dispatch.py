@@ -54,6 +54,13 @@ def standalone_authorized(c):
 def state():
     return read_json(ROOT/"av_dispatch_results.json",{})
 
+def diagnostic_config():
+    """Snapshot the in-process scan only. No OCR image, request or journal read."""
+    with LOCK:
+        cfg = config()
+        return {**cfg, "_worker_state": STATUS.get("state"), "_scan": STATUS.get("scan")}
+
+
 def choices():
     return [s for s in registry.read()["servers"] if s["key_configured"] and "plate" in s["capabilities"] and s["port"]==8098]
 
@@ -85,6 +92,7 @@ def save(value,cameras):
         new={**value,"since":time.time() if changed and value["enabled"] else old["since"]}
         if os.environ.get("ALIEN_VISION_STANDALONE")=="1":new["standalone_confirmed"]=value["enabled"] is True
         atomic(ROOT/"av_dispatch.json",new)
+        STATUS.pop("scan",None)
         return public(cameras)
 
 def save_camera(value,cameras):
@@ -217,7 +225,7 @@ def run_once():
         if config()!=cfg or registry.read().get("processing_mode","B")!=mode:
             STATUS.pop("scan",None)
             return
-        STATUS.update(scan={"time":now,"window_start":max(cfg["since"],now-MAX_AGE),
+        STATUS.update(scan={"mode":mode,"time":now,"window_start":max(cfg["since"],now-MAX_AGE),
                             "eligible_by_camera":eligible_by_camera,
                             "unavailable_cameras":unavailable,
                             "unprocessed":sum(e["id"] not in results for e in events),

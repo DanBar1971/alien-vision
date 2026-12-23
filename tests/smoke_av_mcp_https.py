@@ -97,7 +97,7 @@ def mcp_smoke(session, anonymous):
         code,raw=request(anonymous,HTTPS,endpoint,"POST",init,scoped)
         check("MCP dedicated key without admin cookie",code,(200,))
         assert "result" in json.loads(raw)
-        for path in ("config","profile","stats","alien-vision/mcp/settings","alien-vision/update","alien-vision/agents"):
+        for path in ("config","profile","stats","alien-vision/mcp/settings","alien-vision/update","alien-vision/agents","alien-vision/live-tracks?camera=av_neural_fixture"):
             check("MCP key cannot access "+path,request(anonymous,HTTPS,path,headers=scoped)[0],(401,403))
         check("MCP key cannot rotate itself",request(anonymous,HTTPS,endpoint+"/key","POST",{"confirmed":True},{**scoped,"X-CSRF-Token":"1"})[0],(401,403))
         check("MCP key cannot access media",request(anonymous,HTTPS.removesuffix("api/"),"clips/faces/train/example.webp",headers=scoped)[0],(401,403))
@@ -133,5 +133,12 @@ profile=json.loads(raw)
 assert profile.get("role")=="admin", "Native profile is not admin"
 assert profile.get("username")==username, "Native profile does not match test account"
 check("Existing native-admin VISION settings",request(session,HTTPS,"alien-vision/agents",headers={"X-Cache-Bypass":"1"})[0],(200,))
+live = "alien-vision/live-tracks?camera=av_neural_fixture"
+check("Live tracks anonymous denied", request(anonymous, HTTPS, live)[0], (401, 403))
+check("Live tracks internal HTTP denied", request(anonymous, HTTP, live)[0], (403,))
+check("Mixed live camera list rejected", request(session, HTTPS, live + ",unknown")[0], (400,))
+code, raw = request(session, HTTPS, live)
+check("Live tracks authenticated", code, (200,))
+assert json.loads(raw) == {"cameras": {"av_neural_fixture": {"status": "disabled", "tracks": []}}}
 mcp_smoke(session,anonymous)
 print("ISOLATED MCP HTTPS SMOKE OK")

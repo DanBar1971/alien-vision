@@ -420,6 +420,36 @@ def recording_coverage(cameras,reader,end):
         return scope,{}
 
 
+def ocr_scan(cfg, mode, enabled, now):
+    """Report observed worker coverage without identifying cameras or events."""
+    state = cfg.get("_worker_state")
+    result = {"worker_state":state if state in ("idle","working","ready","error") else None,
+              "fresh":False,"age_s":None,"eligible":None,"ready_to_attempt":None,
+              "unavailable_cameras":None,"partial":None}
+    scan = mapping(cfg.get("_scan"))
+    stamp = number(scan.get("time"))
+    if enabled is not True or mode != scan.get("mode") or stamp is None or stamp > now:
+        return result
+    result["age_s"] = round(now-stamp,1)
+    if now-stamp > 30:
+        return result
+    counts, missing = scan.get("eligible_by_camera"), scan.get("unavailable_cameras")
+    selected, pending = cfg.get("cameras"), scan.get("ready_to_attempt")
+    if (not isinstance(counts,dict) or not isinstance(missing,list)
+            or not isinstance(selected,list) or not 1 <= len(selected) <= 16
+            or not all(isinstance(k,str) for k in selected+missing)
+            or len(counts)+len(missing) != len(selected)
+            or set(counts) | set(missing) != set(selected) or set(counts) & set(missing)
+            or not all(type(v) is int and 0 <= v <= 40 for v in counts.values())
+            or type(pending) is not int or not 0 <= pending <= sum(counts.values())):
+        return result
+    result.update(fresh=True, unavailable_cameras=len(missing),
+                  partial=bool(missing) or 40 in counts.values(),
+                  eligible=sum(counts.values()) if counts else None,
+                  ready_to_attempt=pending if counts else None)
+    return result
+
+
 def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None,
                 recording_intervals=None):
     stats = stats if isinstance(stats, dict) else {}
@@ -477,6 +507,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             row = mapping(mapping(stats.get("cameras")).get(key)) if fresh else {}
             result.append({"camera":safe,"enabled":boolean(c.enabled),
                            "detect_enabled":boolean(c.detect.enabled),
+                           "stream":stream_health(c,row,fresh),
                            **{k:number(row.get(k)) for k in ("camera_fps","process_fps","detection_fps","skipped_fps")}})
         return {"stats_fresh":fresh,"cameras":result,"camera_count":len(cameras)}
     if name == "vision_camera_health":
@@ -500,8 +531,8 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             if safe is None:
                 continue
             filters = {}
-            tracked=[k for k in VEHICLE_CLASSES if k in c.objects.track]
-            for k in VEHICLE_CLASSES:
+            tracked=[k for k in HISTORY_CLASSES if k in c.objects.track]
+            for k in HISTORY_CLASSES:
                 f = c.objects.filters.get(k)
                 if f is not None:
                     filters[k] = {x:number(getattr(f,x,None)) for x in ("min_area","max_area","min_score","threshold")}
@@ -511,6 +542,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "width":number(c.detect.width),"height":number(c.detect.height),
                            "fps":number(c.detect.fps),"tracked_vehicle_classes":tracked,
                            "filters":filters,
+                           "stream":stream_health(c,mapping(stats.get("cameras")).get(key),fresh),
                            "health":vehicle_health(c,mapping(stats.get("cameras")).get(key),fresh,tracked),
                            "retained_vehicle_events":counts.get(key)})
         return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
@@ -543,7 +575,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             isinstance(item,str) for item in selected) else None
         return {"mode":mode,"dispatch_enabled":effective,
                 "dispatch_config_enabled":enabled,"standalone_confirmed":confirmed,
-                "configured_camera_count":count,
+                "configured_camera_count":count,"scan":ocr_scan(cfg,mode,effective,time.time()),
                 "local_lpr_enabled":boolean(config.lpr.enabled),
                 "connection_tested":False,"remote_dispatch_enabled":None,
                 "delivery_verified":False}
