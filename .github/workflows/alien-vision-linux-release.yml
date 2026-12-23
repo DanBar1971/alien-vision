@@ -105,6 +105,7 @@ jobs:
       - run: python tests/test_av_01120_installer.py
       - run: python tests/test_av_01121_installer.py
       - run: python tests/test_av_01122_installer.py
+      - run: python tests/test_av_01123_installer.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_agent_registry.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plate_multiframe.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_objects_holdout.py
