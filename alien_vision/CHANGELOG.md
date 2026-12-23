@@ -1,3 +1,9 @@
+## 0.1.122 — STREAM RECOVERY (development candidate, Linux AMD64)
+
+- Pace incomplete FFmpeg frame reads while the child remains active, avoiding a tight error loop. Keep existing complete-frame heartbeat, tracking timestamps and single-reader recovery safeguards.
+- Verify the packaged capture function using synthetic failed reads followed by a valid frame during image build.
+- Maintenance candidate only: physical Lavandaria root cause, vehicle detection, OCR, face, tracking, speed, zones, CLASSIFY and engine benchmarks remain pending. No changes to live camera configuration or firmware.
+
 ## 0.1.121 — Diagnostics maintenance candidate (Linux AMD64)
 
 - Refresh settings navigation and expose read-only MCP links in both menus.
