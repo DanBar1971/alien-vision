@@ -328,6 +328,25 @@ class TestMcp(unittest.TestCase):
         self.assertEqual(health()["state"],"stats_unavailable")
         self.assertIsNone(health()["camera_fps"])
 
+    def test_stream_health_partial_and_invalid_counters_are_not_zero(self):
+        row=self.stats["cameras"]["Norte"]
+        row.update(camera_fps=5,process_fps=5,skipped_fps=0,
+                   stalls_last_hour="private RTSP endpoint",reconnects_last_hour=2)
+        result=self.call("vision_camera_health")
+        health=result["cameras"][0]
+        self.assertEqual(health["state"],"recent_interruptions_reported")
+        self.assertIsNone(health["stalls_last_hour"])
+        self.assertEqual(health["reconnects_last_hour"],2)
+        self.assertFalse(health["historical_counters_available"])
+        self.assertNotIn("private RTSP endpoint",json.dumps(result))
+        row.update(stalls_last_hour=0,reconnects_last_hour=0)
+        health=self.call("vision_camera_health")["cameras"][0]
+        self.assertTrue(health["historical_counters_available"])
+        self.assertEqual(health["state"],"video_observed")
+        row.update(camera_fps=5,process_fps=0)
+        self.assertEqual(self.call("vision_camera_health")["cameras"][0]["state"],
+                         "no_processing")
+
     def test_area_fractions_use_detection_resolution_only(self):
         self.assertAlmostEqual(m.area_fraction(5000,640,720),5000/(640*720),places=7)
         self.assertEqual(m.area_fraction(.25,None,None),.25)
