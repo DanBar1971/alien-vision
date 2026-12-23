@@ -112,7 +112,7 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/restrict_import.py' '/tmp/restrict_import.py' ) \
     && ( cp -a --no-preserve=ownership '/av-build-context/av-live-tracks.js' '/opt/frigate/web/assets/av-live-tracks-01123.js' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-sidebar.js' '/opt/frigate/web/assets/av-sidebar-01121.js' ) \
-    && ( cp -a --no-preserve=ownership '/av-build-context/av-face-review.js' '/opt/frigate/web/assets/av-face-review-01119.js' ) \
+    && ( cp -a --no-preserve=ownership '/av-build-context/av-face-review.js' '/opt/frigate/web/assets/av-face-review-01123.js' ) \
     && ( if [ "$AV_STANDALONE" = 1 ]; then sed -i 's/const avStandalone = false;/const avStandalone = true;/' /opt/frigate/web/assets/av-sidebar-01121.js; fi ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-theme.js' '/opt/frigate/web/assets/av-theme-0167.js' ) \
     && ( mkdir -p '/opt/frigate/web/assets' && cp -a --no-preserve=ownership '/av-build-context/av-theme.css' '/opt/frigate/web/assets/av-theme-0167.css' ) \

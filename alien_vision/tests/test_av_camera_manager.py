@@ -19,18 +19,24 @@ class CameraManagerTests(unittest.TestCase):
         self.assertIsNone(flags["volume"])
     def test_inventory_no_secrets(self):
         cameras={"Sul":SimpleNamespace(onvif=SimpleNamespace(host="192.168.1.20",user="secret",password="password"))}
-        result=m.inventory(cameras)
-        self.assertEqual(result,{"cameras":[{"name":"Sul","configured":True}]})
+        with patch.object(m,"read_hardware_cache",return_value={}):
+            result=m.inventory(cameras)
+        self.assertEqual(result,{"cameras":[{"name":"Sul","configured":True,
+                                             "enabled_in_config":True,"hardware_cache":None}]})
+        self.assertNotIn("secret",json.dumps(result))
+        self.assertNotIn("password",json.dumps(result))
     def test_read_only_probe(self):
         cameras={"Sul":SimpleNamespace(onvif=SimpleNamespace(host="192.168.1.20",user="admin",password="secret"))}
         with patch.object(m.socket,"create_connection") as connect,patch.object(m,"Session") as session:
             session.return_value.login.return_value=True
-            session.return_value.query.side_effect=[{"Talk":True},["CAM01"]]
+            session.return_value.query.side_effect=[{"Talk":True},["CAM01"],{},{}]
             result=m.discover(cameras,"Sul")
             self.assertEqual(result["channel_titles"],["CAM01"])
             self.assertTrue(result["authenticated"])
             self.assertTrue(result["capabilities"]["talk"])
-            self.assertEqual([c.args[0] for c in session.return_value.query.call_args_list],["SystemFunction","ChannelTitle"])
+            self.assertEqual([c.args[0] for c in session.return_value.query.call_args_list],["SystemFunction","ChannelTitle","SystemInfo","Simplify.Encode"])
+            session.return_value.exchange.assert_not_called()
+            self.assertNotIn("reboot_ticket", result)
             connect.assert_called_once_with(("192.168.1.20",34567),timeout=2.5)
             self.assertNotIn("secret",json.dumps(result))
     def test_rejected_login(self):
