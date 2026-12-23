@@ -20,6 +20,11 @@ VERSIONS = ("2025-03-26", "2025-06-18", "2025-11-25")
 MAX_BODY = 16384
 TOOLS = {
     "vision_status": "Estado do servidor, versão e contagem de câmaras; não é teste de precisão.",
+    "vision_camera_health": "Saúde do fluxo de vídeo de todas as câmaras, independentemente da deteção de veículos; amostra e contadores agregados.",
+    "vision_system_health": "CPU, memória, GPU e armazenamento a partir de estatísticas recentes; sem caminhos ou processos privados.",
+    "vision_recognition_metrics": "Tempos e taxas nativas de processamento facial e OCR local; não são métricas de precisão.",
+    "vision_tracking_status": "Configuração agregada de zonas, distâncias e gravação; sem coordenadas nem validação física.",
+    "vision_recording_health": "Cobertura agregada dos segmentos retidos na base de dados na última hora; não confirma reprodução nem falhas físicas.",
     "vision_cameras": "FPS e estado da deteção por câmara, sem imagens ou URLs.",
     "vision_detection_settings": "Filtros, saúde atual e contagens agregadas de eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
     "vision_engines": "Tipos de detetor e tempos de inferência; não é benchmark.",
@@ -187,6 +192,41 @@ def vehicle_health(camera, sample, fresh, tracked):
             "reconnects_last_hour":fps_value(row.get("reconnects_last_hour"))}
 
 
+def stream_health(camera, sample, fresh):
+    """Do not hide stream failures behind object classes or disabled inference."""
+    row=sample if fresh and isinstance(sample,dict) else {}
+    target=fps_value(camera.detect.fps)
+    incoming,processing,skipped=(fps_value(row.get(k)) for k in ("camera_fps","process_fps","skipped_fps"))
+    stalls=fps_value(row.get("stalls_last_hour"))
+    reconnects=fps_value(row.get("reconnects_last_hour"))
+    if camera.enabled is False:
+        state="camera_disabled"
+    elif camera.enabled is not True:
+        state="configuration_unknown"
+    elif not row:
+        state="stats_unavailable"
+    elif incoming is None or processing is None:
+        state="fps_unknown"
+    elif incoming==0:
+        state="no_input"
+    elif processing==0:
+        state="no_processing"
+    elif target and incoming<target*.8:
+        state="input_below_target"
+    elif processing<incoming*.8:
+        state="processing_below_input"
+    elif skipped is not None and skipped>0:
+        state="frames_discarded"
+    elif (stalls or 0)>0 or (reconnects or 0)>0:
+        state="recent_interruptions_reported"
+    else:
+        state="video_observed"
+    return {"state":state,"stats_fresh":fresh,"target_fps":target,
+            "camera_fps":incoming,"process_fps":processing,"skipped_fps":skipped,
+            "stalls_last_hour":stalls,"reconnects_last_hour":reconnects,
+            "historical_counters_available":stalls is not None and reconnects is not None}
+
+
 def area_fraction(value,width,height):
     value=number(value)
     if value is None or value<0:return None
@@ -248,9 +288,142 @@ def vehicle_history(cameras, reader, end):
         return result,{}
 
 
-def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None):
+def read_diagnostic_mapping(reader):
+    """Missing or failed local readers are unknown, never confirmed empty."""
+    try:
+        value=reader() if reader is not None else None
+        return value if isinstance(value,dict) else {}
+    except Exception:
+        LOGGER.warning("ALIEN VISION MCP configuration diagnostic unavailable")
+        return {}
+
+
+def mapping(value):
+    return value if isinstance(value,dict) else {}
+
+
+def metric_number(value, *, percent=False):
+    """Parse only bounded numeric strings used by native stats, not free text."""
+    if isinstance(value,str):
+        if len(value)>32 or not re.fullmatch(r"[+-]?[0-9]+(?:\.[0-9]+)?"+(r"%?" if percent else ""),value):
+            return None
+        value=float(value.rstrip("%"))
+    value=number(value)
+    return value if value is not None and value>=0 and (not percent or value<=100) else None
+
+
+def system_health(stats,fresh):
+    sample=stats if fresh else {}
+    cpu=mapping(mapping(sample.get("cpu_usages")).get("frigate.full_system"))
+    storage=mapping(mapping(sample.get("service")).get("storage"))
+    volumes={}
+    for role,source in (("recordings","/media/frigate/recordings"),("clips","/media/frigate/clips"),("cache","/tmp/cache")):
+        row=mapping(storage.get(source))
+        volumes[role]={key+"_mib":metric_number(row.get(key)) for key in ("total","used","free")}
+    raw_gpus=mapping(sample.get("gpu_usages"))
+    gpus=[]
+    # No device identifiers, process IDs, mount paths or raw stats.
+    for row in list(raw_gpus.values())[:16]:
+        row=mapping(row)
+        vendor=row.get("vendor")
+        gpus.append({"vendor":vendor if vendor in ("intel","nvidia","amd","rockchip","rpi") else None,
+                     "gpu_percent":metric_number(row.get("gpu"),percent=True),
+                     "memory_percent":metric_number(row.get("mem"),percent=True)})
+    return {"cpu_percent":metric_number(cpu.get("cpu"),percent=True),
+            "memory_percent":metric_number(cpu.get("mem"),percent=True),
+            "storage":volumes,"gpus":gpus if fresh and isinstance(sample.get("gpu_usages"),dict) else None,
+            "gpu_scope_limited":len(raw_gpus)>16 if fresh and isinstance(sample.get("gpu_usages"),dict) else None,
+            "storage_volumes_may_share_device":True}
+
+
+def zone_configuration(camera):
+    zones=getattr(camera,"zones",None)
+    result={"configured_zones":None,"zones_with_four_positive_distances":None,
+            "zones_with_speed_threshold":None,"zone_scope_limited":None,
+            "record_enabled":boolean(getattr(getattr(camera,"record",None),"enabled",None))}
+    if not isinstance(zones,dict):
+        return result
+    distances_count=threshold_count=0
+    for zone in list(zones.values())[:256]:
+        distances=getattr(zone,"distances",None)
+        if isinstance(distances,(list,tuple)) and len(distances)==4 and all(
+                (metric_number(v) or 0)>0 for v in distances):
+            distances_count+=1
+        if (metric_number(getattr(zone,"speed_threshold",None)) or 0)>0:
+            threshold_count+=1
+    result.update(configured_zones=len(zones),zones_with_four_positive_distances=distances_count,
+                  zones_with_speed_threshold=threshold_count,zone_scope_limited=len(zones)>256)
+    return result
+
+
+MAX_RECORDING_ROWS=10000
+RECORDING_QUERY_LOCK=Lock()
+
+
+def read_recording_intervals(cameras,start,end):
+    """Query only camera and interval columns, never paths, media or IDs."""
+    from frigate.models import Recordings
+    if not cameras:
+        return []
+    if not RECORDING_QUERY_LOCK.acquire(blocking=False):
+        raise RuntimeError("Recording diagnostic busy")
+    try:
+        with Recordings._meta.database.connection_context():
+            return list(Recordings.select(Recordings.camera,Recordings.start_time,Recordings.end_time)
+                        .where((Recordings.camera.in_(cameras))&(Recordings.start_time<end)
+                               &(Recordings.end_time>start))
+                        .order_by(Recordings.start_time.desc()).limit(MAX_RECORDING_ROWS+1).dicts())
+    finally:
+        RECORDING_QUERY_LOCK.release()
+
+
+def recording_coverage(cameras,reader,end):
+    """Union clipped intervals. Retention and event-only recording may create gaps."""
+    start=end-3600
+    scope={"available":False,"limited":None,"rows_sampled":None,"row_limit":MAX_RECORDING_ROWS,
+           "after":start,"before":end,"window_seconds":3600,"settling_seconds":60,
+           "scope":"retained_recording_database_intervals",
+           "file_playability_verified":False,"physical_continuity_verified":False}
+    if reader is None:
+        return scope,{}
+    try:
+        rows=reader(cameras,start,end)
+        if not isinstance(rows,list) or len(rows)>MAX_RECORDING_ROWS+1:
+            raise ValueError("Invalid recording sample")
+        intervals={key:[] for key in cameras}
+        limited=len(rows)>MAX_RECORDING_ROWS
+        for row in rows[:MAX_RECORDING_ROWS]:
+            if not isinstance(row,dict) or row.get("camera") not in intervals:
+                raise ValueError("Invalid recording row")
+            a,b=number(row.get("start_time")),number(row.get("end_time"))
+            if a is None or b is None or a>=b or a>=end or b<=start:
+                raise ValueError("Invalid recording interval")
+            intervals[row["camera"]].append((max(start,a),min(end,b)))
+        result={}
+        for key,items in intervals.items():
+            merged=[]
+            for a,b in sorted(items):
+                if merged and a<=merged[-1][1]:
+                    merged[-1]=(merged[-1][0],max(b,merged[-1][1]))
+                else:
+                    merged.append((a,b))
+            covered=sum(b-a for a,b in merged)
+            result[key]={"segments_sampled":len(items),
+                         "covered_seconds_lower_bound":round(covered,3),
+                         "coverage_percent_lower_bound":round(covered/3600*100,3),
+                         "uncovered_seconds":None if limited else round(3600-covered,3),
+                         "complete_within_retained_scope":not limited}
+        scope.update(available=True,limited=limited,rows_sampled=min(len(rows),MAX_RECORDING_ROWS))
+        return scope,result
+    except Exception:
+        LOGGER.warning("ALIEN VISION MCP recording history unavailable")
+        return scope,{}
+
+
+def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None,
+                recording_intervals=None):
     stats = stats if isinstance(stats, dict) else {}
-    service = stats.get("service") or {}
+    service = mapping(stats.get("service"))
     stamp = number(service.get("last_updated"))
     fresh = stamp is not None and 0 <= time.time()-stamp <= 180
     cameras = config.cameras
@@ -259,17 +432,65 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                 "upstream_version": version(service.get("version")),
                 "uptime_s": number(service.get("uptime")), "camera_count": len(cameras),
                 "stats_fresh": fresh, "sample_at": stamp}
+    if name == "vision_system_health":
+        return {**system_health(stats,fresh),"stats_fresh":fresh,"sample_at":stamp,
+                "scope":"native_stats_snapshot","hardware_benchmark":False}
+    if name == "vision_recognition_metrics":
+        row=mapping(stats.get("embeddings")) if fresh else {}
+        return {"stats_fresh":fresh,"sample_at":stamp,
+                "face":{"enabled":boolean(config.face_recognition.enabled),
+                        "processing_ms":metric_number(row.get("face_recognition_speed")),
+                        "frames_per_second":metric_number(row.get("face_recognition"))},
+                "ocr":{"enabled":boolean(config.lpr.enabled),
+                       "processing_ms":metric_number(row.get("plate_recognition_speed")),
+                       "plates_per_second":metric_number(row.get("plate_recognition")),
+                       "plate_detector_ms":metric_number(row.get("yolov9_plate_detection_speed"))},
+                "precision_validated":False,"success_rate":None,"remote_metrics_available":False}
+    if name == "vision_tracking_status":
+        result=[]
+        for key,camera in list(sorted(cameras.items()))[:128]:
+            safe=label(key)
+            if safe is not None:
+                result.append({"camera":safe,"detect_enabled":boolean(camera.detect.enabled),
+                               **zone_configuration(camera)})
+        return {"cameras":result,"camera_count":len(cameras),"camera_scope_limited":len(result)!=len(cameras),
+                "speed_calibration_verified":False,"tracking_accuracy_verified":False,
+                "physical_zone_crossings_verified":False,"recording_continuity_verified":False}
+    if name == "vision_recording_health":
+        keys=[key for key in sorted(cameras)[:128] if label(key) is not None]
+        history,coverage=recording_coverage(keys,recording_intervals,time.time()-60)
+        result=[]
+        for key in keys:
+            camera=cameras[key]
+            result.append({"camera":key,"camera_enabled":boolean(camera.enabled),
+                           "record_enabled":boolean(getattr(getattr(camera,"record",None),"enabled",None)),
+                           "retained_coverage":coverage.get(key)})
+        return {"cameras":result,"camera_count":len(cameras),"camera_scope_limited":len(keys)!=len(cameras),
+                "history":history,"historical_configuration_verified":False,
+                "gaps_may_reflect_recording_policy":True}
     if name == "vision_cameras":
         result = []
         for key, c in list(sorted(cameras.items()))[:128]:
             safe = label(key)
             if safe is None:
                 continue
-            row = (stats.get("cameras") or {}).get(key) or {} if fresh else {}
+            row = mapping(mapping(stats.get("cameras")).get(key)) if fresh else {}
             result.append({"camera":safe,"enabled":boolean(c.enabled),
                            "detect_enabled":boolean(c.detect.enabled),
                            **{k:number(row.get(k)) for k in ("camera_fps","process_fps","detection_fps","skipped_fps")}})
         return {"stats_fresh":fresh,"cameras":result,"camera_count":len(cameras)}
+    if name == "vision_camera_health":
+        result=[]
+        for key,c in list(sorted(cameras.items()))[:128]:
+            safe=label(key)
+            if safe is None:
+                continue
+            result.append({"camera":safe,"detect_enabled":boolean(c.detect.enabled),
+                           **stream_health(c,mapping(stats.get("cameras")).get(key),fresh)})
+        return {"cameras":result,"camera_count":len(cameras),"stats_fresh":fresh,
+                "sample_at":stamp,"camera_scope_limited":len(result)!=len(cameras),
+                "recording_continuity_verified":False,"physical_root_cause_verified":False,
+                "counter_window":"reported_last_hour_not_verified_full_coverage"}
     if name == "vision_detection_settings":
         result = []
         visible_keys=[key for key in sorted(cameras)[:128] if label(key) is not None]
@@ -290,7 +511,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "width":number(c.detect.width),"height":number(c.detect.height),
                            "fps":number(c.detect.fps),"tracked_vehicle_classes":tracked,
                            "filters":filters,
-                           "health":vehicle_health(c,(stats.get("cameras") or {}).get(key),fresh,tracked),
+                           "health":vehicle_health(c,mapping(stats.get("cameras")).get(key),fresh,tracked),
                            "retained_vehicle_events":counts.get(key)})
         return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
                 "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False,
@@ -300,7 +521,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
         for key,d in list(sorted(config.detectors.items()))[:16]:
             if label(key) is None:
                 continue
-            sample=(stats.get("detectors") or {}).get(key) or {} if fresh else {}
+            sample=mapping(mapping(stats.get("detectors")).get(key)) if fresh else {}
             result.append({"name":label(key),"type":label(getattr(d.type,"value",d.type)),
                            "inference_ms":number(sample.get("inference_speed"))})
         return {"detectors":result,"stats_fresh":fresh}
@@ -309,20 +530,39 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                 "enabled_camera_count":sum(c.face_recognition.enabled is True for c in cameras.values()),
                 "remote_face_available":False,"engine_tested":False}
     if name == "vision_ocr_status":
-        reg=registry()
+        reg=read_diagnostic_mapping(registry)
+        cfg=read_diagnostic_mapping(dispatch)
         mode=reg.get("processing_mode")
-        cfg=dispatch()
-        return {"mode":mode if mode in ("A","B","local") else None,
-                "dispatch_enabled":cfg.get("enabled") is True and cfg.get("standalone_confirmed") is True and mode in ("A","B"),
-                "configured_camera_count":len(cfg["cameras"]) if isinstance(cfg.get("cameras"),list) else None,
-                "local_lpr_enabled":boolean(config.lpr.enabled)}
+        mode=mode if mode in ("A","B","local") else None
+        enabled=boolean(cfg.get("enabled"))
+        confirmed=boolean(cfg.get("standalone_confirmed"))
+        effective=False if enabled is False or confirmed is False or mode=="local" else (
+            True if enabled is True and confirmed is True and mode in ("A","B") else None)
+        selected=cfg.get("cameras")
+        count=len(selected) if isinstance(selected,list) and len(selected)<=128 and all(
+            isinstance(item,str) for item in selected) else None
+        return {"mode":mode,"dispatch_enabled":effective,
+                "dispatch_config_enabled":enabled,"standalone_confirmed":confirmed,
+                "configured_camera_count":count,
+                "local_lpr_enabled":boolean(config.lpr.enabled),
+                "connection_tested":False,"remote_dispatch_enabled":None,
+                "delivery_verified":False}
     if name == "vision_nexo_status":
-        servers=registry().get("servers",[])
-        return {"registered":len(servers),"keys_configured":sum(s.get("key_configured") is True for s in servers),
-                "connection_tested":False,"face_remote_available":False}
+        servers=read_diagnostic_mapping(registry).get("servers")
+        valid=isinstance(servers,list) and len(servers)<=128 and all(isinstance(s,dict) for s in servers)
+        keys=[boolean(s.get("key_configured")) for s in servers] if valid else []
+        return {"registered":len(servers) if valid else None,
+                "keys_configured":sum(k is True for k in keys) if valid and None not in keys else None,
+                "registry_available":valid,"connection_tested":False,
+                "remote_dispatch_enabled":None,"face_remote_available":False,
+                "delivery_verified":False}
     if name == "vision_update_status":
         state=update()
-        return {"available":boolean(state.get("available")),
+        failure=state.get("failure_code")
+        rollback=state.get("rollback_status")
+        return {"failure_code":failure if failure in ("host_inspection","request_validation","release_check","prepare_verification","apply_verification","prepare_installer","apply_installer","apply_confirmation","unknown") else None,
+                "rollback_status":rollback if rollback=="unconfirmed" else None,
+                "available":boolean(state.get("available")),
                 "pending":boolean(state.get("pending")),"stale":boolean(state.get("stale")),
                 "host_age_s":number(state.get("host_age_s")),"pending_age_s":number(state.get("pending_age_s")),
                 "candidate":version(state.get("candidate")),"verified":boolean(state.get("verified"))}

@@ -37,6 +37,113 @@ class TestMcp(unittest.TestCase):
               dispatch=lambda:{"enabled":True,"standalone_confirmed":True,"cameras":["Norte"],"server":"192.168.1.9"},
               update=lambda:{"available":True,"pending":True,"pending_age_s":240,"nonce":"secret","message":"secret"})
 
+    def test_update_failure_status_allowlist(self):
+        def read(code,rollback):
+            return m.diagnostics("vision_update_status",self.config,self.stats,
+                                 update=lambda:{"failure_code":code,"rollback_status":rollback,
+                                                "message":"secret","nonce":"secret"})
+        d=read("apply_installer","unconfirmed")
+        self.assertEqual(d["failure_code"],"apply_installer")
+        self.assertEqual(d["rollback_status"],"unconfirmed")
+        self.assertNotIn("secret",json.dumps(d))
+        d=read("secret","restored")
+        self.assertIsNone(d["failure_code"])
+        self.assertIsNone(d["rollback_status"])
+
+    def test_system_health_is_bounded_and_fresh(self):
+        self.stats["cpu_usages"]={"frigate.full_system":{"cpu":"24.5","mem":"60.1","cmd":"secret"},
+                                 "123":{"cpu":"99","cmd":"secret"}}
+        self.stats["service"]["storage"]={"/media/frigate/recordings":{"total":1000,"used":300,"free":700,"path":"secret"},
+                                          "/private/secret":{"total":123}}
+        self.stats["gpu_usages"]={"secret-device":{"vendor":"intel","gpu":"17.5%","mem":"","extra":"secret"}}
+        result=self.call("vision_system_health")
+        self.assertEqual(result["cpu_percent"],24.5)
+        self.assertEqual(result["memory_percent"],60.1)
+        self.assertEqual(result["storage"]["recordings"]["free_mib"],700)
+        self.assertIsNone(result["storage"]["clips"]["free_mib"])
+        self.assertEqual(result["gpus"],[{"vendor":"intel","gpu_percent":17.5,"memory_percent":None}])
+        self.assertNotIn("secret",json.dumps(result))
+        self.stats["service"]["last_updated"]-=900
+        result=self.call("vision_system_health")
+        self.assertIsNone(result["cpu_percent"])
+        self.assertIsNone(result["gpus"])
+        self.assertIsNone(result["storage"]["recordings"]["free_mib"])
+
+    def test_recognition_runtime_metrics_not_precision(self):
+        self.stats["embeddings"]={"face_recognition_speed":24,"face_recognition":0,
+                                  "plate_recognition_speed":38,"plate_recognition":2,
+                                  "identity":"secret","plate":"secret"}
+        d=self.call("vision_recognition_metrics")
+        self.assertEqual(d["face"]["frames_per_second"],0)
+        self.assertEqual(d["ocr"]["processing_ms"],38)
+        self.assertIsNone(d["ocr"]["plate_detector_ms"])
+        self.assertFalse(d["precision_validated"])
+        self.assertIsNone(d["success_rate"])
+        self.assertNotIn("secret",json.dumps(d))
+        self.stats["service"]["last_updated"]-=900
+        self.assertIsNone(self.call("vision_recognition_metrics")["ocr"]["processing_ms"])
+
+    def test_tracking_counts_configuration_without_geometry(self):
+        self.camera.zones={"secret-zone":N(distances=["1","2","3","4"],speed_threshold=10),
+                           "other":N(distances=["1","0","3","4"],speed_threshold=None)}
+        self.camera.record=N(enabled=True)
+        d=self.call("vision_tracking_status")
+        row=d["cameras"][0]
+        self.assertEqual(row["configured_zones"],2)
+        self.assertEqual(row["zones_with_four_positive_distances"],1)
+        self.assertEqual(row["zones_with_speed_threshold"],1)
+        self.assertTrue(row["record_enabled"])
+        self.assertFalse(d["speed_calibration_verified"])
+        self.assertNotIn("secret",json.dumps(d))
+        self.camera.zones=None
+        self.assertIsNone(self.call("vision_tracking_status")["cameras"][0]["configured_zones"])
+
+    def test_recording_coverage_merges_intervals_and_protects_privacy(self):
+        end=10000
+        start=end-3600
+        self.camera.record=N(enabled=True)
+        def reader(keys,a,b):
+            self.assertEqual(keys,["Norte"])
+            self.assertEqual((a,b),(start,end))
+            return [{"camera":"Norte","start_time":start-10,"end_time":start+100,"path":"secret"},
+                    {"camera":"Norte","start_time":start+50,"end_time":start+200},
+                    {"camera":"Norte","start_time":end-50,"end_time":end+100}]
+        with patch.object(m.time,"time",return_value=end+60):
+            result=m.diagnostics("vision_recording_health",self.config,self.stats,recording_intervals=reader)
+        d=result["cameras"][0]["retained_coverage"]
+        self.assertTrue(result["history"]["available"])
+        self.assertEqual(d["segments_sampled"],3)
+        self.assertEqual(d["covered_seconds_lower_bound"],250)
+        self.assertEqual(d["uncovered_seconds"],3350)
+        self.assertFalse(result["history"]["physical_continuity_verified"])
+        self.assertNotIn("secret",json.dumps(result))
+
+    def test_recording_coverage_empty_missing_partial_and_invalid(self):
+        def read(reader):
+            return m.recording_coverage(["Norte","Sul"],reader,10000)
+        scope,counts=read(lambda *args:[])
+        self.assertTrue(scope["available"])
+        self.assertEqual(counts["Sul"]["covered_seconds_lower_bound"],0)
+        self.assertEqual(counts["Sul"]["uncovered_seconds"],3600)
+        scope,counts=read(None)
+        self.assertFalse(scope["available"])
+        self.assertEqual(counts,{})
+        row={"camera":"Norte","start_time":7000,"end_time":7010}
+        with patch.object(m,"MAX_RECORDING_ROWS",1):
+            scope,counts=read(lambda *args:[row,row])
+            self.assertTrue(scope["limited"])
+            self.assertEqual(counts["Norte"]["covered_seconds_lower_bound"],10)
+            self.assertIsNone(counts["Sul"]["uncovered_seconds"])
+            self.assertFalse(counts["Sul"]["complete_within_retained_scope"])
+        for bad in ({"camera":"Norte","start_time":7000,"end_time":float("nan")},
+                    {"camera":"other","start_time":7000,"end_time":7010}):
+            scope,counts=read(lambda *args:[bad])
+            self.assertFalse(scope["available"])
+            self.assertEqual(counts,{})
+        def fail(*args):
+            raise OSError("secret")
+        self.assertFalse(read(fail)[0]["available"])
+
     def test_enable_is_explicit_and_fail_closed(self):
         self.assertFalse(m.enabled())
         for body in ({},{"enabled":True},{"enabled":True,"confirmed":False},{"enabled":1,"confirmed":True},{"enabled":True,"confirmed":True,"scope":"write"}):
@@ -137,6 +244,34 @@ class TestMcp(unittest.TestCase):
         self.assertFalse(self.call("vision_nexo_status")["connection_tested"])
         self.assertFalse(self.call("vision_faces_status")["remote_face_available"])
 
+    def test_nexo_and_ocr_unknown_are_not_zero_or_disabled(self):
+        def run(name, registry=None, dispatch=None):
+            return m.diagnostics(name,self.config,self.stats,registry=registry,dispatch=dispatch)
+        def fail():
+            raise OSError("private endpoint")
+        for reader in (None,fail,lambda:{"servers":None},lambda:{"servers":[None]}):
+            result=run("vision_nexo_status",reader)
+            self.assertIsNone(result["registered"])
+            self.assertIsNone(result["keys_configured"])
+            self.assertFalse(result["registry_available"])
+            self.assertNotIn("private endpoint",json.dumps(result))
+        empty=run("vision_nexo_status",lambda:{"servers":[]})
+        self.assertEqual(empty["registered"],0)
+        self.assertEqual(empty["keys_configured"],0)
+        self.assertIsNone(run("vision_nexo_status",lambda:{"servers":[{}]})["keys_configured"])
+        self.assertIsNone(run("vision_ocr_status",fail,fail)["dispatch_enabled"])
+        self.assertIsNone(run("vision_ocr_status",lambda:{"processing_mode":"B"},
+                              lambda:{"enabled":True})["dispatch_enabled"])
+        off=run("vision_ocr_status",lambda:{"processing_mode":"B"},lambda:{"enabled":False})
+        self.assertIs(off["dispatch_enabled"],False)
+        self.assertIsNone(off["remote_dispatch_enabled"])
+        on=self.call("vision_ocr_status")
+        self.assertIs(on["dispatch_enabled"],True)
+        self.assertIs(on["standalone_confirmed"],True)
+        self.assertFalse(on["connection_tested"])
+        self.assertFalse(on["delivery_verified"])
+        self.assertIsNone(on["remote_dispatch_enabled"])
+
     def test_vehicle_health_distinguishes_pipeline_states(self):
         def health():
             result=self.call("vision_detection_settings")
@@ -167,6 +302,50 @@ class TestMcp(unittest.TestCase):
         self.assertEqual(health()["state"],"no_vehicle_classes")
         self.camera.enabled=False
         self.assertEqual(health()["state"],"camera_disabled")
+
+    def test_stream_health_independent_of_vehicle_classes_and_detection(self):
+        self.camera.objects.track=["person"]
+        self.camera.detect.enabled=False
+        row=self.stats["cameras"]["Norte"]
+        row.update(camera_fps=5,process_fps=5,skipped_fps=0,stalls_last_hour=126,reconnects_last_hour=0)
+        def health():
+            result=self.call("vision_camera_health")
+            self.assertFalse(result["recording_continuity_verified"])
+            self.assertFalse(result["physical_root_cause_verified"])
+            return result["cameras"][0]
+        self.assertEqual(health()["state"],"recent_interruptions_reported")
+        self.assertEqual(health()["stalls_last_hour"],126)
+        row.update(camera_fps=6.8,process_fps=5.7,skipped_fps=1.1)
+        self.assertEqual(health()["state"],"frames_discarded")
+        row.update(camera_fps=0,process_fps=0)
+        self.assertEqual(health()["state"],"no_input")
+        row.update(camera_fps=5,process_fps=5,skipped_fps=0)
+        row.pop("stalls_last_hour")
+        row.pop("reconnects_last_hour")
+        self.assertIsNone(health()["stalls_last_hour"])
+        self.assertFalse(health()["historical_counters_available"])
+        self.stats["service"]["last_updated"]-=900
+        self.assertEqual(health()["state"],"stats_unavailable")
+        self.assertIsNone(health()["camera_fps"])
+
+    def test_stream_health_partial_and_invalid_counters_are_not_zero(self):
+        row=self.stats["cameras"]["Norte"]
+        row.update(camera_fps=5,process_fps=5,skipped_fps=0,
+                   stalls_last_hour="private RTSP endpoint",reconnects_last_hour=2)
+        result=self.call("vision_camera_health")
+        health=result["cameras"][0]
+        self.assertEqual(health["state"],"recent_interruptions_reported")
+        self.assertIsNone(health["stalls_last_hour"])
+        self.assertEqual(health["reconnects_last_hour"],2)
+        self.assertFalse(health["historical_counters_available"])
+        self.assertNotIn("private RTSP endpoint",json.dumps(result))
+        row.update(stalls_last_hour=0,reconnects_last_hour=0)
+        health=self.call("vision_camera_health")["cameras"][0]
+        self.assertTrue(health["historical_counters_available"])
+        self.assertEqual(health["state"],"video_observed")
+        row.update(camera_fps=5,process_fps=0)
+        self.assertEqual(self.call("vision_camera_health")["cameras"][0]["state"],
+                         "no_processing")
 
     def test_area_fractions_use_detection_resolution_only(self):
         self.assertAlmostEqual(m.area_fraction(5000,640,720),5000/(640*720),places=7)
@@ -213,6 +392,22 @@ class TestMcp(unittest.TestCase):
             self.assertIsNone(result["cameras"][0]["retained_vehicle_events"])
             self.assertNotIn("private path",json.dumps(result))
 
+    def test_malformed_stats_sections_do_not_hide_camera_diagnostics(self):
+        for bad in ([], "private endpoint", 123, {"Norte":"private endpoint"}):
+            self.stats["cameras"]=bad
+            self.stats["detectors"]=bad
+            cameras=self.call("vision_cameras")
+            self.assertIsNone(cameras["cameras"][0]["camera_fps"])
+            self.assertEqual(self.call("vision_camera_health")["cameras"][0]["state"],
+                             "stats_unavailable")
+            self.assertEqual(self.call("vision_detection_settings")["cameras"][0]["health"]["state"],
+                             "stats_unavailable")
+            engines=self.call("vision_engines")
+            self.assertIsNone(engines["detectors"][0]["inference_ms"])
+            self.assertNotIn("private endpoint",json.dumps(cameras))
+        self.stats["detectors"]={"coral":"private endpoint"}
+        self.assertIsNone(self.call("vision_engines")["detectors"][0]["inference_ms"])
+
     def test_stale_stats_are_not_current(self):
         self.stats["service"]["last_updated"]-=900
         row=self.call("vision_cameras")
@@ -224,7 +419,8 @@ class TestMcp(unittest.TestCase):
         def rpc(method,params=None):
             return m.rpc({"jsonrpc":"2.0","id":1,"method":method,"params":params or {}},self.call)
         self.assertEqual(rpc("initialize",{"protocolVersion":"2025-11-25"})["result"]["protocolVersion"],"2025-11-25")
-        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),8)
+        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),13)
+        self.assertTrue({"vision_camera_health","vision_system_health","vision_recognition_metrics","vision_tracking_status","vision_recording_health"} <= {tool["name"] for tool in rpc("tools/list")["result"]["tools"]})
         out=rpc("tools/call",{"name":"vision_cameras","arguments":{}})
         self.assertFalse(out["result"]["isError"])
         self.assertIn("error",rpc("tools/call",{"name":"vision_config_apply"}))

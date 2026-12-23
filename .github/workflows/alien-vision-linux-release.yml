@@ -103,6 +103,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr tesseract-ocr-eng
       - run: python tests/test_av_the_eyes_installer.py
       - run: python tests/test_av_01120_installer.py
+      - run: python tests/test_av_01121_installer.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_agent_registry.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_plate_multiframe.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_objects_holdout.py
