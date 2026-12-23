@@ -1,3 +1,9 @@
+## 0.1.123 — FACE REVIEW WORKSPACE (development candidate, Linux AMD64)
+
+- Separate a read-only pending review workspace from consistently matched existing profiles. Require two distinct high-score attempts, a nonempty existing profile, and matching finalized native person-event metadata. Uncertain, conflicting, missing or malformed evidence remains pending.
+- No face assignment, deletion, training, or changes to native recognition or access controls. Native training history and selection semantics remain unchanged; workspace links locate native cards for optional manual review. Field verification remains pending.
+- Other detection, OCR, tracking and NEXO integration work remains pending.
+
 ## 0.1.122 — STREAM RECOVERY (development candidate, Linux AMD64)
 
 - Pace incomplete FFmpeg frame reads while the child remains active, avoiding a tight error loop. Keep existing complete-frame heartbeat, tracking timestamps and single-reader recovery safeguards.

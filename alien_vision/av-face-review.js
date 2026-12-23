@@ -1,4 +1,4 @@
-/* Prioritize existing local face-training attempts. No recognition, training or writes. */
+/* Separate a read-only review workspace from existing native recognition attempts. No training or writes. */
 (() => {
   "use strict";
   const root=new URL("../",document.currentScript.src);
@@ -7,7 +7,7 @@
   const MAX=10000;
   let panel=null,host=null,rows=[],cursor=0,highlight=null,request=null,generation=0;
   let mode="review",loaded=false;
-  const titles={review:"A rever primeiro",high:"Confiança elevada",unknown:"Pontuação ou formato desconhecido",all:"Todas as tentativas"};
+  const titles={review:"Pendentes de revisão",high:"Reconhecimentos consistentes",unknown:"Pontuação ou formato desconhecido",all:"Todas as tentativas"};
   function parse(file){
     if(typeof file!=="string"||file.length>512||/[\/\\\x00-\x1f]/.test(file))return null;
     // Match the native existing event-id/timestamp/candidate/score filename format.
@@ -18,7 +18,7 @@
     if(!Number.isFinite(score)||score<0||score>1||!Number.isFinite(stamp)||stamp<=0)return null;
     return {event:m[1],stamp,candidate:m[3],score};
   }
-  function summarize(data,threshold){
+  function summarize(data,threshold,events){
     if(!data||typeof data!=="object"||Array.isArray(data))throw Error("Biblioteca indisponível.");
     const files=data.train===undefined?[]:data.train;
     if(!Array.isArray(files)||files.length>MAX||files.some(f=>typeof f!=="string"))throw Error("Fila indisponível ou demasiado extensa; não foram calculadas contagens parciais.");
@@ -31,11 +31,21 @@
       group.files.push(file);
       if(sample)group.samples.push(sample);else group.invalid=true;
     }
+    const registered=new Set(Object.keys(data).filter(k=>k!=="train"&&Array.isArray(data[k])&&data[k].length>0));
+    const byId=new Map(events.map(e=>[e.id,e]));
     return [...groups.values()].map(g=>{
       const scores=g.samples.map(s=>s.score),names=new Set(g.samples.map(s=>s.candidate));
-      const known=g.samples.every(s=>!["unknown","none",""].includes(s.candidate.toLowerCase()));
-      const high=!g.invalid&&scores.length>0&&known&&names.size===1&&scores.every(s=>s>=threshold);
-      return {files:g.files,kind:g.invalid?"unknown":high?"high":"review",
+      const candidate=g.samples[0]?.candidate;
+      const eventId=g.samples[0]?.event;
+      const ev=byId.get(eventId);
+      const known=registered.has(candidate)&&!["unknown","none",""].includes(String(candidate).toLowerCase());
+      // An existing profile, at least two distinct frame timestamps, and a
+      // finalized matching native event are required. No identity assertion
+      // or new training label is created; this only groups existing metadata.
+      const gate=Math.max(threshold,.98);
+      const high=!g.invalid&&scores.length>=2&&new Set(g.samples.map(s=>s.stamp)).size>=2&&known&&names.size===1&&scores.every(s=>s>=gate)&&
+        ev?.label==="person"&&ev.false_positive===false&&Number.isFinite(ev.end_time)&&ev.end_time>0&&ev.sub_label===candidate&&Number.isFinite(ev.data?.sub_label_score)&&ev.data.sub_label_score>=gate&&ev.data.sub_label_score<=1;
+      return {files:g.files,event:eventId,kind:g.invalid?"unknown":high?"high":"review",
               stamp:g.samples.length?Math.max(...g.samples.map(s=>s.stamp)):0};
     }).sort((a,b)=>b.stamp-a.stamp);
   }
@@ -47,12 +57,25 @@
   }
   function counts(){
     if(!panel)return;
-    if(!loaded){panel.querySelector("[data-next]").disabled=true;return;}
+    if(!loaded){panel.querySelector("[data-next]").disabled=true;renderQueue();return;}
     const n=rows.length,high=rows.filter(r=>r.kind==="high").length,unknown=rows.filter(r=>r.kind==="unknown").length;
     panel.querySelector("[data-counts]").textContent=n+" grupos de tentativas · "+(n-high)+" a rever · "+high+" confiança elevada · "+unknown+" formato/pontuação desconhecido.";
     panel.querySelector("[data-next]").disabled=!currentRows().length;
+    renderQueue();
   }
-  function locate(){
+  function renderQueue(){
+    const list=panel?.querySelector('[data-queue]');if(!list)return;
+    list.replaceChildren();if(!loaded)return;
+    const selected=currentRows();
+    const note=document.createElement('p');note.textContent=selected.length?selected.length+' grupos nesta vista.':'Nenhum grupo nesta vista.';list.append(note);
+    // Bound DOM size; all groups remain accessible via the rotating locator.
+    for(const [index,row] of selected.slice(0,100).entries()){
+      const button=document.createElement('button');button.type='button';button.textContent=(row.stamp?new Date(row.stamp*1000).toLocaleString('pt-PT'):'Data desconhecida')+' · '+row.files.length+' tentativa(s) · Abrir cartão';
+      button.style.display='block';button.style.margin='4px 0';button.onclick=()=>{cursor=index;locate(true);};list.append(button);
+    }
+    if(selected.length>100){const p=document.createElement('p');p.textContent='Primeiros 100 grupos; usa Localizar próximo para percorrer todos.';list.append(p);}
+  }
+  function locate(exact=false){
     clearHighlight();
     if(!host||!panel)return;
     const selected=currentRows();
@@ -70,7 +93,7 @@
         }
       }catch{}
     }
-    for(let i=0;i<selected.length;i++){
+    for(let i=0;i<(exact?1:selected.length);i++){
       const index=(cursor+i)%selected.length;
       const img=selected[index].files.map(file=>existing.get(file)).find(Boolean);
       if(!img)continue;
@@ -103,10 +126,20 @@
       const config=await get("api/config");
       if(config?.face_recognition?.enabled!==true)throw Error("Reconhecimento facial local desativado.");
       const data=await get("api/faces");
-      const next=summarize(data,config.face_recognition.recognition_threshold);
+      // Only request bounded native event metadata for potentially useful
+      // matches. Missing/expired events remain in review; never infer identity.
+      const ids=[...new Set((Array.isArray(data?.train)?data.train:[]).slice(0,MAX).map(parse).filter(s=>s&&s.score>=Math.max(config.face_recognition.recognition_threshold,.98)).map(s=>s.event))].slice(0,200);
+      const events=[];
+      for(let offset=0;offset<ids.length;offset+=50){
+        try{
+          const batch=await get("api/event_ids?ids="+encodeURIComponent(ids.slice(offset,offset+50).join(",")));
+          if(Array.isArray(batch))events.push(...batch.filter(e=>e&&typeof e.id==="string"&&ids.slice(offset,offset+50).includes(e.id)));
+        }catch(e){if(abort.signal.aborted)throw e;break;}
+      }
+      const next=summarize(data,config.face_recognition.recognition_threshold,events);
       if(epoch!==generation||panel!==local||!route())return;
       rows=next;loaded=true;counts();
-      local.querySelector("[data-status]").textContent="Consulta de pontuações existentes. Confiança elevada não confirma uma identidade nem adiciona exemplos ao treino.";
+      local.querySelector("[data-status]").textContent="Fila de trabalho separada: correspondências consistentes ficam na vista Reconhecimentos. O histórico nativo mantém todas as tentativas. Nenhuma identidade ou treino é aprovado automaticamente.";
     }catch{
       if(epoch!==generation||panel!==local||!route())return;
       rows=[];counts();
@@ -133,7 +166,7 @@
     panel=document.createElement("details");
     panel.id="av-face-review";
     panel.style.cssText="flex:none;border:1px solid hsl(var(--border));border-radius:8px;margin-bottom:8px;padding:8px;font-size:13px;";
-    panel.innerHTML='<summary style="cursor:pointer;font-weight:600">Revisão prioritária · pontuações existentes</summary><div style="max-height:180px;overflow:auto;padding-top:8px"><p data-counts></p><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label>Mostrar <select aria-label="Prioridade de revisão" data-filter></select></label><button type="button" data-load>Atualizar fila</button><button type="button" data-next disabled>Localizar próximo</button></div><p data-status role="status" style="margin-top:6px">Abre a fila para consultar. Nenhuma confirmação automática.</p></div>';
+    panel.innerHTML='<summary style="cursor:pointer;font-weight:600">Fila de revisão inteligente · apenas casos pendentes</summary><div style="max-height:180px;overflow:auto;padding-top:8px"><p data-counts></p><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label>Mostrar <select aria-label="Prioridade de revisão" data-filter></select></label><button type="button" data-load>Atualizar fila</button><button type="button" data-next disabled>Localizar próximo</button></div><p data-status role="status" style="margin-top:6px">Abre a fila para consultar. Nenhuma confirmação automática.</p><div data-queue aria-label="Grupos da fila selecionada" style="max-height:120px;overflow:auto"></div></div>';
     const sel=panel.querySelector("[data-filter]");
     for(const [key,title] of Object.entries(titles)){const op=document.createElement("option");op.value=key;op.textContent=title;sel.append(op);}
     sel.value=mode;
