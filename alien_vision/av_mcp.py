@@ -24,6 +24,7 @@ TOOLS = {
     "vision_system_health": "CPU, memória, GPU e armazenamento a partir de estatísticas recentes; sem caminhos ou processos privados.",
     "vision_recognition_metrics": "Tempos e taxas nativas de processamento facial e OCR local; não são métricas de precisão.",
     "vision_tracking_status": "Configuração agregada de zonas, distâncias e gravação; sem coordenadas nem validação física.",
+    "vision_recording_health": "Cobertura agregada dos segmentos retidos na base de dados na última hora; não confirma reprodução nem falhas físicas.",
     "vision_cameras": "FPS e estado da deteção por câmara, sem imagens ou URLs.",
     "vision_detection_settings": "Filtros, saúde atual e contagens agregadas de eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
     "vision_engines": "Tipos de detetor e tempos de inferência; não é benchmark.",
@@ -355,7 +356,72 @@ def zone_configuration(camera):
     return result
 
 
-def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None):
+MAX_RECORDING_ROWS=10000
+RECORDING_QUERY_LOCK=Lock()
+
+
+def read_recording_intervals(cameras,start,end):
+    """Query only camera and interval columns, never paths, media or IDs."""
+    from frigate.models import Recordings
+    if not cameras:
+        return []
+    if not RECORDING_QUERY_LOCK.acquire(blocking=False):
+        raise RuntimeError("Recording diagnostic busy")
+    try:
+        with Recordings._meta.database.connection_context():
+            return list(Recordings.select(Recordings.camera,Recordings.start_time,Recordings.end_time)
+                        .where((Recordings.camera.in_(cameras))&(Recordings.start_time<end)
+                               &(Recordings.end_time>start))
+                        .order_by(Recordings.start_time.desc()).limit(MAX_RECORDING_ROWS+1).dicts())
+    finally:
+        RECORDING_QUERY_LOCK.release()
+
+
+def recording_coverage(cameras,reader,end):
+    """Union clipped intervals. Retention and event-only recording may create gaps."""
+    start=end-3600
+    scope={"available":False,"limited":None,"rows_sampled":None,"row_limit":MAX_RECORDING_ROWS,
+           "after":start,"before":end,"window_seconds":3600,"settling_seconds":60,
+           "scope":"retained_recording_database_intervals",
+           "file_playability_verified":False,"physical_continuity_verified":False}
+    if reader is None:
+        return scope,{}
+    try:
+        rows=reader(cameras,start,end)
+        if not isinstance(rows,list) or len(rows)>MAX_RECORDING_ROWS+1:
+            raise ValueError("Invalid recording sample")
+        intervals={key:[] for key in cameras}
+        limited=len(rows)>MAX_RECORDING_ROWS
+        for row in rows[:MAX_RECORDING_ROWS]:
+            if not isinstance(row,dict) or row.get("camera") not in intervals:
+                raise ValueError("Invalid recording row")
+            a,b=number(row.get("start_time")),number(row.get("end_time"))
+            if a is None or b is None or a>=b or a>=end or b<=start:
+                raise ValueError("Invalid recording interval")
+            intervals[row["camera"]].append((max(start,a),min(end,b)))
+        result={}
+        for key,items in intervals.items():
+            merged=[]
+            for a,b in sorted(items):
+                if merged and a<=merged[-1][1]:
+                    merged[-1]=(merged[-1][0],max(b,merged[-1][1]))
+                else:
+                    merged.append((a,b))
+            covered=sum(b-a for a,b in merged)
+            result[key]={"segments_sampled":len(items),
+                         "covered_seconds_lower_bound":round(covered,3),
+                         "coverage_percent_lower_bound":round(covered/3600*100,3),
+                         "uncovered_seconds":None if limited else round(3600-covered,3),
+                         "complete_within_retained_scope":not limited}
+        scope.update(available=True,limited=limited,rows_sampled=min(len(rows),MAX_RECORDING_ROWS))
+        return scope,result
+    except Exception:
+        LOGGER.warning("ALIEN VISION MCP recording history unavailable")
+        return scope,{}
+
+
+def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=None, vehicle_events=None,
+                recording_intervals=None):
     stats = stats if isinstance(stats, dict) else {}
     service = mapping(stats.get("service"))
     stamp = number(service.get("last_updated"))
@@ -390,6 +456,18 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
         return {"cameras":result,"camera_count":len(cameras),"camera_scope_limited":len(result)!=len(cameras),
                 "speed_calibration_verified":False,"tracking_accuracy_verified":False,
                 "physical_zone_crossings_verified":False,"recording_continuity_verified":False}
+    if name == "vision_recording_health":
+        keys=[key for key in sorted(cameras)[:128] if label(key) is not None]
+        history,coverage=recording_coverage(keys,recording_intervals,time.time()-60)
+        result=[]
+        for key in keys:
+            camera=cameras[key]
+            result.append({"camera":key,"camera_enabled":boolean(camera.enabled),
+                           "record_enabled":boolean(getattr(getattr(camera,"record",None),"enabled",None)),
+                           "retained_coverage":coverage.get(key)})
+        return {"cameras":result,"camera_count":len(cameras),"camera_scope_limited":len(keys)!=len(cameras),
+                "history":history,"historical_configuration_verified":False,
+                "gaps_may_reflect_recording_policy":True}
     if name == "vision_cameras":
         result = []
         for key, c in list(sorted(cameras.items()))[:128]:

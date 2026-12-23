@@ -98,6 +98,52 @@ class TestMcp(unittest.TestCase):
         self.camera.zones=None
         self.assertIsNone(self.call("vision_tracking_status")["cameras"][0]["configured_zones"])
 
+    def test_recording_coverage_merges_intervals_and_protects_privacy(self):
+        end=10000
+        start=end-3600
+        self.camera.record=N(enabled=True)
+        def reader(keys,a,b):
+            self.assertEqual(keys,["Norte"])
+            self.assertEqual((a,b),(start,end))
+            return [{"camera":"Norte","start_time":start-10,"end_time":start+100,"path":"secret"},
+                    {"camera":"Norte","start_time":start+50,"end_time":start+200},
+                    {"camera":"Norte","start_time":end-50,"end_time":end+100}]
+        with patch.object(m.time,"time",return_value=end+60):
+            result=m.diagnostics("vision_recording_health",self.config,self.stats,recording_intervals=reader)
+        d=result["cameras"][0]["retained_coverage"]
+        self.assertTrue(result["history"]["available"])
+        self.assertEqual(d["segments_sampled"],3)
+        self.assertEqual(d["covered_seconds_lower_bound"],250)
+        self.assertEqual(d["uncovered_seconds"],3350)
+        self.assertFalse(result["history"]["physical_continuity_verified"])
+        self.assertNotIn("secret",json.dumps(result))
+
+    def test_recording_coverage_empty_missing_partial_and_invalid(self):
+        def read(reader):
+            return m.recording_coverage(["Norte","Sul"],reader,10000)
+        scope,counts=read(lambda *args:[])
+        self.assertTrue(scope["available"])
+        self.assertEqual(counts["Sul"]["covered_seconds_lower_bound"],0)
+        self.assertEqual(counts["Sul"]["uncovered_seconds"],3600)
+        scope,counts=read(None)
+        self.assertFalse(scope["available"])
+        self.assertEqual(counts,{})
+        row={"camera":"Norte","start_time":7000,"end_time":7010}
+        with patch.object(m,"MAX_RECORDING_ROWS",1):
+            scope,counts=read(lambda *args:[row,row])
+            self.assertTrue(scope["limited"])
+            self.assertEqual(counts["Norte"]["covered_seconds_lower_bound"],10)
+            self.assertIsNone(counts["Sul"]["uncovered_seconds"])
+            self.assertFalse(counts["Sul"]["complete_within_retained_scope"])
+        for bad in ({"camera":"Norte","start_time":7000,"end_time":float("nan")},
+                    {"camera":"other","start_time":7000,"end_time":7010}):
+            scope,counts=read(lambda *args:[bad])
+            self.assertFalse(scope["available"])
+            self.assertEqual(counts,{})
+        def fail(*args):
+            raise OSError("secret")
+        self.assertFalse(read(fail)[0]["available"])
+
     def test_enable_is_explicit_and_fail_closed(self):
         self.assertFalse(m.enabled())
         for body in ({},{"enabled":True},{"enabled":True,"confirmed":False},{"enabled":1,"confirmed":True},{"enabled":True,"confirmed":True,"scope":"write"}):
@@ -338,8 +384,8 @@ class TestMcp(unittest.TestCase):
         def rpc(method,params=None):
             return m.rpc({"jsonrpc":"2.0","id":1,"method":method,"params":params or {}},self.call)
         self.assertEqual(rpc("initialize",{"protocolVersion":"2025-11-25"})["result"]["protocolVersion"],"2025-11-25")
-        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),12)
-        self.assertTrue({"vision_camera_health","vision_system_health","vision_recognition_metrics","vision_tracking_status"} <= {tool["name"] for tool in rpc("tools/list")["result"]["tools"]})
+        self.assertEqual(len(rpc("tools/list")["result"]["tools"]),13)
+        self.assertTrue({"vision_camera_health","vision_system_health","vision_recognition_metrics","vision_tracking_status","vision_recording_health"} <= {tool["name"] for tool in rpc("tools/list")["result"]["tools"]})
         out=rpc("tools/call",{"name":"vision_cameras","arguments":{}})
         self.assertFalse(out["result"]["isError"])
         self.assertIn("error",rpc("tools/call",{"name":"vision_config_apply"}))
