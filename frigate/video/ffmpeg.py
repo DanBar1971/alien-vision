@@ -67,6 +67,8 @@ def capture_frames(
         config_subscriber.check_for_updates()
         return config.enabled
 
+    # Start the watchdog grace clock once; failed reads must not refresh it.
+    current_frame.value = datetime.now().timestamp()
     try:
         while not stop_event.is_set():
             if not get_enabled_state():
@@ -75,7 +77,7 @@ def capture_frames(
 
             fps.value = frame_rate.eps()
             skipped_fps.value = skipped_eps.eps()
-            current_frame.value = datetime.now().timestamp()
+            frame_started_at = datetime.now().timestamp()
             frame_name = f"{config.name}_frame{frame_index}"
             frame_buffer = frame_manager.write(frame_name)
             try:
@@ -95,14 +97,19 @@ def capture_frames(
                     )
                     break
 
+                # Avoid a tight read-error loop; allow the watchdog to see the stall.
+                if stop_event.wait(0.25):
+                    break
                 continue
 
+            # Only a successfully read full frame refreshes capture liveness.
+            current_frame.value = datetime.now().timestamp()
             frame_rate.update()
 
             # don't lock the queue to check, just try since it should rarely be full
             try:
                 # add to the queue
-                frame_queue.put((frame_name, current_frame.value), False)
+                frame_queue.put((frame_name, frame_started_at), False)
                 frame_manager.close(frame_name)
             except queue.Full:
                 # if the queue is full, skip this frame
