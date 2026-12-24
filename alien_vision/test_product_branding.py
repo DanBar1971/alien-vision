@@ -49,7 +49,7 @@ class BrandingTests(unittest.TestCase):
                 (locale / "components/dialog.json").write_text(json.dumps({"restart":{"title":old+"?","description":"Frigate"}}))
             assets = root / "assets"
             assets.mkdir()
-            sidebar = assets / "av-sidebar-01121.js"
+            sidebar = assets / "av-sidebar-01124.js"
             sidebar.write_text("const legacyLabels=new Map(); /* AV_LOCALE_RESTART_MAP */")
             native = assets / "index-av01102.js"
             native.write_text('const label="Restart Frigate",path="locales/{{lng}}/{{ns}}.json";')
