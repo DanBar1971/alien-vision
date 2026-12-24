@@ -107,12 +107,15 @@
     ".av-tracks .av-draw{position:absolute;inset:0;overflow:hidden}",
     ".av-tracks .av-rect{position:absolute;border:2px solid var(--edge);box-shadow:0 0 0 1px #0008,inset 0 0 0 1px #0006;box-sizing:border-box;border-radius:3px}",
     ".av-tracks .av-id{position:absolute;font:bold clamp(10px,1vw,14px)/1.35 system-ui;color:#061a24;background:var(--edge);padding:1px 5px;border-radius:3px;white-space:nowrap;box-shadow:0 1px 3px #0007}",
-    ".av-tracks .av-bar{position:absolute;bottom:7px;right:7px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:96%}",
-    ".av-tracks .av-bar>*{font:600 12px/1.3 system-ui;border-radius:6px;padding:5px 8px;color:#fff;background:#081923d9;border:1px solid #ffffff50;white-space:nowrap}",
-    ".av-tracks .av-bar button{pointer-events:auto;cursor:pointer;min-height:30px;touch-action:manipulation}",
-    ".av-tracks .av-bar button[aria-pressed=true]{color:#a1ffe3;border-color:#65e8c3;background:#0a3639ed}",
-    ".av-tracks .av-bar button:focus-visible{outline:2px solid white}",
-    ".av-tracks .av-bar [hidden]{display:none}",
+    ".av-bar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center;max-width:96%;pointer-events:none}",
+    ".av-tracks>.av-bar{position:absolute;top:7px;left:7px;justify-content:flex-start}",
+    ".av-bar.av-docked{position:relative;max-width:100%;flex:0 1 auto;min-width:0;align-self:center}",
+    ".av-bar>*{font:600 12px/1.3 system-ui;border-radius:6px;padding:5px 8px;color:#fff;background:#081923d9;border:1px solid #ffffff50;white-space:nowrap}",
+    ".av-bar button{pointer-events:auto;cursor:pointer;min-height:30px;touch-action:manipulation}",
+    ".av-bar.av-docked button{min-width:40px;min-height:40px;padding:6px 9px}",
+    "#pageRoot .av-bar button[aria-pressed=true],.av-bar button[aria-pressed=true]{color:#a1ffe3!important;border-color:#65e8c3!important;background:#0a3639ed!important}",
+    ".av-bar button:focus-visible{outline:2px solid white}",
+    ".av-bar [hidden]{display:none!important}",
     ".av-tracks .av-draw.av-edit{cursor:crosshair;pointer-events:auto;touch-action:none;background:#071e2f26}",
     ".av-tracks .av-guide{position:absolute;height:3px;transform-origin:left center;background:#ffe077;box-shadow:0 0 2px #000}",
     ".av-tracks .av-mark{position:absolute;font:bold 12px system-ui;color:#05141c;background:#ffe077;padding:2px 6px;border-radius:30px;transform:translate(-50%,-50%)}",
@@ -226,15 +229,17 @@
     const view = element(layer,"div","av-view");
     const draw = element(view,"div","av-draw");
     const bar = element(layer,"div","av-bar");
-    for (const event of ["pointerdown","pointerup","mousedown","mouseup","dblclick","click","touchstart","touchend","keydown"])
+    for (const event of ["pointerdown","pointerup","mousedown","mouseup","dblclick","click","touchstart","touchend","keydown"]) {
       layer.addEventListener(event,e => e.stopPropagation());
+      bar.addEventListener(event,e => e.stopPropagation());
+    }
     const key = "av-live-boxes-v1:"+root.pathname+":"+name;
     if (!prefs.has(key)) {
       let on = false;
       try { on = localStorage.getItem(key) === "1"; } catch {}
       prefs.set(key,on);
     }
-    const ui = {host,name,layer,view,draw,key,editing:false};
+    const ui = {host,name,layer,view,draw,bar,key,editing:false};
     ui.state = element(bar,"span",""); ui.state.hidden = true;
     ui.total = element(bar,"span",""); ui.total.hidden = true;
     ui.total.title = "Primeira passagem por ID nesta sessão. Pausa se o vídeo falhar.";
@@ -278,6 +283,27 @@
     });
     return ui;
   }
+  // Prefer the existing physical-control row on an individual camera.
+  // Never clone or trigger its buttons; move only our own control group.
+  function dock(ui, detail) {
+    const page = document.getElementById("pageRoot");
+    const visible = el => {
+      if (!el?.isConnected || !el.getClientRects().length) return false;
+      const style = getComputedStyle(el);
+      return style.visibility === "visible" && style.display !== "none";
+    };
+    let toolbar = null;
+    if (detail && page && page.contains(ui.host)) {
+      const candidates = [
+        ...page.querySelectorAll(".av-independent-toolbar"),
+        ...page.querySelectorAll(".av-camera-toolbar")
+      ];
+      toolbar = candidates.find(visible) || null;
+    }
+    const parent = toolbar || ui.layer;
+    if (ui.bar.parentElement !== parent) parent.append(ui.bar);
+    ui.bar.classList.toggle("av-docked",Boolean(toolbar));
+  }
   function targets() {
     const result = new Map();
     if (stopped || document.hidden || document.body.dataset.avModule) return result;
@@ -318,6 +344,7 @@
     for (const [host,ui] of tiles) {
       if (visible.get(host)?.name !== ui.name || !ui.layer.isConnected) {
         clearTimeout(ui.expiry);
+        ui.bar.remove();
         ui.layer.remove();
         tiles.delete(host);
       }
@@ -326,6 +353,7 @@
     for (const [host,{name,media,detail}] of visible) {
       const ui = tiles.get(host) || mount(host,name);
       tiles.set(host,ui);
+      dock(ui,detail);
       if (media !== ui.media) {
         ui.media = media;
         resetLine(ui);

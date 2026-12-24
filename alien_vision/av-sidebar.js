@@ -479,7 +479,7 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
   `;
   function reconcileFallback(){
     const camera=!active?currentCamera():"",page=document.getElementById("pageRoot");
-    const native=page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol)');
+    const native=page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol):not(.av-bar button)');
     if(camera!==fallbackCamera){page?.classList.remove("av-fixed-profile");fallbackCamera=camera;fallbackEpoch++;fallbackValid=false;fallbackTapo=false;fallbackXiaomi=false;fallbackProfile=null;fallbackVendorInfo=null;fallbackChecked=0;fallbackBar?.remove();fallbackBar=null;}
     if(!camera||!page||(!avStandalone&&native)){page?.classList.remove("av-fixed-profile");fallbackBar?.remove();fallbackBar=null;return;}
     if(!fallbackValid){
@@ -506,14 +506,14 @@ body[data-av-module="objects"] aside.scrollbar-container a.av-native-classify{ba
         path.setAttribute("d",icons[k]);svg.append(path);b.append(svg);b.style.cssText="min-width:40px;height:40px;padding:8px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #666;border-radius:6px;background:#252525;color:white";if(["left","up","down","right"].includes(k)){b.dataset.avDirection=k;b.dataset.avFallback="move";}b.onclick=e=>{e.preventDefault();e.stopPropagation();if(b.dataset.avDirection)void directTapoMove(camera,k);else void openFallback(camera,k);};fallbackBar.append(b);
       }if(fallbackTapo||fallbackXiaomi){const note=document.createElement("span");note.className="av-tapo-move-status";note.setAttribute("role","status");fallbackBar.append(note);}page.append(fallbackBar);
     }
-    for(const b of fallbackBar.querySelectorAll("button")){const hidden=b.dataset.avFallback!=="settings"&&(!p[b.dataset.avFallback]||!profileAllows(camera,b.dataset.avFallback)||(fallbackXiaomi&&b.dataset.avFallback==="presets"));if(b.hidden!==hidden)b.hidden=hidden;if(b.style.display!==(hidden?"none":"inline-flex"))b.style.display=hidden?"none":"inline-flex";}
+    for(const b of fallbackBar.querySelectorAll("button[data-av-fallback]")){const hidden=b.dataset.avFallback!=="settings"&&(!p[b.dataset.avFallback]||!profileAllows(camera,b.dataset.avFallback)||(fallbackXiaomi&&b.dataset.avFallback==="presets"));if(b.hidden!==hidden)b.hidden=hidden;if(b.style.display!==(hidden?"none":"inline-flex"))b.style.display=hidden?"none":"inline-flex";}
   }
   // A slow ONVIF camera must not look as if it has no PTZ support.
   let ptzStatus=null,ptzCamera="",ptzChecked=0,ptzBusy=false,ptzGeneration=0;
   function reconcilePtzStatus(){
     const camera=!active?currentCamera():"";
     const page=document.getElementById("pageRoot");
-    const hasNativePtz=()=>!!page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol)');
+    const hasNativePtz=()=>!!page?.querySelector('div[class*="bottom-[10%]"].select-none button:not(.av-quick-sound):not(.av-control-settings):not(.av-ptz-light):not(.av-ptz-patrol):not(.av-bar button)');
     if(camera!==ptzCamera){ptzCamera=camera;ptzChecked=0;ptzGeneration++;ptzStatus?.remove();ptzStatus=null;}
     if(!camera||!page||hasNativePtz()){ptzStatus?.remove();ptzStatus=null;return;}
     if(document.hidden||ptzBusy||Date.now()-ptzChecked<15000)return;

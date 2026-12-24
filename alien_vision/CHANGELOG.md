@@ -1,3 +1,8 @@
+## 0.1.124 · Camera control placement (development candidate)
+
+- Place Caixas and Linha beside existing camera controls in individual live view, with a top-left fallback for grids or missing control rows. Keep sensor OSD clear of the buttons; preserve manual activation and session counting.
+- Rehome controls on toolbar replacement and remove them on camera navigation. Cache-bust changed assets; no camera command, detector or recording policy changes.
+
 ## 0.1.123 · Live object labels and stream recovery (Linux AMD64 candidate)
 
 - Opt in per camera with **Caixas** in Live, the grid or Monitor Mode. This browser preference only draws current confirmed native detections on playing video. Stationary snapshots do not receive live overlays. No new stream, inference, training, or media export.

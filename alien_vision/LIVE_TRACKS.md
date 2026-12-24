@@ -2,7 +2,7 @@
 
 ## Using the camera view
 
-1. Open a playing camera. Select **Caixas** to show the native model class, a short temporary track suffix and the latest detection score. The setting is per camera and browser. Selecting the button again stops reads for that camera. The grid and Monitor Mode share the preference.
+1. Open a playing camera. Select **Caixas** to show the native model class, a short temporary track suffix and the latest detection score. The setting is per camera and browser. On individual camera views the controls join the existing control row when it is visible; otherwise they use the upper-left corner, away from the sensor OSD. Selecting the button again stops reads for that camera. The grid and Monitor Mode share the preference.
 2. On a stationary view, open one camera and select **Linha**. Mark the two ends of the segment. The A and B markers show which side each direction starts from. **Retirar linha** clears this session. Keep the camera and its zoom fixed during the count.
 3. No objects, disabled detection, unavailable data, a paused feed and denied access are distinct states. A still preview has no synchronized boxes. Open the live player. A label requires an active tracked class. It cannot make a rejected vehicle appear.
 4. A speed with an approximation sign comes from native estimates. It requires an eligible fixed camera, metric units, exactly one enabled measured four-sided zone, a current active vehicle in that zone and at least four speed samples. Check field measurements independently. The counting line alone never calibrates speed.
