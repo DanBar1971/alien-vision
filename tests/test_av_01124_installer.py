@@ -24,7 +24,7 @@ class CandidateInstallerTests(unittest.TestCase):
         pin, = re.findall(r"^SOURCE=([0-9a-f]{40})$", new, re.M)
         self.assertNotEqual(pin, re.search(r"^SOURCE=([0-9a-f]{40})$", old, re.M)[1])
         version_map = {"0.1.122": OLD_VERSION, "0.1.123": NEW_VERSION, "01123": "01124"}
-        expected = re.sub(r"0\.1\.121|0\.1\.122|01123", lambda m: version_map[m[0]], old)
+        expected = re.sub(r"0\.1\.122|0\.1\.123|01123", lambda m: version_map[m[0]], old)
         expected = re.sub(r"^SOURCE=[0-9a-f]{40}$", "SOURCE=" + pin, expected, flags=re.M)
         self.assertEqual(new, expected)
         self.assertNotIn("0.1.122", new)
