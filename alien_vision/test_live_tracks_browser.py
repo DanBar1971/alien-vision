@@ -7,11 +7,13 @@ from playwright.sync_api import expect, sync_playwright
 root = Path(__file__).parent
 js = (root / "av-live-tracks.js").read_text()
 base = "https://fixture.invalid/api/hassio_ingress/test/"
-asset = '<script src="./assets/av-live-tracks-01123.js"></script>'
+asset = '<script src="./assets/av-live-tracks-01124.js"></script>'
 tile = '<div data-camera="front" onclick="window.clicked=true"><canvas width="640" height="360"></canvas></div>'
 style = """<style>body{margin:0} [data-camera],article{width:min(640px,100vw);
 height:480px;position:relative}canvas,video{width:100%;height:100%;object-fit:contain}</style>"""
-body = [style + tile + asset]
+toolbar = '<div class="av-independent-toolbar" style="position:fixed;bottom:12%;left:30%;display:flex;gap:4px"><button id="native-ptz" onclick="window.ptzClicked=true">PTZ</button></div>'
+sensor = '<div id="sensor" style="position:absolute;bottom:0;right:0;width:95px;height:40px">T: 10.1 H: 82%</div>'
+body = [style + '<div id="pageRoot">' + tile + toolbar + sensor + '</div>' + asset]
 calls, errors = [], []
 mode = ["ok"]
 y = [.4]
@@ -45,10 +47,24 @@ with sync_playwright() as pw:
     page.goto(base+"#front")
     toggle = page.get_by_role("button",name="Caixas e etiquetas de deteção")
     expect(toggle).to_have_attribute("aria-pressed","false")
+    expect(page.locator(".av-independent-toolbar > .av-bar")).to_have_count(1)
+    assert page.locator(".av-tracks > .av-bar").count()==0
     assert not calls
     toggle.click()
     expect(page.locator(".av-id")).to_have_text("Carro #6789 · 92%")
     assert not page.evaluate("window.clicked")
+    assert not page.evaluate("window.ptzClicked")
+    # Toolbar replacement must rehome the same controls without duplicate requests.
+    page.evaluate("document.querySelector('.av-independent-toolbar').remove()")
+    expect(page.locator(".av-tracks > .av-bar")).to_have_count(1)
+    page.evaluate("""() => {
+        const bar=document.createElement('div');bar.className='av-camera-toolbar';
+        bar.style.cssText='position:fixed;bottom:12%;left:30%;display:flex';
+        document.querySelector('#pageRoot').append(bar);
+    }""")
+    expect(page.locator(".av-camera-toolbar > .av-bar")).to_have_count(1)
+    expect(toggle).to_have_attribute("aria-pressed","true")
+    expect(page.locator(".av-bar")).to_have_count(1)
     box = page.locator(".av-rect").bounding_box()
     assert abs(box["y"]-96)<1 and abs(box["x"]-64)<1 and abs(box["width"]-192)<1, box
     page.get_by_role("button",name="Contar passagens nos dois sentidos em vista fixa").click()
@@ -67,6 +83,7 @@ with sync_playwright() as pw:
     assert abs(page.locator(".av-rect").bounding_box()["x"]-36)<1
     page.evaluate("location.hash='rear'")
     expect(page.locator(".av-tracks")).to_have_count(0)
+    expect(page.locator(".av-bar")).to_have_count(0)
     page.evaluate("location.hash='front'")
     expect(page.locator(".av-id")).to_have_count(1)
     toggle.click()
