@@ -118,6 +118,32 @@ class TestMcp(unittest.TestCase):
         self.assertFalse(result["history"]["physical_continuity_verified"])
         self.assertNotIn("secret",json.dumps(result))
 
+    def test_recording_policy_distinguishes_continuous_motion_events_and_unknown(self):
+        def policy():
+            return self.call("vision_recording_health")["cameras"][0]["current_recording_policy"]
+        self.assertEqual(policy()["policy"],"unknown")
+        self.camera.record=N(enabled=True,continuous=N(days=1),motion=N(days=0),
+                             detections=N(retain=N(days=10,mode="motion")),
+                             alerts=N(retain=N(days=10,mode="all")))
+        self.assertEqual(policy()["policy"],"continuous")
+        self.assertTrue(policy()["continuous_retention_covers_sample_window"])
+        self.camera.record.continuous.days=.01
+        self.assertFalse(policy()["continuous_retention_covers_sample_window"])
+        self.camera.record.continuous.days=0
+        self.assertEqual(policy()["policy"],"events")
+        self.assertFalse(policy()["continuous_retention_covers_sample_window"])
+        self.camera.record.motion.days=2
+        self.assertEqual(policy()["policy"],"motion_and_events")
+        self.camera.record.enabled=False
+        self.assertEqual(policy()["policy"],"disabled")
+        self.camera.record.enabled=True
+        self.camera.record.continuous.days=float("nan")
+        self.assertEqual(policy()["policy"],"unknown")
+        self.assertIsNone(policy()["continuous_retention_covers_sample_window"])
+        self.camera.record.alerts.retain.mode="secret"
+        self.assertNotIn("secret",json.dumps(policy()))
+        self.assertEqual(policy()["scope"],"current_config_only")
+
     def test_recording_coverage_empty_missing_partial_and_invalid(self):
         def read(reader):
             return m.recording_coverage(["Norte","Sul"],reader,10000)

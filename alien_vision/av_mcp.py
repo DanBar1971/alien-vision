@@ -385,6 +385,47 @@ def zone_configuration(camera):
     return result
 
 
+def recording_policy(camera):
+    """Project the current native policy, never assume its historical application."""
+    record=getattr(camera,"record",None)
+    def days(retain):
+        value=number(getattr(retain,"days",None))
+        return value if value is not None and value>=0 else None
+    def event_policy(name):
+        retain=getattr(getattr(record,name,None),"retain",None)
+        mode=getattr(retain,"mode",None)
+        mode=getattr(mode,"value",mode)
+        return {"days":days(retain),"mode":mode if isinstance(mode,str) and mode in ("all","motion","active_objects") else None}
+    continuous=days(getattr(record,"continuous",None))
+    motion=days(getattr(record,"motion",None))
+    detections=event_policy("detections")
+    alerts=event_policy("alerts")
+    enabled=boolean(getattr(record,"enabled",None))
+    if enabled is False:
+        policy="disabled"
+    elif enabled is not True or continuous is None:
+        policy="unknown"
+    elif continuous>0:
+        policy="continuous"
+    elif motion is None:
+        policy="unknown"
+    elif motion>0:
+        policy="motion_and_events"
+    elif any(x["days"] is not None and x["days"]>0 for x in (alerts,detections)):
+        policy="events"
+    elif any(x["days"] is None for x in (alerts,detections)):
+        policy="unknown"
+    else:
+        policy="no_retention"
+    # The sampled hour excludes the latest 60 seconds. A shorter retention
+    # period alone could explain missing coverage even under continuous mode.
+    expected=(continuous*86400>=3660 if policy=="continuous" else False if policy in
+              ("disabled","motion_and_events","events","no_retention") else None)
+    return {"scope":"current_config_only","policy":policy,"continuous_days":continuous,
+            "motion_days":motion,"detections":detections,"alerts":alerts,
+            "continuous_retention_covers_sample_window":expected}
+
+
 MAX_RECORDING_ROWS=10000
 RECORDING_QUERY_LOCK=Lock()
 
@@ -523,6 +564,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             camera=cameras[key]
             result.append({"camera":key,"camera_enabled":boolean(camera.enabled),
                            "record_enabled":boolean(getattr(getattr(camera,"record",None),"enabled",None)),
+                           "current_recording_policy":recording_policy(camera),
                            "retained_coverage":coverage.get(key)})
         return {"cameras":result,"camera_count":len(cameras),"camera_scope_limited":len(keys)!=len(cameras),
                 "history":history,"historical_configuration_verified":False,

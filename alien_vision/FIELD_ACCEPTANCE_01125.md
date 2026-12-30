@@ -19,3 +19,6 @@ This checklist is not a completed physical test, speed calibration, engine integ
 
 ## Manual health / synthetic OCR diagnostic receipts
 The existing NEXO IA administrator test controls now populate a bounded in-memory aggregate for up to five minutes. MCP reads do not initiate network requests. Registry edits and expiry invalidate receipts. A synthetic match is not a real plate delivery; remote engine readiness is not a supported face protocol. Do not copy real frames to exercise this feature.
+
+## Follow-up after MCP refresh — 30 December
+All 13 client tools responded on installed 0.1.124. CPU 58.3%, RAM 84.2%, Intel GPU 12.03% at sampling; Coral 17.5 ms. LAB: 16 reported stalls, 26 reconnects. Norte/Sul retained vehicle events zero; Norte inference observed. No speed-calibrated zones. Recording DB coverage lower bounds in the last sampled hour: Norte 41.986%, Sul 1.203%, Lavandaria 29.439%, LAB 22.569%. Missing intervals do not prove recording failure. Current native continuous, motion, alert and detection retention settings are now projected alongside coverage, with an explicit historical-configuration caveat. The user's preferred future key duration is 365 days; the browser can remember the selected duration without saving credentials. Legacy issuance defaults remain seven days.
