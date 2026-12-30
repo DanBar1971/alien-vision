@@ -103,8 +103,9 @@ def mcp_smoke(session, anonymous):
         check("MCP key cannot access media",request(anonymous,HTTPS.removesuffix("api/"),"clips/faces/train/example.webp",headers=scoped)[0],(401,403))
         check("MCP key rejected on plain HTTP",request(anonymous,HTTP,endpoint,"POST",init,scoped)[0],(401,403))
         check("MCP key browser origin rejected",request(anonymous,HTTPS,endpoint,"POST",init,{**scoped,**browser})[0],(403,))
-        code,raw=request(session,HTTPS,endpoint+"/key","POST",{"confirmed":True},browser)
+        code,raw=request(session,HTTPS,endpoint+"/key","POST",{"confirmed":True,"ttl_days":90},browser)
         check("MCP key rotation",code,(200,))
+        assert 90*86400-10 <= json.loads(raw)["key_remaining_seconds"] <= 90*86400
         fresh={**headers,"Authorization":"Bearer "+json.loads(raw)["key"]}
         check("MCP old key revoked",request(anonymous,HTTPS,endpoint,"POST",init,scoped)[0],(401,403))
         check("MCP rotated key accepted",request(anonymous,HTTPS,endpoint,"POST",init,fresh)[0],(200,))

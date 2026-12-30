@@ -19,7 +19,7 @@ with sync_playwright() as p:
     def issue(route):
         assert route.request.method=="POST"
         assert route.request.headers.get("x-csrf-token")=="1"
-        assert route.request.post_data_json=={"confirmed":True}
+        assert route.request.post_data_json=={"confirmed":True,"ttl_days":90}
         issued.append("avmcp_"+"x"*43)
         route.fulfill(json={"enabled":True,"key_active":True,"key_expires_at":1999999999,"key":issued[-1]})
     page.route("**/api/alien-vision/mcp/key",issue)
@@ -42,6 +42,9 @@ with sync_playwright() as p:
     assert page.evaluate("window.avNavigationState().dirty")==[]
     generate=page.locator("#av-mcp-key-create")
     expect(generate).to_be_enabled()
+    ttl=page.locator("#av-mcp-ttl")
+    expect(ttl).to_have_value("7")
+    ttl.select_option("90")
     page.once("dialog",lambda d:d.dismiss())
     generate.click()
     assert not issued

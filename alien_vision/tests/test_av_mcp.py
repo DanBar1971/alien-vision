@@ -198,6 +198,30 @@ class TestMcp(unittest.TestCase):
         m.save_settings({"enabled":True,"confirmed":True})
         self.assertFalse(m.key_authorized("Bearer "+new,m.KEY_URL,"POST"))
 
+    def test_key_expiry_choices_preserve_existing_record_and_reject_bad_inputs(self):
+        m.save_settings({"enabled":True,"confirmed":True})
+        with patch.object(m.time,"time",return_value=1800000000):
+            initial=m.rotate_key({"confirmed":True})
+            self.assertEqual(initial["key_expires_at"],1800000000+7*86400)
+            self.assertEqual(initial["key_ttl_days_choices"],[7,30,90,365])
+            snapshot=self.path.read_bytes()
+            for days in (0,-1,8,366,True,30.0,"30",None):
+                with self.assertRaises(ValueError):
+                    m.rotate_key({"confirmed":True,"ttl_days":days})
+                self.assertEqual(self.path.read_bytes(),snapshot)
+            for days in (7,30,90,365):
+                old=initial["key"]
+                initial=m.rotate_key({"confirmed":True,"ttl_days":days})
+                self.assertEqual(initial["key_expires_at"],1800000000+days*86400)
+                self.assertEqual(m.settings()["key_remaining_seconds"],days*86400)
+                self.assertFalse(m.key_authorized("Bearer "+old,m.KEY_URL,"POST"))
+                self.assertTrue(m.key_authorized("Bearer "+initial["key"],m.KEY_URL,"POST"))
+                self.assertNotIn(initial["key"],self.path.read_text())
+                self.assertEqual(set(json.loads(self.path.read_text())),{"enabled","digest","expires_at"})
+        with patch.object(m.time,"time",return_value=initial["key_expires_at"]):
+            self.assertFalse(m.settings()["key_active"])
+            self.assertEqual(m.settings()["key_remaining_seconds"],0)
+
     def test_malformed_key_record_fails_closed(self):
         for record in ({"enabled":1},{"enabled":True,"digest":"bad","expires_at":9999999999},
                        {"enabled":True,"digest":"a"*64,"expires_at":True}):

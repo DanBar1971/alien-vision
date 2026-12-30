@@ -37,6 +37,7 @@ SCHEMA = {"type":"object","properties":{},"additionalProperties":False}
 
 
 KEY_TTL = 7 * 86400
+KEY_TTL_CHOICES = (7, 30, 90, 365)
 KEY_PREFIX = "avmcp_"
 KEY_ROLE = "av_mcp_reader"
 KEY_URL = "/api/alien-vision/mcp"
@@ -72,9 +73,13 @@ def enabled():
 def settings():
     record = _read()
     expires = record.get("expires_at")
+    now = time.time()
+    active = bool(record["enabled"] and expires and expires > now)
     return {"enabled": record["enabled"], "scope": "read_only", "remote_oauth": False,
-            "key_active": bool(record["enabled"] and expires and expires > time.time()),
-            "key_expires_at": expires, "protocol_versions": list(VERSIONS), "tools": list(TOOLS)}
+            "key_active": active, "key_expires_at": expires,
+            "key_remaining_seconds": max(0, int(expires-now)) if expires is not None else None,
+            "key_ttl_days_choices": list(KEY_TTL_CHOICES), "default_key_ttl_days": 7,
+            "protocol_versions": list(VERSIONS), "tools": list(TOOLS)}
 
 
 def _write(record):
@@ -102,14 +107,18 @@ def save_settings(body):
 
 
 def rotate_key(body):
-    if not isinstance(body,dict) or set(body)!={"confirmed"} or body["confirmed"] is not True:
+    if (not isinstance(body,dict) or set(body) not in ({"confirmed"},{"confirmed","ttl_days"})
+            or body["confirmed"] is not True):
         raise ValueError("Pedido inválido.")
+    days = body.get("ttl_days", 7)
+    if type(days) is not int or days not in KEY_TTL_CHOICES:
+        raise ValueError("Validade inválida.")
     with LOCK:
         if not enabled():
             raise ValueError("MCP disabled")
         token=KEY_PREFIX+secrets.token_urlsafe(32)
         _write({"enabled":True,"digest":hashlib.sha256(token.encode()).hexdigest(),
-                "expires_at":int(time.time())+KEY_TTL})
+                "expires_at":int(time.time())+days*86400})
         LOGGER.info("ALIEN VISION MCP dedicated read-only key rotated")
         return {**settings(),"key":token}
 
