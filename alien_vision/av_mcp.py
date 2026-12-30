@@ -287,6 +287,53 @@ def detection_audit(sample, now):
             "unique_objects":False,"physical_recall_validated":False}
 
 
+def detection_assessment(row):
+    """Explain observed stages; recommendations only, never modify configuration."""
+    health=mapping(row.get("health"))
+    stream=mapping(row.get("stream"))
+    audit=mapping(row.get("native_filter_audit"))
+    tracked=row.get("tracked_vehicle_classes") or []
+    result={"method":"local_evidence_rules_v1","state":"awaiting_audit",
+            "classes":[],"physical_recall_validated":False,"automatic_changes":False}
+    if row.get("detect_enabled") is False:
+        result["state"]="detection_disabled"
+        return result
+    if health.get("stats_fresh") is not True:
+        result["state"]="stats_unavailable"
+        return result
+    if stream.get("state") in ("camera_disabled","no_input","no_processing","input_below_target",
+                              "processing_below_input","frames_discarded","recent_interruptions_reported"):
+        result["state"]="inspect_stream"
+        return result
+    if not tracked:
+        result["state"]="no_vehicle_classes"
+        return result
+    if audit.get("available") is not True or audit.get("detection_enabled") is not True:
+        return result
+    if audit.get("regions")==0:
+        result["state"]="no_regions"
+        return result
+    if audit.get("regions",0)<10:
+        result["state"]="insufficient_regions"
+        return result
+    for name in tracked:
+        counts=mapping(mapping(audit.get("classes")).get(name))
+        total=counts.get("candidates",0)
+        accepted=counts.get("accepted",0)
+        reasons=[(k,counts.get(k,0)) for k in AUDIT_REASONS if k!="accepted"]
+        # Stable tie handling. Do not rank one reason as dominant on ties,
+        # tiny samples or when it accounts for <= half of candidates.
+        reason,n=max(reasons,key=lambda v:v[1])
+        dominant=reason if total>=10 and n*2>total else None
+        state=("no_candidates" if total==0 else "small_sample" if total<10 else
+               "inspect_filter" if dominant else "inspect_tracking" if accepted else "mixed_rejections")
+        result["classes"].append({"class":name,"candidates":total,"accepted":accepted,
+                                  "state":state,"dominant_rejection":dominant,
+                                  "dominant_rejection_count":n if dominant else None})
+    result["state"]="class_evidence_available"
+    return result
+
+
 MAX_VEHICLE_EVENTS=5000
 HISTORY_CLASSES=VEHICLE_CLASSES+("bike","vehicle","van")
 
@@ -661,6 +708,8 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "health":vehicle_health(c,mapping(stats.get("cameras")).get(key),fresh,tracked),
                            "retained_vehicle_events":counts.get(key),
                            "native_filter_audit":detection_audit(mapping(stats.get("cameras")).get(key),time.time()) if fresh else {"available":False,"reason":"stats_stale"}})
+        for row in result:
+            row["assessment"]=detection_assessment(row)
         return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
                 "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False,
                 "vehicle_history":history,"camera_scope_limited":len(visible_keys)!=len(cameras)}

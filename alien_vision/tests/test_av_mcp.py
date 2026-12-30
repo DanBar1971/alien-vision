@@ -455,6 +455,30 @@ class TestMcp(unittest.TestCase):
         self.assertEqual(set(row["tracked_vehicle_classes"]), {"van", "bike", "vehicle"})
         self.assertEqual(row["filters"]["van"]["min_area"], 5000)
 
+    def test_detection_assessment_prioritizes_video_and_never_tunes(self):
+        row={"detect_enabled":True,"tracked_vehicle_classes":["car","bus"],
+             "health":{"stats_fresh":True},"stream":{"state":"video_observed"},
+             "native_filter_audit":{"available":True,"detection_enabled":True,"regions":100,
+               "classes":{"car":{"candidates":20,"accepted":4,"min_area":16},
+                          "bus":{"candidates":0,"accepted":0}}}}
+        summary=m.detection_assessment(row)
+        self.assertEqual(summary["state"],"class_evidence_available")
+        self.assertEqual(summary["classes"][0]["dominant_rejection"],"min_area")
+        self.assertEqual(summary["classes"][1]["state"],"no_candidates")
+        self.assertFalse(summary["automatic_changes"])
+        self.assertFalse(summary["physical_recall_validated"])
+        row["native_filter_audit"]["classes"]["car"]={"candidates":20,"accepted":10,"min_area":10}
+        self.assertEqual(m.detection_assessment(row)["classes"][0]["state"],"inspect_tracking")
+        self.assertIsNone(m.detection_assessment(row)["classes"][0]["dominant_rejection"])
+        row["native_filter_audit"]["classes"]["car"]={"candidates":3,"accepted":0,"min_area":3}
+        self.assertEqual(m.detection_assessment(row)["classes"][0]["state"],"small_sample")
+        row["native_filter_audit"]["regions"]=0
+        self.assertEqual(m.detection_assessment(row)["state"],"no_regions")
+        row["stream"]["state"]="no_input"
+        self.assertEqual(m.detection_assessment(row)["state"],"inspect_stream")
+        row["detect_enabled"]=False
+        self.assertEqual(m.detection_assessment(row)["state"],"detection_disabled")
+
     def test_native_filter_audit_privacy_freshness_and_scope(self):
         now=time.time()
         classes={name:{reason:0 for reason in m.AUDIT_REASONS} for name in m.HISTORY_CLASSES}

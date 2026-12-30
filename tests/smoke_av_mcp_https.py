@@ -51,6 +51,12 @@ def mcp_smoke(session, anonymous):
     check("MCP settings available",code,(200,))
     assert json.loads(raw)["enabled"] is False
     check("MCP default disabled",request(session,HTTPS,endpoint,"POST",init,headers)[0],(403,))
+    diagnostic="alien-vision/detection-engine"
+    code,raw=request(session,HTTPS,diagnostic)
+    check("Detection Engine admin independent of MCP opt-in",code,(200,))
+    assert "assessment" in json.loads(raw)["cameras"][0]
+    check("Detection Engine anonymous denied",request(anonymous,HTTPS,diagnostic)[0],(401,403))
+    check("Detection Engine internal denied",request(anonymous,HTTP,diagnostic)[0],(403,404))
     check("MCP permission without CSRF denied",request(session,HTTPS,settings,"PUT",{"enabled":True,"confirmed":True},{"Origin":browser["Origin"]})[0],(401,403))
     check("MCP permission explicit opt-in",request(session,HTTPS,settings,"PUT",{"enabled":True,"confirmed":True},browser)[0],(200,))
     try:
@@ -97,7 +103,7 @@ def mcp_smoke(session, anonymous):
         code,raw=request(anonymous,HTTPS,endpoint,"POST",init,scoped)
         check("MCP dedicated key without admin cookie",code,(200,))
         assert "result" in json.loads(raw)
-        for path in ("config","profile","stats","alien-vision/mcp/settings","alien-vision/update","alien-vision/agents","alien-vision/live-tracks?camera=av_neural_fixture"):
+        for path in ("config","profile","stats","alien-vision/mcp/settings","alien-vision/update","alien-vision/agents","alien-vision/detection-engine","alien-vision/live-tracks?camera=av_neural_fixture"):
             check("MCP key cannot access "+path,request(anonymous,HTTPS,path,headers=scoped)[0],(401,403))
         check("MCP key cannot rotate itself",request(anonymous,HTTPS,endpoint+"/key","POST",{"confirmed":True},{**scoped,"X-CSRF-Token":"1"})[0],(401,403))
         check("MCP key cannot access media",request(anonymous,HTTPS.removesuffix("api/"),"clips/faces/train/example.webp",headers=scoped)[0],(401,403))

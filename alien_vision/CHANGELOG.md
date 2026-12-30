@@ -1,5 +1,7 @@
 ## 0.1.126 · DETECTION ENGINE — native rejection evidence (development candidate)
 
+- New local administrator DETECTION ENGINE panel in AI settings, with explicit manual read, per-class candidate counts and evidence-based diagnostic guidance. Distinguishes unavailable data, stream trouble, disabled detection, insufficient observations, dominant first rejection and accepted candidates requiring tracking review. No generative model, tuning or automatic writes.
+
 - Instrument native vehicle region candidates before tracking, preserving the original decisions and filter order. Count first rejection by outside frame, not tracked, area, score, aspect ratio or mask; accepted candidates are not confirmed objects or physical passages.
 - Fixed-size counters per tracker/configuration epoch, published via existing camera stats at most every five seconds. No frames, identifiers, coordinates, extra inference, new stream or persistent journal. MCP exposes bounded fresh counters and mask/ratio configuration only; stale/unavailable is not zero.
 - Build-time fixture compares original and patched native filter decisions and actual detect output on synthetic candidates. Physical recall, backend comparisons, tracking/speed and camera root causes remain unvalidated. No threshold or recording changes.
