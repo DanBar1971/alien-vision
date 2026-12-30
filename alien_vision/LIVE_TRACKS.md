@@ -11,7 +11,7 @@ The detector and player may have different latencies, resolutions, or crops. Coo
 
 ## Face review workspace
 
-The default review filter groups uncertain attempts by event. Use **Ver amostras** to inspect up to four local thumbnails for a group without jumping to the native grid; requests are same-origin and only made after an explicit click. **Abrir cartão nativo** retains existing manual review actions. Page controls expose all groups; no automatic deletion, enrollment, training, selection or change to the original native library. The evidence receipt reports how many candidate events were retrieved; unchecked candidates remain in review (at most 200 event metadata requests per refresh, newest first).
+The priority workspace opens visibly on the face library; select **Consultar / atualizar fila** to fetch existing metadata. The default review filter groups uncertain attempts by event. **Adiar nesta sessão** removes an unchanged group from the priority view only, not from native history. Restore from **Adiados nesta sessão** or **Repor todos os adiados**. New evidence returns the group to review, and navigating away clears the in-memory deferrals. Use **Ver amostras** to inspect local thumbnails for a group in pages of up to four without jumping to the native grid; requests are same-origin and only made after an explicit click. **Abrir cartão nativo** retains existing manual review actions. Page controls expose all groups; no automatic deletion, enrollment, training, selection or change to the original native library. The evidence receipt reports how many candidate events were retrieved; unchecked candidates remain in review (at most 200 event metadata requests per refresh, newest first).
 
 ## Implementation and limits
 

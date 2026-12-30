@@ -7,8 +7,11 @@
   const MAX=10000;
   let panel=null,host=null,rows=[],cursor=0,highlight=null,request=null,generation=0;
   let mode="review",loaded=false,page=0;
+  // Browser memory only; never persist or approve a face or training label.
+  const deferred=new Set();
+  const groupKey=row=>JSON.stringify([row.kind,...[...row.files].sort()]);
   const PAGE_SIZE=20, PREVIEW_LIMIT=4;
-  const titles={review:"Pendentes de revisão",high:"Reconhecimentos consistentes",unknown:"Pontuação ou formato desconhecido",all:"Todas as tentativas"};
+  const titles={review:"Pendentes de revisão",high:"Reconhecimentos consistentes",unknown:"Pontuação ou formato desconhecido",deferred:"Adiados nesta sessão",all:"Todas as tentativas"};
   function parse(file){
     if(typeof file!=="string"||file.length>512||/[\/\\\x00-\x1f]/.test(file))return null;
     // Match the native existing event-id/timestamp/candidate/score filename format.
@@ -54,12 +57,12 @@
     if(highlight){highlight.classList.remove("av-face-review-highlight");highlight=null;}
   }
   function currentRows(){
-    return rows.filter(r=>mode==="all"||mode==="review"&&r.kind!=="high"||r.kind===mode);
+    return rows.filter(r=>mode==="all"||(mode==="deferred"?deferred.has(groupKey(r)):mode==="review"?r.kind!=="high"&&!deferred.has(groupKey(r)):r.kind===mode));
   }
   function clearPreview(){
     panel?.querySelector("[data-preview]")?.replaceChildren();
   }
-  function preview(row){
+  function preview(row, samplePage=0){
     const target=panel?.querySelector("[data-preview]");
     if(!target||!loaded)return;
     target.replaceChildren();
@@ -69,7 +72,9 @@
     const samples=row.files.filter(f=>typeof f==="string"&&f.length<=512&&!/[\\/\x00-\x1f]/.test(f)&&f!=="."&&f!==".."&&/\.(webp|png|jpe?g)$/i.test(f));
     const grid=document.createElement("div");
     grid.style.cssText="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start";
-    for(const file of samples.slice(0,PREVIEW_LIMIT)){
+    const pages=Math.max(1,Math.ceil(samples.length/PREVIEW_LIMIT));
+    samplePage=Math.max(0,Math.min(pages-1,samplePage));
+    for(const file of samples.slice(samplePage*PREVIEW_LIMIT,(samplePage+1)*PREVIEW_LIMIT)){
       const img=document.createElement("img");
       img.alt="Amostra de revisão";
       img.referrerPolicy="no-referrer";
@@ -82,15 +87,21 @@
     target.append(grid);
     if(!grid.childElementCount)label.textContent="Não há amostras com nome de ficheiro válido neste grupo.";
     else if(samples.length>PREVIEW_LIMIT){
-      const note=document.createElement("p");note.textContent="Primeiras "+PREVIEW_LIMIT+" de "+samples.length+" amostras; histórico completo na biblioteca nativa.";target.append(note);
+      const note=document.createElement("p");note.textContent="Amostras · página "+(samplePage+1)+"/"+pages+" · "+samples.length+" no grupo.";target.append(note);
+      for(const [delta,title] of [[-1,"Amostras anteriores"],[1,"Mais amostras"]]){
+        const b=document.createElement("button");b.type="button";b.textContent=title;b.disabled=samplePage+delta<0||samplePage+delta>=pages;
+        b.onclick=()=>preview(row,samplePage+delta);target.append(b);
+      }
     }
     const close=document.createElement("button");close.type="button";close.textContent="Fechar amostras";close.onclick=clearPreview;target.append(close);
   }
   function counts(){
     if(!panel)return;
-    if(!loaded){panel.querySelector("[data-next]").disabled=true;renderQueue();return;}
+    if(!loaded){panel.querySelector("[data-next]").disabled=true;panel.querySelector("[data-reset-deferred]").disabled=true;renderQueue();return;}
     const n=rows.length,high=rows.filter(r=>r.kind==="high").length,unknown=rows.filter(r=>r.kind==="unknown").length;
-    panel.querySelector("[data-counts]").textContent=n+" grupos de tentativas · "+(n-high)+" a rever · "+high+" confiança elevada · "+unknown+" formato/pontuação desconhecido.";
+    const postponed=rows.filter(r=>deferred.has(groupKey(r))).length;
+    panel.querySelector("[data-counts]").textContent=n+" grupos de tentativas · "+(n-high-postponed)+" a rever · "+high+" confiança elevada · "+unknown+" formato/pontuação desconhecido · "+postponed+" adiados nesta sessão.";
+    panel.querySelector("[data-reset-deferred]").disabled=!postponed;
     panel.querySelector("[data-next]").disabled=!currentRows().length;
     renderQueue();
   }
@@ -110,7 +121,15 @@
       const show=document.createElement("button");show.type="button";show.dataset.previewGroup="";show.textContent="Ver amostras";show.onclick=()=>preview(row);
       const button=document.createElement("button");button.type="button";button.dataset.locateGroup="";button.textContent="Abrir cartão nativo";
       button.onclick=()=>{cursor=start+offset;locate(true);};
-      item.append(label,show,button);list.append(item);
+      item.append(label,show,button);
+      if(row.kind!=="high"){
+        const key=groupKey(row),isDeferred=deferred.has(key);
+        const postpone=document.createElement("button");postpone.type="button";postpone.dataset.deferGroup="";
+        postpone.textContent=isDeferred?"Repor na revisão":"Adiar nesta sessão";
+        postpone.onclick=()=>{if(isDeferred)deferred.delete(key);else deferred.add(key);cursor=0;clearHighlight();clearPreview();counts();};
+        item.append(postpone);
+      }
+      list.append(item);
     }
     if(pages>1){
       for(const [delta,label] of [[-1,"Página anterior"],[1,"Página seguinte"]]){
@@ -126,7 +145,7 @@
     if(!selected.length)return;
     // Only locate an already-rendered native training card. Never hide cards,
     // click on them, change native selections, open images or alter training.
-    const imgs=[...host.querySelectorAll("img[src]")].filter(img=>img.getClientRects().length);
+    const imgs=[...host.querySelectorAll("img[src]")].filter(img=>!panel.contains(img)&&img.getClientRects().length);
     const existing=new Map();
     for(const img of imgs){
       try{
@@ -183,6 +202,8 @@
       }
       const next=summarize(data,config.face_recognition.recognition_threshold,events);
       if(epoch!==generation||panel!==local||!route())return;
+      const current=new Set(next.filter(r=>r.kind!=="high").map(groupKey));
+      for(const key of deferred)if(!current.has(key))deferred.delete(key);
       rows=next;loaded=true;counts();
       const checked=new Set(events.map(e=>e.id)).size;
       local.querySelector("[data-status]").textContent="Consulta de evidências: "+checked+"/"+eligible.length+" eventos candidatos. Os não verificados continuam pendentes. Correspondências consistentes ficam em Reconhecimentos; nenhuma identidade ou treino é aprovado automaticamente.";
@@ -198,7 +219,7 @@
   }
   function remove(){
     generation++;
-    request?.abort();request=null;clearHighlight();clearPreview();loaded=false;rows=[];cursor=0;page=0;
+    request?.abort();request=null;clearHighlight();clearPreview();loaded=false;rows=[];cursor=0;page=0;mode="review";deferred.clear();
     panel?.remove();panel=null;host=null;
   }
   function mount(){
@@ -211,23 +232,25 @@
     host=nextHost;
     panel=document.createElement("details");
     panel.id="av-face-review";
+    panel.open=true;
     panel.style.cssText="flex:none;border:1px solid hsl(var(--border));border-radius:8px;margin-bottom:8px;padding:8px;font-size:13px;";
-    panel.innerHTML='<summary style="cursor:pointer;font-weight:600">Fila de revisão inteligente · apenas casos pendentes</summary><div style="max-height:48vh;overflow:auto;padding-top:8px"><p data-counts></p><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label>Mostrar <select aria-label="Prioridade de revisão" data-filter></select></label><button type="button" data-load>Atualizar fila</button><button type="button" data-next disabled>Localizar próximo</button></div><p data-status role="status" style="margin-top:6px">Abre a fila para consultar. Nenhuma confirmação automática.</p><div data-preview aria-label="Amostras do grupo"></div><div data-queue aria-label="Grupos da fila selecionada"></div></div>';
+    panel.innerHTML='<summary style="cursor:pointer;font-weight:600">Revisão prioritária de faces · fila de trabalho</summary><div style="max-height:48vh;overflow:auto;padding-top:8px"><p data-counts></p><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label>Mostrar <select aria-label="Prioridade de revisão" data-filter></select></label><button type="button" data-load>Consultar / atualizar fila</button><button type="button" data-next disabled>Localizar próximo</button><button type="button" data-reset-deferred disabled>Repor todos os adiados</button></div><p data-status role="status" style="margin-top:6px">Carrega em Consultar / atualizar fila. Adiar só afeta esta vista nesta sessão; não elimina, aprova nem treina faces.</p><div data-preview aria-label="Amostras do grupo"></div><div data-queue aria-label="Grupos da fila selecionada"></div></div>';
     const sel=panel.querySelector("[data-filter]");
     for(const [key,title] of Object.entries(titles)){const op=document.createElement("option");op.value=key;op.textContent=title;sel.append(op);}
     sel.value=mode;
     sel.onchange=()=>{mode=sel.value;cursor=0;page=0;clearHighlight();clearPreview();counts();};
     panel.querySelector("[data-load]").onclick=load;
     panel.querySelector("[data-next]").onclick=()=>locate();
+    panel.querySelector("[data-reset-deferred]").onclick=()=>{deferred.clear();cursor=0;page=0;clearHighlight();clearPreview();counts();};
     const mounted=panel;
-    panel.addEventListener("toggle",()=>{if(panel!==mounted)return;if(!mounted.open){clearHighlight();clearPreview();return;}if(!loaded&&!request)void load();});
+    panel.addEventListener("toggle",()=>{if(panel!==mounted)return;if(!mounted.open){clearHighlight();clearPreview();}});
     host.prepend(panel);
   }
   const style=document.createElement("style");
   style.textContent="#av-face-review select,#av-face-review button{border:1px solid hsl(var(--border));border-radius:5px;padding:5px;background:hsl(var(--background));color:hsl(var(--foreground))}#av-face-review button:disabled{opacity:.5}.av-face-review-highlight{outline:3px solid #eab308!important;outline-offset:3px}";
   document.head.append(style);
   // A bounded DOM-only reconciliation handles native SPA navigation/remounts.
-  // Never poll any API; network reads occur only after opening or refreshing.
+  // Never poll any API; network reads occur only after explicit consult or refresh.
   let pending=false;
   const observer=new MutationObserver(()=>{if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;mount();});}});
   observer.observe(document.body,{childList:true,subtree:true});
