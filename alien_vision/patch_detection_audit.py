@@ -69,7 +69,7 @@ def patch_stats(source):
                 '            sample = audit.get("snapshot") if audit is not None else None\n'
                 '            if isinstance(sample, dict):\n'
                 '                stats["cameras"][name]["av_detection_audit"] = sample\n'
-                '        except (OSError, EOFError, ValueError):\n'
+                '        except Exception:\n'
                 '            pass\n')
 
 

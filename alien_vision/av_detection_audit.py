@@ -55,6 +55,6 @@ class DetectionAudit:
                 "regions":self.regions,"detection_enabled":bool(enabled),
                 "classes":{label:dict(counts) for label,counts in self.counts.items()},
             }
-        except (OSError, EOFError, BrokenPipeError, ValueError):
+        except Exception:
             # Diagnostics must not interrupt detection if IPC is shutting down.
             pass

@@ -659,7 +659,8 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "filters":filters,
                            "stream":stream_health(c,mapping(stats.get("cameras")).get(key),fresh),
                            "health":vehicle_health(c,mapping(stats.get("cameras")).get(key),fresh,tracked),
-                           "retained_vehicle_events":counts.get(key),\n                           "native_filter_audit":detection_audit(mapping(stats.get("cameras")).get(key),time.time()) if fresh else {"available":False,"reason":"stats_stale"}})
+                           "retained_vehicle_events":counts.get(key),
+                           "native_filter_audit":detection_audit(mapping(stats.get("cameras")).get(key),time.time()) if fresh else {"available":False,"reason":"stats_stale"}})
         return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
                 "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False,
                 "vehicle_history":history,"camera_scope_limited":len(visible_keys)!=len(cameras)}
