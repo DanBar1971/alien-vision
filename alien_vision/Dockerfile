@@ -17,6 +17,7 @@ RUN if [ "$AV_STANDALONE" = 1 ] && [ "$BUILD_ARCH" = amd64 ] && ! command -v int
 RUN --mount=type=bind,source=.,target=/av-build-context \
     ( python3 -c 'from cryptography.hazmat.primitives.ciphers import Cipher; from cryptography.fernet import Fernet' ) \
     && ( python3 /av-build-context/patch_yolox_confidence.py && python3 -m py_compile /opt/frigate/frigate/detectors/plugins/openvino.py ) \
+    && ( cp -a --no-preserve=ownership /av-build-context/av_detection_audit.py /opt/frigate/frigate/util/av_detection_audit.py && PYTHONPATH=/opt/frigate python3 /av-build-context/patch_detection_audit.py && python3 -m py_compile /opt/frigate/frigate/util/av_detection_audit.py /opt/frigate/frigate/util/object.py /opt/frigate/frigate/video/detect.py /opt/frigate/frigate/camera/__init__.py /opt/frigate/frigate/stats/util.py ) \
     && ( mkdir -p '/opt/frigate' && cp -a --no-preserve=ownership '/av-build-context/LICENSE.icsee-ptz' '/opt/frigate/LICENSE.icsee-ptz' ) \
     && ( mkdir -p '/opt/frigate' && cp -a --no-preserve=ownership '/av-build-context/LICENSE.icsee-playback' '/opt/frigate/LICENSE.icsee-playback' ) \
     && ( mkdir -p '/opt/frigate/frigate/api' && cp -a --no-preserve=ownership '/av-build-context/av_import.py' '/opt/frigate/frigate/api/av_import.py' ) \

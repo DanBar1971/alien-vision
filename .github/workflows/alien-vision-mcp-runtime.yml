@@ -4,6 +4,8 @@ on:
     branches: [alien-vision-linux-release]
     paths:
       - 'alien_vision/av_mcp.py'
+      - 'alien_vision/av_detection_audit.py'
+      - 'alien_vision/patch_detection_audit.py'
       - 'alien_vision/patch_mcp_auth.py'
       - 'alien_vision/patch_ffmpeg_guard.py'
       - 'alien_vision/patch_capture_recovery.py'

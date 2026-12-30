@@ -1,3 +1,9 @@
+## 0.1.126 · DETECTION ENGINE — native rejection evidence (development candidate)
+
+- Instrument native vehicle region candidates before tracking, preserving the original decisions and filter order. Count first rejection by outside frame, not tracked, area, score, aspect ratio or mask; accepted candidates are not confirmed objects or physical passages.
+- Fixed-size counters per tracker/configuration epoch, published via existing camera stats at most every five seconds. No frames, identifiers, coordinates, extra inference, new stream or persistent journal. MCP exposes bounded fresh counters and mask/ratio configuration only; stale/unavailable is not zero.
+- Build-time fixture compares original and patched native filter decisions and actual detect output on synthetic candidates. Physical recall, backend comparisons, tracking/speed and camera root causes remain unvalidated. No threshold or recording changes.
+
 ## 0.1.125 · Face review workflow (development candidate)
 
 - Visible priority workspace; explicit read-only consult, no background API requests.

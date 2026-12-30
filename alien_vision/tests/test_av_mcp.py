@@ -455,6 +455,26 @@ class TestMcp(unittest.TestCase):
         self.assertEqual(set(row["tracked_vehicle_classes"]), {"van", "bike", "vehicle"})
         self.assertEqual(row["filters"]["van"]["min_area"], 5000)
 
+    def test_native_filter_audit_privacy_freshness_and_scope(self):
+        now=time.time()
+        classes={name:{reason:0 for reason in m.AUDIT_REASONS} for name in m.HISTORY_CLASSES}
+        classes["car"]["min_area"]=12
+        classes["car"]["accepted"]=3
+        row={"schema":"av.detection.audit.v1","started_at":now-60,"sample_at":now-1,
+             "last_frame_at":now-2,"last_region_at":now-3,"frames":60,"frames_with_regions":20,
+             "regions":25,"detection_enabled":True,"classes":classes,"secret":"no exposure"}
+        self.stats["cameras"]["Norte"]["av_detection_audit"]=row
+        a=self.call("vision_detection_settings")["cameras"][0]["native_filter_audit"]
+        self.assertTrue(a["available"])
+        self.assertEqual(a["classes"]["car"]["candidates"],15)
+        self.assertFalse(a["unique_objects"])
+        self.assertFalse(a["physical_recall_validated"])
+        self.assertNotIn("secret",json.dumps(a))
+        self.assertFalse(m.detection_audit({"av_detection_audit":row},now+181)["available"])
+        classes["car"]["accepted"]=True
+        self.assertFalse(m.detection_audit({"av_detection_audit":row},now)["available"])
+        self.assertFalse(m.detection_audit({},now)["available"])
+
     def test_area_fractions_use_detection_resolution_only(self):
         self.assertAlmostEqual(m.area_fraction(5000,640,720),5000/(640*720),places=7)
         self.assertEqual(m.area_fraction(.25,None,None),.25)

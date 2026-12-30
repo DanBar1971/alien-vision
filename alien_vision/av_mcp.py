@@ -26,7 +26,7 @@ TOOLS = {
     "vision_tracking_status": "Configuração agregada de zonas, distâncias e gravação; sem coordenadas nem validação física.",
     "vision_recording_health": "Cobertura agregada dos segmentos retidos na base de dados na última hora; não confirma reprodução nem falhas físicas.",
     "vision_cameras": "FPS e estado da deteção por câmara, sem imagens ou URLs.",
-    "vision_detection_settings": "Filtros, saúde atual e contagens agregadas de eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
+    "vision_detection_settings": "Filtros, contadores agregados de rejeições antes do tracking, saúde atual e eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
     "vision_engines": "Tipos de detetor e tempos de inferência; não é benchmark.",
     "vision_faces_status": "Estado da configuração facial local, sem nomes de pessoas, imagens ou identidades.",
     "vision_ocr_status": "Modo e autorização de encaminhamento OCR; sem matrículas ou eventos individuais.",
@@ -243,6 +243,48 @@ def area_fraction(value,width,height):
     if type(width) is int and type(height) is int and width>0 and height>0:
         return round(value/(width*height),8)
     return None
+
+
+AUDIT_REASONS=("outside_frame","not_tracked","min_area","max_area","min_score",
+               "min_ratio","max_ratio","mask","accepted")
+
+
+def detection_audit(sample, now):
+    """Bounded projection of current process counters, never a passage count."""
+    row=sample.get("av_detection_audit") if isinstance(sample,dict) else None
+    if not isinstance(row,dict) or row.get("schema")!="av.detection.audit.v1":
+        return {"available":False,"reason":"not_sampled"}
+    start,stamp=number(row.get("started_at")),number(row.get("sample_at"))
+    if start is None or stamp is None or start>stamp or not 0<=now-stamp<=180:
+        return {"available":False,"reason":"stale_or_invalid"}
+    counts=[row.get(k) for k in ("frames","frames_with_regions","regions")]
+    def valid_count(n):
+        return type(n) is int and 0<=n<=10**12
+    if not all(valid_count(n) for n in counts) or counts[1]>counts[0] or counts[1]>counts[2]:
+        return {"available":False,"reason":"invalid_counters"}
+    classes=row.get("classes")
+    if not isinstance(classes,dict) or set(classes)!=set(HISTORY_CLASSES):
+        return {"available":False,"reason":"invalid_counters"}
+    safe={}
+    for name in HISTORY_CLASSES:
+        values=classes[name]
+        if not isinstance(values,dict) or set(values)!=set(AUDIT_REASONS) or not all(valid_count(v) for v in values.values()):
+            return {"available":False,"reason":"invalid_counters"}
+        safe[name]={**{k:values[k] for k in AUDIT_REASONS},
+                    "candidates":sum(values.values())}
+    for k in ("last_frame_at","last_region_at"):
+        t=number(row.get(k))
+        if row.get(k) is not None and (t is None or not start<=t<=stamp):
+            return {"available":False,"reason":"invalid_counters"}
+    if counts[0] and row.get("last_frame_at") is None or counts[2] and row.get("last_region_at") is None:
+        return {"available":False,"reason":"invalid_counters"}
+    return {"available":True,"started_at":start,"sample_at":stamp,
+            "last_frame_age_s":round(now-row["last_frame_at"],2) if row.get("last_frame_at") is not None else None,
+            "last_region_age_s":round(now-row["last_region_at"],2) if row.get("last_region_at") is not None else None,
+            "frames":counts[0],"frames_with_regions":counts[1],"regions":counts[2],
+            "detection_enabled":boolean(row.get("detection_enabled")),"classes":safe,
+            "scope":"native_pre_tracking_region_candidates_since_process_or_config_reset",
+            "unique_objects":False,"physical_recall_validated":False}
 
 
 MAX_VEHICLE_EVENTS=5000
@@ -606,7 +648,9 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             for k in HISTORY_CLASSES:
                 f = c.objects.filters.get(k)
                 if f is not None:
-                    filters[k] = {x:number(getattr(f,x,None)) for x in ("min_area","max_area","min_score","threshold")}
+                    filters[k] = {x:number(getattr(f,x,None)) for x in ("min_area","max_area","min_score","threshold","min_ratio","max_ratio")}
+                    filters[k]["rasterized_mask_present"] = (f.rasterized_mask is not None
+                        if hasattr(f,"rasterized_mask") else None)
                     for bound in ("min_area","max_area"):
                         filters[k][bound+"_fraction"]=area_fraction(getattr(f,bound,None),c.detect.width,c.detect.height)
             result.append({"camera":safe,"detect_enabled":boolean(c.detect.enabled),
@@ -615,7 +659,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "filters":filters,
                            "stream":stream_health(c,mapping(stats.get("cameras")).get(key),fresh),
                            "health":vehicle_health(c,mapping(stats.get("cameras")).get(key),fresh,tracked),
-                           "retained_vehicle_events":counts.get(key)})
+                           "retained_vehicle_events":counts.get(key),\n                           "native_filter_audit":detection_audit(mapping(stats.get("cameras")).get(key),time.time()) if fresh else {"available":False,"reason":"stats_stale"}})
         return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
                 "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False,
                 "vehicle_history":history,"camera_scope_limited":len(visible_keys)!=len(cameras)}
