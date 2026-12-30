@@ -3,6 +3,7 @@
 - Visible priority workspace; explicit read-only consult, no background API requests.
 - Manually defer unchanged uncertain groups for this page session, restore individually or all, and return changed evidence to review on refresh. No identity, approval, training, deletion or persisted review data.
 - Inspect samples in pages of four; exclude helper previews from native card navigation. Preserve native library and manual actions.
+- Recent explicit NEXO health and synthetic OCR tests now feed aggregate MCP receipts for five minutes. No automatic probes, media, identifiers or credentials exposed; no claim of real event delivery or facial protocol readiness.
 - MCP key generation accepts 7, 30, 90 or 365 days; existing keys retain their expiry and read-only scope. UI shows remaining time and expiry, tool count, and tunnel renewal guidance. Keep the 7-day default and explicit confirmation. No changes to camera, detector, stream, recording or automatic image forwarding. Field acceptance pending.
 
 ## 0.1.124 · Camera control placement (development candidate)

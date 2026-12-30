@@ -296,6 +296,27 @@ class TestMcp(unittest.TestCase):
         self.assertFalse(on["delivery_verified"])
         self.assertIsNone(on["remote_dispatch_enabled"])
 
+    def test_remote_probe_projection_does_not_assert_image_delivery(self):
+        summary={"eligible":1,"tested":1,"succeeded":1,"ttl_s":300,"oldest_age_s":5,
+                 "face":False,"plate":True,"detector":True,"objects":True,
+                 "dispatch_enabled":False,"match":True,"secret":"must not leak"}
+        reg=lambda:{"servers":[{"key_configured":True}],"_health_probe":summary,"_synthetic_ocr_probe":summary}
+        def read(name):
+            result=m.diagnostics(name,self.config,self.stats,registry=reg)
+            self.assertNotIn("secret",json.dumps(result))
+            return result
+        status=read("vision_nexo_status")
+        self.assertTrue(status["connection_tested"])
+        self.assertIs(status["remote_dispatch_enabled"],False)
+        self.assertFalse(status["delivery_verified"])
+        self.assertFalse(status["face_remote_available"])
+        self.assertFalse(read("vision_faces_status")["remote_face_engine_ready"])
+        self.assertFalse(read("vision_faces_status")["engine_tested"])
+        self.assertTrue(read("vision_ocr_status")["synthetic_ocr_probe"]["match"])
+        self.assertFalse(read("vision_ocr_status")["delivery_verified"])
+        summary["tested"]=0
+        self.assertIsNone(read("vision_nexo_status")["remote_health_probe"])
+
     def test_vehicle_health_distinguishes_pipeline_states(self):
         def health():
             result=self.call("vision_detection_settings")

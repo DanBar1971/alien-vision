@@ -307,6 +307,26 @@ def read_diagnostic_mapping(reader):
         return {}
 
 
+def probe_summary(reg, key, fields):
+    """Only bounded counts, ages and booleans from local manual test receipts."""
+    row=reg.get(key)
+    if not isinstance(row,dict):
+        return None
+    counts=[row.get(k) for k in ("eligible","tested","succeeded")]
+    if any(type(n) is not int or not 0 <= n <= 8 for n in counts):
+        return None
+    eligible,tested,succeeded=counts
+    age=row.get("oldest_age_s")
+    ttl=row.get("ttl_s")
+    if succeeded>tested or tested>eligible or type(ttl) is not int or ttl!=300:
+        return None
+    if (tested==0 and age is not None) or (tested>0 and (type(age) is not int or not 0 <= age <= ttl)):
+        return None
+    complete=eligible>0 and eligible==tested==succeeded
+    return {"eligible":eligible,"tested":tested,"succeeded":succeeded,"ttl_s":ttl,"oldest_age_s":age,
+            **{field:boolean(row.get(field)) if complete else None for field in fields}}
+
+
 def mapping(value):
     return value if isinstance(value,dict) else {}
 
@@ -567,11 +587,16 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "inference_ms":number(sample.get("inference_speed"))})
         return {"detectors":result,"stats_fresh":fresh}
     if name == "vision_faces_status":
+        health=probe_summary(read_diagnostic_mapping(registry),"_health_probe",("face",))
         return {"local_enabled":boolean(config.face_recognition.enabled),
                 "enabled_camera_count":sum(c.face_recognition.enabled is True for c in cameras.values()),
-                "remote_face_available":False,"engine_tested":False}
+                "remote_face_available":False,"engine_tested":False,
+                "remote_face_engine_ready":health.get("face") if health else None,
+                "remote_health_probe":health}
     if name == "vision_ocr_status":
         reg=read_diagnostic_mapping(registry)
+        health=probe_summary(reg,"_health_probe",("plate","detector","dispatch_enabled"))
+        synthetic=probe_summary(reg,"_synthetic_ocr_probe",("match",))
         cfg=read_diagnostic_mapping(dispatch)
         mode=reg.get("processing_mode")
         mode=mode if mode in ("A","B","local") else None
@@ -586,16 +611,21 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                 "dispatch_config_enabled":enabled,"standalone_confirmed":confirmed,
                 "configured_camera_count":count,"scan":ocr_scan(cfg,mode,effective,time.time()),
                 "local_lpr_enabled":boolean(config.lpr.enabled),
-                "connection_tested":False,"remote_dispatch_enabled":None,
+                "connection_tested":bool(health and health["tested"]),
+                "remote_dispatch_enabled":health.get("dispatch_enabled") if health else None,
+                "remote_health_probe":health,"synthetic_ocr_probe":synthetic,
                 "delivery_verified":False}
     if name == "vision_nexo_status":
-        servers=read_diagnostic_mapping(registry).get("servers")
+        reg=read_diagnostic_mapping(registry)
+        health=probe_summary(reg,"_health_probe",("face","plate","detector","objects","dispatch_enabled"))
+        servers=reg.get("servers")
         valid=isinstance(servers,list) and len(servers)<=128 and all(isinstance(s,dict) for s in servers)
         keys=[boolean(s.get("key_configured")) for s in servers] if valid else []
         return {"registered":len(servers) if valid else None,
                 "keys_configured":sum(k is True for k in keys) if valid and None not in keys else None,
-                "registry_available":valid,"connection_tested":False,
-                "remote_dispatch_enabled":None,"face_remote_available":False,
+                "registry_available":valid,"connection_tested":bool(health and health["tested"]),
+                "remote_dispatch_enabled":health.get("dispatch_enabled") if health else None,
+                "remote_health_probe":health,"face_remote_available":False,
                 "delivery_verified":False}
     if name == "vision_update_status":
         state=update()

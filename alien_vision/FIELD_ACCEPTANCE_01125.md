@@ -16,3 +16,6 @@ Read-only live observations (not physical acceptance):
 7. For candidate inference and CLASSIFY use licensed object samples, independent holdout, local-only processing and resource limits. Preserve the existing Coral/Frigate production path.
 
 This checklist is not a completed physical test, speed calibration, engine integration or production configuration change.
+
+## Manual health / synthetic OCR diagnostic receipts
+The existing NEXO IA administrator test controls now populate a bounded in-memory aggregate for up to five minutes. MCP reads do not initiate network requests. Registry edits and expiry invalidate receipts. A synthetic match is not a real plate delivery; remote engine readiness is not a supported face protocol. Do not copy real frames to exercise this feature.
