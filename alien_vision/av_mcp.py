@@ -37,6 +37,7 @@ SCHEMA = {"type":"object","properties":{},"additionalProperties":False}
 
 
 KEY_TTL = 7 * 86400
+KEY_TTL_CHOICES = (7, 30, 90, 365)
 KEY_PREFIX = "avmcp_"
 KEY_ROLE = "av_mcp_reader"
 KEY_URL = "/api/alien-vision/mcp"
@@ -72,9 +73,13 @@ def enabled():
 def settings():
     record = _read()
     expires = record.get("expires_at")
+    now = time.time()
+    active = bool(record["enabled"] and expires and expires > now)
     return {"enabled": record["enabled"], "scope": "read_only", "remote_oauth": False,
-            "key_active": bool(record["enabled"] and expires and expires > time.time()),
-            "key_expires_at": expires, "protocol_versions": list(VERSIONS), "tools": list(TOOLS)}
+            "key_active": active, "key_expires_at": expires,
+            "key_remaining_seconds": max(0, int(expires-now)) if expires is not None else None,
+            "key_ttl_days_choices": list(KEY_TTL_CHOICES), "default_key_ttl_days": 7,
+            "protocol_versions": list(VERSIONS), "tools": list(TOOLS)}
 
 
 def _write(record):
@@ -102,14 +107,18 @@ def save_settings(body):
 
 
 def rotate_key(body):
-    if not isinstance(body,dict) or set(body)!={"confirmed"} or body["confirmed"] is not True:
+    if (not isinstance(body,dict) or set(body) not in ({"confirmed"},{"confirmed","ttl_days"})
+            or body["confirmed"] is not True):
         raise ValueError("Pedido inválido.")
+    days = body.get("ttl_days", 7)
+    if type(days) is not int or days not in KEY_TTL_CHOICES:
+        raise ValueError("Validade inválida.")
     with LOCK:
         if not enabled():
             raise ValueError("MCP disabled")
         token=KEY_PREFIX+secrets.token_urlsafe(32)
         _write({"enabled":True,"digest":hashlib.sha256(token.encode()).hexdigest(),
-                "expires_at":int(time.time())+KEY_TTL})
+                "expires_at":int(time.time())+days*86400})
         LOGGER.info("ALIEN VISION MCP dedicated read-only key rotated")
         return {**settings(),"key":token}
 
@@ -298,6 +307,26 @@ def read_diagnostic_mapping(reader):
         return {}
 
 
+def probe_summary(reg, key, fields):
+    """Only bounded counts, ages and booleans from local manual test receipts."""
+    row=reg.get(key)
+    if not isinstance(row,dict):
+        return None
+    counts=[row.get(k) for k in ("eligible","tested","succeeded")]
+    if any(type(n) is not int or not 0 <= n <= 8 for n in counts):
+        return None
+    eligible,tested,succeeded=counts
+    age=row.get("oldest_age_s")
+    ttl=row.get("ttl_s")
+    if succeeded>tested or tested>eligible or type(ttl) is not int or ttl!=300:
+        return None
+    if (tested==0 and age is not None) or (tested>0 and (type(age) is not int or not 0 <= age <= ttl)):
+        return None
+    complete=eligible>0 and eligible==tested==succeeded
+    return {"eligible":eligible,"tested":tested,"succeeded":succeeded,"ttl_s":ttl,"oldest_age_s":age,
+            **{field:boolean(row.get(field)) if complete else None for field in fields}}
+
+
 def mapping(value):
     return value if isinstance(value,dict) else {}
 
@@ -354,6 +383,47 @@ def zone_configuration(camera):
     result.update(configured_zones=len(zones),zones_with_four_positive_distances=distances_count,
                   zones_with_speed_threshold=threshold_count,zone_scope_limited=len(zones)>256)
     return result
+
+
+def recording_policy(camera):
+    """Project the current native policy, never assume its historical application."""
+    record=getattr(camera,"record",None)
+    def days(retain):
+        value=number(getattr(retain,"days",None))
+        return value if value is not None and value>=0 else None
+    def event_policy(name):
+        retain=getattr(getattr(record,name,None),"retain",None)
+        mode=getattr(retain,"mode",None)
+        mode=getattr(mode,"value",mode)
+        return {"days":days(retain),"mode":mode if isinstance(mode,str) and mode in ("all","motion","active_objects") else None}
+    continuous=days(getattr(record,"continuous",None))
+    motion=days(getattr(record,"motion",None))
+    detections=event_policy("detections")
+    alerts=event_policy("alerts")
+    enabled=boolean(getattr(record,"enabled",None))
+    if enabled is False:
+        policy="disabled"
+    elif enabled is not True or continuous is None:
+        policy="unknown"
+    elif continuous>0:
+        policy="continuous"
+    elif motion is None:
+        policy="unknown"
+    elif motion>0:
+        policy="motion_and_events"
+    elif any(x["days"] is not None and x["days"]>0 for x in (alerts,detections)):
+        policy="events"
+    elif any(x["days"] is None for x in (alerts,detections)):
+        policy="unknown"
+    else:
+        policy="no_retention"
+    # The sampled hour excludes the latest 60 seconds. A shorter retention
+    # period alone could explain missing coverage even under continuous mode.
+    expected=(continuous*86400>=3660 if policy=="continuous" else False if policy in
+              ("disabled","motion_and_events","events","no_retention") else None)
+    return {"scope":"current_config_only","policy":policy,"continuous_days":continuous,
+            "motion_days":motion,"detections":detections,"alerts":alerts,
+            "continuous_retention_covers_sample_window":expected}
 
 
 MAX_RECORDING_ROWS=10000
@@ -494,6 +564,7 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             camera=cameras[key]
             result.append({"camera":key,"camera_enabled":boolean(camera.enabled),
                            "record_enabled":boolean(getattr(getattr(camera,"record",None),"enabled",None)),
+                           "current_recording_policy":recording_policy(camera),
                            "retained_coverage":coverage.get(key)})
         return {"cameras":result,"camera_count":len(cameras),"camera_scope_limited":len(keys)!=len(cameras),
                 "history":history,"historical_configuration_verified":False,
@@ -558,11 +629,16 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "inference_ms":number(sample.get("inference_speed"))})
         return {"detectors":result,"stats_fresh":fresh}
     if name == "vision_faces_status":
+        health=probe_summary(read_diagnostic_mapping(registry),"_health_probe",("face",))
         return {"local_enabled":boolean(config.face_recognition.enabled),
                 "enabled_camera_count":sum(c.face_recognition.enabled is True for c in cameras.values()),
-                "remote_face_available":False,"engine_tested":False}
+                "remote_face_available":False,"engine_tested":False,
+                "remote_face_engine_ready":health.get("face") if health else None,
+                "remote_health_probe":health}
     if name == "vision_ocr_status":
         reg=read_diagnostic_mapping(registry)
+        health=probe_summary(reg,"_health_probe",("plate","detector","dispatch_enabled"))
+        synthetic=probe_summary(reg,"_synthetic_ocr_probe",("match",))
         cfg=read_diagnostic_mapping(dispatch)
         mode=reg.get("processing_mode")
         mode=mode if mode in ("A","B","local") else None
@@ -577,16 +653,21 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                 "dispatch_config_enabled":enabled,"standalone_confirmed":confirmed,
                 "configured_camera_count":count,"scan":ocr_scan(cfg,mode,effective,time.time()),
                 "local_lpr_enabled":boolean(config.lpr.enabled),
-                "connection_tested":False,"remote_dispatch_enabled":None,
+                "connection_tested":bool(health and health["tested"]),
+                "remote_dispatch_enabled":health.get("dispatch_enabled") if health else None,
+                "remote_health_probe":health,"synthetic_ocr_probe":synthetic,
                 "delivery_verified":False}
     if name == "vision_nexo_status":
-        servers=read_diagnostic_mapping(registry).get("servers")
+        reg=read_diagnostic_mapping(registry)
+        health=probe_summary(reg,"_health_probe",("face","plate","detector","objects","dispatch_enabled"))
+        servers=reg.get("servers")
         valid=isinstance(servers,list) and len(servers)<=128 and all(isinstance(s,dict) for s in servers)
         keys=[boolean(s.get("key_configured")) for s in servers] if valid else []
         return {"registered":len(servers) if valid else None,
                 "keys_configured":sum(k is True for k in keys) if valid and None not in keys else None,
-                "registry_available":valid,"connection_tested":False,
-                "remote_dispatch_enabled":None,"face_remote_available":False,
+                "registry_available":valid,"connection_tested":bool(health and health["tested"]),
+                "remote_dispatch_enabled":health.get("dispatch_enabled") if health else None,
+                "remote_health_probe":health,"face_remote_available":False,
                 "delivery_verified":False}
     if name == "vision_update_status":
         state=update()

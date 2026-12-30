@@ -1,5 +1,6 @@
 """Local authenticated NEXO health and synthetic OCR tests. No camera dispatch."""
 import ipaddress
+import hashlib
 import json
 import os
 import tempfile
@@ -14,6 +15,9 @@ from threading import Lock
 PATH = Path("/config/av_agents.json")
 LOCK = Lock()
 SCHEMA = "nexo.agent.registry.v1"
+PROBE_TTL = 300
+_PROBES = {}
+_PROBE_GENERATION = 0
 NETWORKS = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
 def validate(value):
@@ -67,6 +71,7 @@ def read():
         return _public(_read())
 
 def write(value):
+    global _PROBE_GENERATION
     value = validate(value)
     with LOCK:
         old = {(s["ip"], s["port"]): s["token"] for s in _read()["servers"]}
@@ -83,6 +88,8 @@ def write(value):
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
+        _PROBE_GENERATION += 1
+        _PROBES.clear()
         return _public(value)
 
 def synthetic_plate():
@@ -203,7 +210,7 @@ def plate_candidate(candidate, formatted=None):
         raise ValueError("Leitura e formato de matrícula incompatíveis.")
     return raw,formatted
 
-def probe(value):
+def _probe(value):
     if not isinstance(value, dict) or value.get("mode") not in ("health","ocr","photo","vehicle","hybrid"):
         raise ValueError("Pedido inválido.")
     photo = value["mode"] in ("photo","vehicle","hybrid")
@@ -267,8 +274,75 @@ def probe(value):
             raise ValueError("Protocolo incompatível.")
         caps = data.get("capabilities", {})
         version = data.get("version", "")
-        return {"ok": True, "version": version if isinstance(version,str) and re.fullmatch(r"[0-9.]{1,20}",version) else "?", "ms": ms, "face": caps.get("face",{}).get("ready") is True, "plate": caps.get("plate",{}).get("ready") is True,"detector":caps.get("plate",{}).get("detector_ready") is True, "objects":caps.get("objects",{}).get("ready") is True, "objects_enabled":caps.get("objects",{}).get("enabled") is True}
+        return {"ok": True, "version": version if isinstance(version,str) and re.fullmatch(r"[0-9.]{1,20}",version) else "?", "ms": ms, "face": caps.get("face",{}).get("ready") is True, "plate": caps.get("plate",{}).get("ready") is True,"detector":caps.get("plate",{}).get("detector_ready") is True, "objects":caps.get("objects",{}).get("ready") is True, "objects_enabled":caps.get("objects",{}).get("enabled") is True,"dispatch_enabled":data.get("dispatch_enabled") if type(data.get("dispatch_enabled")) is bool else None}
     except (OSError, http.client.HTTPException, ValueError, AttributeError, TypeError):
         return {"ok": False, "message": "Sem resposta válida. Confirma o IP, a porta 8098, firewall e estado do NEXO."}
     finally:
         conn.close()
+
+
+def _registry_fingerprint(value):
+    # Process memory only: never disclose a token or fingerprint in diagnostics.
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":")).encode()).digest()
+
+
+def probe(value):
+    """Only explicit manual health/synthetic OCR probes produce diagnostic receipts."""
+    if not isinstance(value,dict) or value.get("mode") not in ("health","ocr"):
+        return _probe(value)
+    with LOCK:
+        before = _registry_fingerprint(_read())
+        generation = _PROBE_GENERATION
+        started = time.monotonic()
+    result = _probe(value)
+    # No camera event, candidate plate, IP, message or credential in the receipt.
+    receipt = {"ok":result.get("ok") is True}
+    if value["mode"] == "health" and receipt["ok"]:
+        for k in ("face","plate","detector","objects","dispatch_enabled"):
+            receipt[k] = result.get(k) if type(result.get(k)) is bool else None
+    if value["mode"] == "ocr" and receipt["ok"]:
+        receipt["match"] = result.get("match") if type(result.get("match")) is bool else None
+    try:
+        with LOCK:
+            if generation == _PROBE_GENERATION and before == _registry_fingerprint(_read()):
+                key = (value["ip"],value["port"],value["mode"])
+                previous = _PROBES.get(key)
+                if previous is None or started >= previous["started"]:
+                    _PROBES[key] = {"fingerprint":before,"started":started,"at":time.monotonic(),**receipt}
+    except (OSError,ValueError):
+        # A concurrent registry failure must not convert a valid test into a failure.
+        pass
+    return result
+
+
+def diagnostic_read():
+    """Aggregate recent manual tests only; never initiate a network request."""
+    with LOCK:
+        value = _read()
+        fingerprint = _registry_fingerprint(value)
+        now = time.monotonic()
+        for key,row in list(_PROBES.items()):
+            if row["fingerprint"] != fingerprint or not 0 <= now-row["at"] <= PROBE_TTL:
+                del _PROBES[key]
+        eligible = {"health":[], "ocr":[]}
+        for s in value["servers"]:
+            if not s["token"] or s["port"] != 8098:
+                continue
+            eligible["health"].append((s["ip"],s["port"],"health"))
+            if "plate" in s["capabilities"]:
+                eligible["ocr"].append((s["ip"],s["port"],"ocr"))
+        def aggregate(mode, fields):
+            expected = eligible[mode]
+            rows = [_PROBES[k] for k in expected if k in _PROBES]
+            result = {"eligible":len(expected),"tested":len(rows),"succeeded":sum(r["ok"] for r in rows),
+                      "ttl_s":PROBE_TTL,"oldest_age_s":int(max(now-r["at"] for r in rows)) if rows else None}
+            # Require all eligible servers to have recent, successful tests
+            # before asserting an aggregate capability/dispatch/match flag.
+            for field in fields:
+                values = [r.get(field) for r in rows]
+                result[field] = (all(values) if expected and len(rows)==len(expected)
+                                 and all(r["ok"] for r in rows)
+                                 and all(type(v) is bool for v in values) else None)
+            return result
+        return {**_public(value),"_health_probe":aggregate("health",("face","plate","detector","objects","dispatch_enabled")),
+                "_synthetic_ocr_probe":aggregate("ocr",("match",))}

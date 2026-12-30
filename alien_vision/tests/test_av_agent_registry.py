@@ -44,6 +44,34 @@ class RegistryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 registry.probe({"ip":"192.168.10.26","port":8098,"mode":"health"})
             self.assertTrue(registry.synthetic_plate().startswith(b"\x89PNG"))
+    def test_recent_manual_probe_receipts_are_private_and_expire(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp, patch.object(registry, "PATH", Path(tmp) / "agents.json"):
+            registry.write({"servers":[{**self.entry(),"token":"a"*64}]})
+            with patch.object(registry.time,"monotonic",return_value=1000), patch.object(registry.http.client,"HTTPConnection") as factory:
+                conn=factory.return_value
+                response=conn.getresponse.return_value
+                response.status=200
+                response.read.return_value=b'{"schema":"nexo.agent.health.v1","ok":true,"dispatch_enabled":false,"capabilities":{"face":{"ready":false},"plate":{"ready":true}}}'
+                registry.probe({"ip":"192.168.10.25","port":8098,"mode":"health"})
+                health=registry.diagnostic_read()["_health_probe"]
+                self.assertEqual((health["tested"],health["succeeded"]),(1,1))
+                self.assertIs(health["dispatch_enabled"],False)
+                self.assertIs(health["plate"],True)
+                self.assertNotIn("192.168",json.dumps(health))
+                self.assertNotIn("a"*64,json.dumps(health))
+                response.read.return_value=b'{"schema":"nexo.agent.plate.v1","candidate":"AB1234"}'
+                registry.probe({"ip":"192.168.10.25","port":8098,"mode":"ocr"})
+                synthetic=registry.diagnostic_read()["_synthetic_ocr_probe"]
+                self.assertTrue(synthetic["match"])
+                self.assertNotIn("AB1234",json.dumps(synthetic))
+                self.assertEqual(factory.call_count,2)
+            with patch.object(registry.time,"monotonic",return_value=1301):
+                self.assertEqual(registry.diagnostic_read()["_health_probe"]["tested"],0)
+                self.assertEqual(registry.diagnostic_read()["_synthetic_ocr_probe"]["tested"],0)
+            registry.write({"servers":[]})
+            self.assertEqual(registry.diagnostic_read()["_health_probe"]["eligible"],0)
+
     def test_manual_photo(self):
         import base64
         data = b"\xff\xd8\xff" + b"synthetic"

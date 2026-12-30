@@ -118,6 +118,32 @@ class TestMcp(unittest.TestCase):
         self.assertFalse(result["history"]["physical_continuity_verified"])
         self.assertNotIn("secret",json.dumps(result))
 
+    def test_recording_policy_distinguishes_continuous_motion_events_and_unknown(self):
+        def policy():
+            return self.call("vision_recording_health")["cameras"][0]["current_recording_policy"]
+        self.assertEqual(policy()["policy"],"unknown")
+        self.camera.record=N(enabled=True,continuous=N(days=1),motion=N(days=0),
+                             detections=N(retain=N(days=10,mode="motion")),
+                             alerts=N(retain=N(days=10,mode="all")))
+        self.assertEqual(policy()["policy"],"continuous")
+        self.assertTrue(policy()["continuous_retention_covers_sample_window"])
+        self.camera.record.continuous.days=.01
+        self.assertFalse(policy()["continuous_retention_covers_sample_window"])
+        self.camera.record.continuous.days=0
+        self.assertEqual(policy()["policy"],"events")
+        self.assertFalse(policy()["continuous_retention_covers_sample_window"])
+        self.camera.record.motion.days=2
+        self.assertEqual(policy()["policy"],"motion_and_events")
+        self.camera.record.enabled=False
+        self.assertEqual(policy()["policy"],"disabled")
+        self.camera.record.enabled=True
+        self.camera.record.continuous.days=float("nan")
+        self.assertEqual(policy()["policy"],"unknown")
+        self.assertIsNone(policy()["continuous_retention_covers_sample_window"])
+        self.camera.record.alerts.retain.mode="secret"
+        self.assertNotIn("secret",json.dumps(policy()))
+        self.assertEqual(policy()["scope"],"current_config_only")
+
     def test_recording_coverage_empty_missing_partial_and_invalid(self):
         def read(reader):
             return m.recording_coverage(["Norte","Sul"],reader,10000)
@@ -198,6 +224,30 @@ class TestMcp(unittest.TestCase):
         m.save_settings({"enabled":True,"confirmed":True})
         self.assertFalse(m.key_authorized("Bearer "+new,m.KEY_URL,"POST"))
 
+    def test_key_expiry_choices_preserve_existing_record_and_reject_bad_inputs(self):
+        m.save_settings({"enabled":True,"confirmed":True})
+        with patch.object(m.time,"time",return_value=1800000000):
+            initial=m.rotate_key({"confirmed":True})
+            self.assertEqual(initial["key_expires_at"],1800000000+7*86400)
+            self.assertEqual(initial["key_ttl_days_choices"],[7,30,90,365])
+            snapshot=self.path.read_bytes()
+            for days in (0,-1,8,366,True,30.0,"30",None):
+                with self.assertRaises(ValueError):
+                    m.rotate_key({"confirmed":True,"ttl_days":days})
+                self.assertEqual(self.path.read_bytes(),snapshot)
+            for days in (7,30,90,365):
+                old=initial["key"]
+                initial=m.rotate_key({"confirmed":True,"ttl_days":days})
+                self.assertEqual(initial["key_expires_at"],1800000000+days*86400)
+                self.assertEqual(m.settings()["key_remaining_seconds"],days*86400)
+                self.assertFalse(m.key_authorized("Bearer "+old,m.KEY_URL,"POST"))
+                self.assertTrue(m.key_authorized("Bearer "+initial["key"],m.KEY_URL,"POST"))
+                self.assertNotIn(initial["key"],self.path.read_text())
+                self.assertEqual(set(json.loads(self.path.read_text())),{"enabled","digest","expires_at"})
+        with patch.object(m.time,"time",return_value=initial["key_expires_at"]):
+            self.assertFalse(m.settings()["key_active"])
+            self.assertEqual(m.settings()["key_remaining_seconds"],0)
+
     def test_malformed_key_record_fails_closed(self):
         for record in ({"enabled":1},{"enabled":True,"digest":"bad","expires_at":9999999999},
                        {"enabled":True,"digest":"a"*64,"expires_at":True}):
@@ -271,6 +321,27 @@ class TestMcp(unittest.TestCase):
         self.assertFalse(on["connection_tested"])
         self.assertFalse(on["delivery_verified"])
         self.assertIsNone(on["remote_dispatch_enabled"])
+
+    def test_remote_probe_projection_does_not_assert_image_delivery(self):
+        summary={"eligible":1,"tested":1,"succeeded":1,"ttl_s":300,"oldest_age_s":5,
+                 "face":False,"plate":True,"detector":True,"objects":True,
+                 "dispatch_enabled":False,"match":True,"secret":"must not leak"}
+        reg=lambda:{"servers":[{"key_configured":True}],"_health_probe":summary,"_synthetic_ocr_probe":summary}
+        def read(name):
+            result=m.diagnostics(name,self.config,self.stats,registry=reg)
+            self.assertNotIn("secret",json.dumps(result))
+            return result
+        status=read("vision_nexo_status")
+        self.assertTrue(status["connection_tested"])
+        self.assertIs(status["remote_dispatch_enabled"],False)
+        self.assertFalse(status["delivery_verified"])
+        self.assertFalse(status["face_remote_available"])
+        self.assertFalse(read("vision_faces_status")["remote_face_engine_ready"])
+        self.assertFalse(read("vision_faces_status")["engine_tested"])
+        self.assertTrue(read("vision_ocr_status")["synthetic_ocr_probe"]["match"])
+        self.assertFalse(read("vision_ocr_status")["delivery_verified"])
+        summary["tested"]=0
+        self.assertIsNone(read("vision_nexo_status")["remote_health_probe"])
 
     def test_vehicle_health_distinguishes_pipeline_states(self):
         def health():
