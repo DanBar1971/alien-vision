@@ -9,6 +9,8 @@ on:
       - 'alien_vision/patch_mcp_auth.py'
       - 'alien_vision/patch_ffmpeg_guard.py'
       - 'alien_vision/patch_capture_recovery.py'
+      - 'alien_vision/av_recovery_audit.py'
+      - 'alien_vision/patch_recovery_audit.py'
       - 'alien_vision/import_endpoint.py'
       - 'alien_vision/Dockerfile'
       - 'alien_vision/config.yaml'

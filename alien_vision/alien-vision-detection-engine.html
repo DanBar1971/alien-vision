@@ -9,6 +9,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const reasons={outside_frame:"Fora do enquadramento",not_tracked:"Classe não monitorizada",min_area:"Área demasiado pequena",max_area:"Área demasiado grande",min_score:"Confiança insuficiente",min_ratio:"Proporção demasiado estreita",max_ratio:"Proporção demasiado larga",mask:"Máscara de exclusão"};
+const recoveryReasons={detect_process_or_reader_exit:"Processo ou leitor de deteção terminou",detect_fps_overflow:"FPS acima do limite",detect_frame_timeout:"Sem frame durante 20 segundos",record_cache_stale:"Cache de gravação sem novos segmentos",record_valid_stale:"Sem novos segmentos válidos",record_invalid_stale:"Sem segmento válido após segmento inválido",record_process_exit:"Processo de gravação terminou",other_process_exit:"Outro processo FFmpeg terminou"};
 const states={detection_disabled:"Deteção desativada. Confirma se é intencional.",stats_unavailable:"Estatísticas indisponíveis ou desatualizadas.",inspect_stream:"Investiga primeiro a ligação e o processamento do vídeo.",no_vehicle_classes:"Nenhuma classe de veículo monitorizada.",awaiting_audit:"Sem amostra válida dos filtros.",no_regions:"Ainda não há regiões de inferência nesta amostra. Confirma movimento e regiões com uma passagem observada.",insufficient_regions:"Amostra de regiões pequena; recolhe mais evidências.",class_evidence_available:"Evidência por classe disponível.",no_candidates:"Nenhum candidato nesta classe. Não significa ausência de veículos físicos.",small_sample:"Amostra pequena; não recomendar alterações.",inspect_filter:"Rejeição dominante na amostra. Revê o filtro indicado com uma passagem real.",inspect_tracking:"Há candidatos aceites. Compara com confirmação do tracking e eventos retidos.",mixed_rejections:"Rejeições mistas. Revê a distribuição sem alterar filtros automaticamente."};
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;}
 function n(v){return Number.isFinite(v)?String(v):"—";}
@@ -20,6 +21,14 @@ function render(d){
   const a=r.assessment||{},audit=r.native_filter_audit||{},history=r.retained_vehicle_events;
   card.append(el("p",states[a.state]||"Evidência indisponível."));
   card.append(el("p","FPS vídeo / processamento: "+n(r.stream?.camera_fps)+" / "+n(r.stream?.process_fps)));
+  const recovery=r.stream?.recovery_audit;
+  if(recovery?.available===true){
+    const details=el("details");details.append(el("summary","Recuperação FFmpeg · "+n(recovery.total_attempts)+" tentativas"));
+    details.append(el("p","Desde "+new Date(recovery.started_at*1000).toLocaleString("pt-PT")+". Não equivale a recuperação bem-sucedida."));
+    if(Object.hasOwn(recoveryReasons,recovery.last_reason))details.append(el("p","Última tentativa: "+recoveryReasons[recovery.last_reason]+" · há "+n(recovery.last_attempt_age_s)+" s"));
+    const list=el("dl");for(const [k,label] of Object.entries(recoveryReasons)){list.append(el("dt",label),el("dd",n(recovery.attempts?.[k])));}
+    details.append(list);card.append(details);
+  }else if(recovery){card.append(el("small","Evidência do watchdog indisponível."));}
   card.append(el("p","Eventos de veículos retidos (24h): "+n(history?.events)+(history?.complete_within_retained_scope===false?" ou mais (amostra limitada)":"")));
   if(audit.available===true){
     card.append(el("p","Frames: "+n(audit.frames)+" · Regiões de inferência: "+n(audit.regions)));

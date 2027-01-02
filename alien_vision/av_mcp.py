@@ -201,6 +201,40 @@ def vehicle_health(camera, sample, fresh, tracked):
             "reconnects_last_hour":fps_value(row.get("reconnects_last_hour"))}
 
 
+RECOVERY_REASONS=("detect_process_or_reader_exit","detect_fps_overflow","detect_frame_timeout",
+                  "record_cache_stale","record_valid_stale","record_invalid_stale",
+                  "record_process_exit","other_process_exit")
+
+
+def recovery_audit(sample, now):
+    """Watchdog decisions are attempted recovery, not confirmed root causes."""
+    row=sample.get("av_recovery_audit") if isinstance(sample,dict) else None
+    if not isinstance(row,dict) or row.get("schema")!="av.recovery.audit.v1":
+        return {"available":False,"reason":"not_sampled"}
+    start,stamp=number(row.get("started_at")),number(row.get("sample_at"))
+    if start is None or stamp is None or start>stamp or not 0<=now-stamp<=180:
+        return {"available":False,"reason":"stale_or_invalid"}
+    attempts=row.get("attempts")
+    if (not isinstance(attempts,dict) or set(attempts)!=set(RECOVERY_REASONS)
+            or any(type(v) is not int or not 0<=v<=10**12 for v in attempts.values())
+            or type(row.get("camera_enabled")) is not bool):
+        return {"available":False,"reason":"invalid_counters"}
+    total=sum(attempts.values())
+    last=row.get("last_reason")
+    last_at=number(row.get("last_attempt_at"))
+    if total:
+        if last not in RECOVERY_REASONS or attempts[last]==0 or last_at is None or not start<=last_at<=stamp:
+            return {"available":False,"reason":"invalid_counters"}
+    elif last is not None or row.get("last_attempt_at") is not None:
+        return {"available":False,"reason":"invalid_counters"}
+    return {"available":True,"started_at":start,"sample_at":stamp,
+            "camera_enabled":row["camera_enabled"],"attempts":{k:attempts[k] for k in RECOVERY_REASONS},
+            "total_attempts":total,"last_reason":last,
+            "last_attempt_age_s":round(now-last_at,2) if last_at is not None else None,
+            "scope":"watchdog_unplanned_recovery_attempts_since_capture_process_start",
+            "recovery_success_verified":False,"physical_root_cause_verified":False}
+
+
 def stream_health(camera, sample, fresh):
     """Do not hide stream failures behind object classes or disabled inference."""
     row=sample if fresh and isinstance(sample,dict) else {}
@@ -233,7 +267,8 @@ def stream_health(camera, sample, fresh):
     return {"state":state,"stats_fresh":fresh,"target_fps":target,
             "camera_fps":incoming,"process_fps":processing,"skipped_fps":skipped,
             "stalls_last_hour":stalls,"reconnects_last_hour":reconnects,
-            "historical_counters_available":stalls is not None and reconnects is not None}
+            "historical_counters_available":stalls is not None and reconnects is not None,
+            "recovery_audit":recovery_audit(row,time.time()) if fresh else {"available":False,"reason":"stats_stale"}}
 
 
 def area_fraction(value,width,height):
