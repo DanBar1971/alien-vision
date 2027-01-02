@@ -1,3 +1,9 @@
+## 0.1.127 · STREAM EVIDENCE (development candidate)
+
+- Record why the existing native watchdog requests unplanned recovery: dead detection process/reader, FPS overflow, no frame for 20 seconds, stale cache/valid/invalid recording segments, and recording/other process exit.
+- Preserve the existing FFmpeg commands, backoff, single-reader recovery, recording and detection decisions. Fixed counters since capture-process start, rate-limited stats, no raw logs, media, URL, credentials or new streams.
+- Surface sanitized watchdog attempt evidence via existing camera-health and detection-settings MCP tools and DETECTION ENGINE. Distinguish stale evidence, attempts and verified recovery. No claims of physical cause or automatic repairs.
+
 ## 0.1.126 · DETECTION ENGINE — native rejection evidence (development candidate)
 
 - New local administrator DETECTION ENGINE panel in AI settings, with explicit manual read, per-class candidate counts and evidence-based diagnostic guidance. Distinguishes unavailable data, stream trouble, disabled detection, insufficient observations, dominant first rejection and accepted candidates requiring tracking review. No generative model, tuning or automatic writes.

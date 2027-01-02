@@ -399,6 +399,30 @@ class TestMcp(unittest.TestCase):
         self.assertEqual(health()["state"],"stats_unavailable")
         self.assertIsNone(health()["camera_fps"])
 
+    def test_watchdog_recovery_evidence_bounded_and_not_a_root_cause(self):
+        now=time.time()
+        counts=dict.fromkeys(m.RECOVERY_REASONS,0)
+        counts["detect_frame_timeout"]=7
+        counts["record_process_exit"]=2
+        sample={"schema":"av.recovery.audit.v1","started_at":now-100,
+                "sample_at":now-1,"camera_enabled":True,"attempts":counts,
+                "last_reason":"detect_frame_timeout","last_attempt_at":now-3,
+                "secret":"private RTSP credential"}
+        self.stats["cameras"]["Norte"]["av_recovery_audit"]=sample
+        result=self.call("vision_camera_health")["cameras"][0]["recovery_audit"]
+        self.assertTrue(result["available"])
+        self.assertEqual(result["total_attempts"],9)
+        self.assertEqual(result["last_reason"],"detect_frame_timeout")
+        self.assertFalse(result["physical_root_cause_verified"])
+        self.assertFalse(result["recovery_success_verified"])
+        self.assertNotIn("private",json.dumps(result))
+        self.assertFalse(m.recovery_audit({"av_recovery_audit":sample},now+181)["available"])
+        sample["last_reason"]="private command"
+        self.assertFalse(m.recovery_audit({"av_recovery_audit":sample},now)["available"])
+        sample["last_reason"]="detect_frame_timeout"
+        counts["detect_frame_timeout"]=True
+        self.assertFalse(m.recovery_audit({"av_recovery_audit":sample},now)["available"])
+
     def test_stream_health_partial_and_invalid_counters_are_not_zero(self):
         row=self.stats["cameras"]["Norte"]
         row.update(camera_fps=5,process_fps=5,skipped_fps=0,

@@ -1,0 +1,7 @@
+# STREAM EVIDENCE 0.1.127 — January 2027
+
+Baseline MCP sample 2027-01-02: Sul 0.1 FPS / 174 stalls / 47 reconnects, Lavandaria 0 FPS / 43 stalls / 60 reconnects; LAB disabled; Norte 5.3 FPS with no reported stalls or reconnects. CPU 30.1%, RAM 59.2%. These are current aggregate observations, not proof of network or hardware cause. Existing policy and production capture remain unchanged.
+
+This candidate instruments only existing watchdog recovery attempts, not raw FFmpeg logs, new restarts or extra camera sessions. A process exit is an observed branch, not necessarily a crash cause. Frame timeout is a watchdog decision, not a network diagnosis. Counters start with capture process and are not rolling-hour counts; planned config/enable transitions are excluded. A stale snapshot is unavailable. Successful playback and recording must be checked independently.
+
+Field gate: compare Sul/Lavandaria against Norte after install using successive snapshots and existing local transport tests only when authorized; use local logs to distinguish camera, network, decoder or restream faults. Preserve recording and the disabled LAB; do not activate additional inference while streams are degraded. Remaining DETECTION ENGINE stages: independently labeled vehicle passage holdout, compare local Coral/OpenVINO/RF-DETR/YOLOX accuracy and resource use, speed calibration, supervised CLASSIFY, OCR and face protocol integration. No automatic threshold tuning, camera reboot or image forwarding.

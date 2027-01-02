@@ -144,6 +144,7 @@ RUN --mount=type=bind,source=.,target=/av-build-context \
     ( python3 /tmp/patch_ffmpeg_guard.py && rm /tmp/patch_ffmpeg_guard.py  && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py /opt/frigate/frigate/events/audio.py /opt/frigate/frigate/util/restart_backoff.py ) \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/patch_capture_recovery.py' '/tmp/patch_capture_recovery.py' ) \
     && ( python3 /tmp/patch_capture_recovery.py && rm /tmp/patch_capture_recovery.py  && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py ) \
+    && ( cp -a --no-preserve=ownership /av-build-context/av_recovery_audit.py /opt/frigate/frigate/util/av_recovery_audit.py && python3 /av-build-context/patch_recovery_audit.py && python3 -m py_compile /opt/frigate/frigate/video/ffmpeg.py /opt/frigate/frigate/camera/__init__.py /opt/frigate/frigate/stats/util.py /opt/frigate/frigate/util/av_recovery_audit.py ) \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/test_capture_recovery_image.py' '/tmp/test_capture_recovery_image.py' ) \
     && ( PYTHONPATH=/opt/frigate python3 /tmp/test_capture_recovery_image.py && rm /tmp/test_capture_recovery_image.py ) \
     && ( mkdir -p '/tmp' && cp -a --no-preserve=ownership '/av-build-context/test_tapo_preview_image.py' '/tmp/test_tapo_preview_image.py' ) \
