@@ -117,6 +117,7 @@ jobs:
       - run: python tests/test_av_01125_installer.py
       - run: python tests/test_av_01126_installer.py
       - run: python tests/test_av_01127_installer.py
+      - run: python tests/test_av_01128_installer.py
       - run: python -m unittest discover -s alien_vision/tests -p test_av_camera_manager.py
       - run: python -m unittest discover -s alien_vision/tests -p test_stability.py
       - run: python -m unittest discover -s alien_vision/tests -p test_system_stability.py

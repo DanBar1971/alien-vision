@@ -1,3 +1,9 @@
+## 0.1.128 · STREAM TRIAGE (development candidate)
+
+- Read-only watchdog evidence groups detection, recording and other attempts; records actual observation duration and estimates hourly rate only after a minute of observation.
+- Detection Engine exposes grouped evidence and elapsed window, explicitly distinguishing normalized rates from real last-hour counts. Synthetic browser and runtime fixtures; no proven root cause or recovery success.
+- No change to retry policy, camera configuration, FFmpeg invocation, detector or recording behavior. Sequential signed installer and rollback tests required.
+
 ## 0.1.127 · STREAM EVIDENCE (development candidate)
 
 - Record why the existing native watchdog requests unplanned recovery: dead detection process/reader, FPS overflow, no frame for 20 seconds, stale cache/valid/invalid recording segments, and recording/other process exit.

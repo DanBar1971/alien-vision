@@ -423,6 +423,28 @@ class TestMcp(unittest.TestCase):
         counts["detect_frame_timeout"]=True
         self.assertFalse(m.recovery_audit({"av_recovery_audit":sample},now)["available"])
 
+    def test_recovery_rates_grouped_by_pipeline_and_window(self):
+        now=1800000000
+        counts=dict.fromkeys(m.RECOVERY_REASONS,0)
+        counts.update(detect_process_or_reader_exit=22,detect_frame_timeout=3,
+                      record_process_exit=23,record_valid_stale=1)
+        row={"schema":"av.recovery.audit.v1","started_at":now-1500,
+             "sample_at":now,"camera_enabled":True,"attempts":counts,
+             "last_reason":"record_process_exit","last_attempt_at":now-30}
+        def audit():
+            return m.recovery_audit({"av_recovery_audit":row},now)
+        data=audit()
+        self.assertEqual(data["observation_s"],1500)
+        self.assertEqual(data["attempts_per_hour_estimate"],117.6)
+        self.assertEqual(data["attempts_by_pipeline"],{"detection":25,"recording":24,"other":0})
+        self.assertFalse(data["physical_root_cause_verified"])
+        self.assertFalse(data["recovery_success_verified"])
+        row.update(started_at=now-40)
+        self.assertIsNone(audit()["attempts_per_hour_estimate"])
+        row.update(started_at=now-1500,last_reason=None,last_attempt_at=None,
+                   attempts=dict.fromkeys(m.RECOVERY_REASONS,0))
+        self.assertEqual(audit()["attempts_per_hour_estimate"],0)
+
     def test_stream_health_partial_and_invalid_counters_are_not_zero(self):
         row=self.stats["cameras"]["Norte"]
         row.update(camera_fps=5,process_fps=5,skipped_fps=0,
