@@ -1,0 +1,54 @@
+<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ALIEN VISION · DETECTION ENGINE</title>
+<link rel="stylesheet" href="./assets/av-theme-0124.css"><script src="./assets/av-theme-0124.js"></script>
+<style>:root{color-scheme:dark;--bg:#0b1520;--card:#122433;--ink:#e7f2f7;--muted:#a9bfcc;--line:#294353;--cyan:#56d9ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:20px}h1{color:var(--cyan);font-size:clamp(22px,4vw,32px);margin:4px 0}h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:12px 0 4px}small,.muted{color:var(--muted)}button{font:inherit;border:1px solid var(--line);background:#193b4a;color:var(--ink);padding:10px 14px;border-radius:8px;cursor:pointer}button:disabled{opacity:.5}section{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card);margin-top:12px}p{margin:6px 0}summary{cursor:pointer}dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px}dd{margin:0;font-variant-numeric:tabular-nums}a{color:var(--cyan)}</style>
+</head><body><main><small>ALIEN VISION · Inteligência local baseada em evidências</small><h1>DETECTION ENGINE</h1>
+<p>Descobre o que acontece antes do tracking. O diagnóstico interpreta os contadores nativos; não altera parâmetros nem executa inferência adicional.</p>
+<button id="refresh" type="button">Analisar agora</button><p id="status" role="status">Consulta manual. Ainda não existem resultados.</p><div id="results"></div>
+<p class="muted">Os contadores começam no arranque do processo ou numa alteração da configuração. Candidatos repetidos em regiões e frames não são veículos únicos. Um candidato aceite ainda não é um evento confirmado. O histórico de eventos retidos tem uma janela diferente. Não há validação de precisão, recall ou causa física sem teste independente.</p>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id);
+const reasons={outside_frame:"Fora do enquadramento",not_tracked:"Classe não monitorizada",min_area:"Área demasiado pequena",max_area:"Área demasiado grande",min_score:"Confiança insuficiente",min_ratio:"Proporção demasiado estreita",max_ratio:"Proporção demasiado larga",mask:"Máscara de exclusão"};
+const states={detection_disabled:"Deteção desativada. Confirma se é intencional.",stats_unavailable:"Estatísticas indisponíveis ou desatualizadas.",inspect_stream:"Investiga primeiro a ligação e o processamento do vídeo.",no_vehicle_classes:"Nenhuma classe de veículo monitorizada.",awaiting_audit:"Sem amostra válida dos filtros.",no_regions:"Ainda não há regiões de inferência nesta amostra. Confirma movimento e regiões com uma passagem observada.",insufficient_regions:"Amostra de regiões pequena; recolhe mais evidências.",class_evidence_available:"Evidência por classe disponível.",no_candidates:"Nenhum candidato nesta classe. Não significa ausência de veículos físicos.",small_sample:"Amostra pequena; não recomendar alterações.",inspect_filter:"Rejeição dominante na amostra. Revê o filtro indicado com uma passagem real.",inspect_tracking:"Há candidatos aceites. Compara com confirmação do tracking e eventos retidos.",mixed_rejections:"Rejeições mistas. Revê a distribuição sem alterar filtros automaticamente."};
+function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;}
+function n(v){return Number.isFinite(v)?String(v):"—";}
+function render(d){
+ if(!d||!Array.isArray(d.cameras)||d.cameras.length>128)throw Error("Invalid response");
+ const out=document.createDocumentFragment();
+ for(const r of d.cameras){
+  const card=el("section");card.append(el("h2",r.camera));
+  const a=r.assessment||{},audit=r.native_filter_audit||{},history=r.retained_vehicle_events;
+  card.append(el("p",states[a.state]||"Evidência indisponível."));
+  card.append(el("p","FPS vídeo / processamento: "+n(r.stream?.camera_fps)+" / "+n(r.stream?.process_fps)));
+  card.append(el("p","Eventos de veículos retidos (24h): "+n(history?.events)+(history?.complete_within_retained_scope===false?" ou mais (amostra limitada)":"")));
+  if(audit.available===true){
+    card.append(el("p","Frames: "+n(audit.frames)+" · Regiões de inferência: "+n(audit.regions)));
+    card.append(el("small","Início dos contadores: "+new Date(audit.started_at*1000).toLocaleString("pt-PT")));
+    for(const c of Array.isArray(a.classes)?a.classes:[]){
+      card.append(el("h3",c.class+" — "+n(c.accepted)+" aceites / "+n(c.candidates)+" candidatos"));
+      card.append(el("p",states[c.state]||"Evidência insuficiente."));
+      if(c.dominant_rejection&&Object.hasOwn(reasons,c.dominant_rejection)){
+        card.append(el("p",reasons[c.dominant_rejection]+": "+n(c.dominant_rejection_count)));
+      }
+    }
+    const details=el("details");details.append(el("summary","Contadores de rejeições por classe"));
+    for(const [name,counts] of Object.entries(audit.classes||{})){
+      if(!(counts.candidates>0))continue;
+      details.append(el("h3",name+" · "+n(counts.candidates)+" candidatos"));
+      const list=el("dl");for(const [k,label] of Object.entries(reasons)){list.append(el("dt",label),el("dd",n(counts[k])));}
+      list.append(el("dt","Aceites"),el("dd",n(counts.accepted)));details.append(list);
+    }
+    card.append(details);
+  }
+  out.append(card);
+ }
+ $("results").replaceChildren(out);
+ $("status").textContent=d.stats_fresh===true?"Consulta concluída · dados da amostra do servidor.":"Estatísticas desatualizadas; não inferir causas.";
+}
+$("refresh").onclick=async()=>{
+ $("refresh").disabled=true;$("results").replaceChildren();$("status").textContent="A consultar evidências…";
+ try{const r=await fetch("./api/alien-vision/detection-engine",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error();render(await r.json());}
+ catch{$("status").textContent="Diagnóstico indisponível. Confirma a sessão de administrador Linux e tenta novamente.";}
+ finally{$("refresh").disabled=false;}
+};
+</script></body></html>

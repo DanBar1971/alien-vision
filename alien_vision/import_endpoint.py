@@ -844,6 +844,15 @@ from fastapi.responses import Response as AVResponse
 def av_mcp_denied(request):
     return av_environ.get("ALIEN_VISION_STANDALONE") != "1" or av_standalone_settings_denied(request)
 
+@router.get("/alien-vision/detection-engine", dependencies=[Depends(require_role(["admin"]))])
+def alien_vision_detection_engine(request: AVRequest):
+    if av_mcp_denied(request):
+        return JSONResponse(status_code=403, content={"message":"Authenticated Linux administrator required."})
+    data = av_mcp.diagnostics("vision_detection_settings", request.app.frigate_config,
+                              request.app.stats_emitter.get_latest_stats(), vehicle_events=av_mcp.read_vehicle_events)
+    return JSONResponse(content=data, headers={"Cache-Control":"no-store"})
+
+
 @router.get("/alien-vision/mcp/settings", dependencies=[Depends(require_role(["admin"]))])
 def alien_vision_mcp_settings(request: AVRequest):
     if av_mcp_denied(request):

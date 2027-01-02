@@ -26,7 +26,7 @@ TOOLS = {
     "vision_tracking_status": "Configuração agregada de zonas, distâncias e gravação; sem coordenadas nem validação física.",
     "vision_recording_health": "Cobertura agregada dos segmentos retidos na base de dados na última hora; não confirma reprodução nem falhas físicas.",
     "vision_cameras": "FPS e estado da deteção por câmara, sem imagens ou URLs.",
-    "vision_detection_settings": "Filtros, saúde atual e contagens agregadas de eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
+    "vision_detection_settings": "Filtros, contadores agregados de rejeições antes do tracking, saúde atual e eventos de veículos retidos nas últimas 24 horas; leitura apenas.",
     "vision_engines": "Tipos de detetor e tempos de inferência; não é benchmark.",
     "vision_faces_status": "Estado da configuração facial local, sem nomes de pessoas, imagens ou identidades.",
     "vision_ocr_status": "Modo e autorização de encaminhamento OCR; sem matrículas ou eventos individuais.",
@@ -243,6 +243,95 @@ def area_fraction(value,width,height):
     if type(width) is int and type(height) is int and width>0 and height>0:
         return round(value/(width*height),8)
     return None
+
+
+AUDIT_REASONS=("outside_frame","not_tracked","min_area","max_area","min_score",
+               "min_ratio","max_ratio","mask","accepted")
+
+
+def detection_audit(sample, now):
+    """Bounded projection of current process counters, never a passage count."""
+    row=sample.get("av_detection_audit") if isinstance(sample,dict) else None
+    if not isinstance(row,dict) or row.get("schema")!="av.detection.audit.v1":
+        return {"available":False,"reason":"not_sampled"}
+    start,stamp=number(row.get("started_at")),number(row.get("sample_at"))
+    if start is None or stamp is None or start>stamp or not 0<=now-stamp<=180:
+        return {"available":False,"reason":"stale_or_invalid"}
+    counts=[row.get(k) for k in ("frames","frames_with_regions","regions")]
+    def valid_count(n):
+        return type(n) is int and 0<=n<=10**12
+    if not all(valid_count(n) for n in counts) or counts[1]>counts[0] or counts[1]>counts[2]:
+        return {"available":False,"reason":"invalid_counters"}
+    classes=row.get("classes")
+    if not isinstance(classes,dict) or set(classes)!=set(HISTORY_CLASSES):
+        return {"available":False,"reason":"invalid_counters"}
+    safe={}
+    for name in HISTORY_CLASSES:
+        values=classes[name]
+        if not isinstance(values,dict) or set(values)!=set(AUDIT_REASONS) or not all(valid_count(v) for v in values.values()):
+            return {"available":False,"reason":"invalid_counters"}
+        safe[name]={**{k:values[k] for k in AUDIT_REASONS},
+                    "candidates":sum(values.values())}
+    for k in ("last_frame_at","last_region_at"):
+        t=number(row.get(k))
+        if row.get(k) is not None and (t is None or not start<=t<=stamp):
+            return {"available":False,"reason":"invalid_counters"}
+    if counts[0] and row.get("last_frame_at") is None or counts[2] and row.get("last_region_at") is None:
+        return {"available":False,"reason":"invalid_counters"}
+    return {"available":True,"started_at":start,"sample_at":stamp,
+            "last_frame_age_s":round(now-row["last_frame_at"],2) if row.get("last_frame_at") is not None else None,
+            "last_region_age_s":round(now-row["last_region_at"],2) if row.get("last_region_at") is not None else None,
+            "frames":counts[0],"frames_with_regions":counts[1],"regions":counts[2],
+            "detection_enabled":boolean(row.get("detection_enabled")),"classes":safe,
+            "scope":"native_pre_tracking_region_candidates_since_process_or_config_reset",
+            "unique_objects":False,"physical_recall_validated":False}
+
+
+def detection_assessment(row):
+    """Explain observed stages; recommendations only, never modify configuration."""
+    health=mapping(row.get("health"))
+    stream=mapping(row.get("stream"))
+    audit=mapping(row.get("native_filter_audit"))
+    tracked=row.get("tracked_vehicle_classes") or []
+    result={"method":"local_evidence_rules_v1","state":"awaiting_audit",
+            "classes":[],"physical_recall_validated":False,"automatic_changes":False}
+    if row.get("detect_enabled") is False:
+        result["state"]="detection_disabled"
+        return result
+    if health.get("stats_fresh") is not True:
+        result["state"]="stats_unavailable"
+        return result
+    if stream.get("state") in ("camera_disabled","no_input","no_processing","input_below_target",
+                              "processing_below_input","frames_discarded","recent_interruptions_reported"):
+        result["state"]="inspect_stream"
+        return result
+    if not tracked:
+        result["state"]="no_vehicle_classes"
+        return result
+    if audit.get("available") is not True or audit.get("detection_enabled") is not True:
+        return result
+    if audit.get("regions")==0:
+        result["state"]="no_regions"
+        return result
+    if audit.get("regions",0)<10:
+        result["state"]="insufficient_regions"
+        return result
+    for name in tracked:
+        counts=mapping(mapping(audit.get("classes")).get(name))
+        total=counts.get("candidates",0)
+        accepted=counts.get("accepted",0)
+        reasons=[(k,counts.get(k,0)) for k in AUDIT_REASONS if k!="accepted"]
+        # Stable tie handling. Do not rank one reason as dominant on ties,
+        # tiny samples or when it accounts for <= half of candidates.
+        reason,n=max(reasons,key=lambda v:v[1])
+        dominant=reason if total>=10 and n*2>total else None
+        state=("no_candidates" if total==0 else "small_sample" if total<10 else
+               "inspect_filter" if dominant else "inspect_tracking" if accepted else "mixed_rejections")
+        result["classes"].append({"class":name,"candidates":total,"accepted":accepted,
+                                  "state":state,"dominant_rejection":dominant,
+                                  "dominant_rejection_count":n if dominant else None})
+    result["state"]="class_evidence_available"
+    return result
 
 
 MAX_VEHICLE_EVENTS=5000
@@ -606,7 +695,9 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
             for k in HISTORY_CLASSES:
                 f = c.objects.filters.get(k)
                 if f is not None:
-                    filters[k] = {x:number(getattr(f,x,None)) for x in ("min_area","max_area","min_score","threshold")}
+                    filters[k] = {x:number(getattr(f,x,None)) for x in ("min_area","max_area","min_score","threshold","min_ratio","max_ratio")}
+                    filters[k]["rasterized_mask_present"] = (f.rasterized_mask is not None
+                        if hasattr(f,"rasterized_mask") else None)
                     for bound in ("min_area","max_area"):
                         filters[k][bound+"_fraction"]=area_fraction(getattr(f,bound,None),c.detect.width,c.detect.height)
             result.append({"camera":safe,"detect_enabled":boolean(c.detect.enabled),
@@ -615,7 +706,10 @@ def diagnostics(name, config, stats, *, registry=None, dispatch=None, update=Non
                            "filters":filters,
                            "stream":stream_health(c,mapping(stats.get("cameras")).get(key),fresh),
                            "health":vehicle_health(c,mapping(stats.get("cameras")).get(key),fresh,tracked),
-                           "retained_vehicle_events":counts.get(key)})
+                           "retained_vehicle_events":counts.get(key),
+                           "native_filter_audit":detection_audit(mapping(stats.get("cameras")).get(key),time.time()) if fresh else {"available":False,"reason":"stats_stale"}})
+        for row in result:
+            row["assessment"]=detection_assessment(row)
         return {"cameras":result,"camera_count":len(cameras),"historical_configuration":False,
                 "stats_fresh":fresh,"sample_at":stamp,"physical_detection_validated":False,
                 "vehicle_history":history,"camera_scope_limited":len(visible_keys)!=len(cameras)}
