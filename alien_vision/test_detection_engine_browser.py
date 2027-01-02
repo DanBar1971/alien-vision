@@ -14,6 +14,12 @@ with sync_playwright() as p:
       "classes":[{"class":"car","candidates":20,"accepted":4,"state":"inspect_filter","dominant_rejection":"min_area","dominant_rejection_count":16}]},
       "native_filter_audit":{"available":True,"started_at":1800000000,"frames":60,"regions":40,
       "classes":{"car":{"candidates":20,"min_area":16,"accepted":4}}}}]}
+    payload["cameras"][0]["stream"]["recovery_audit"]={
+      "available":True,"total_attempts":49,"started_at":1800000000,
+      "observation_s":1500,"attempts_per_hour_estimate":117.6,
+      "attempts_by_pipeline":{"detection":25,"recording":24,"other":0},
+      "last_reason":"record_process_exit","last_attempt_age_s":30,
+      "attempts":{"record_process_exit":23}}
     def read(route):
         reads.append(route.request.method)
         if len(reads)==1:route.fulfill(json=payload)
@@ -24,6 +30,10 @@ with sync_playwright() as p:
     assert reads==[]
     page.get_by_role("button",name="Analisar agora").click()
     expect(page.get_by_text("Área demasiado pequena: 16",exact=True)).to_be_visible()
+    page.get_by_text("Recuperação FFmpeg · 49 tentativas",exact=True).click()
+    expect(page.get_by_text("Janela observada: 25 min",exact=True)).to_be_visible()
+    expect(page.get_by_text("Frequência estimada: 117.6 tentativas/h",exact=False)).to_be_visible()
+    expect(page.get_by_text("Deteção: 25 · Gravação: 24 · Outros: 0",exact=True)).to_be_visible()
     expect(page.get_by_text("car — 4 aceites / 20 candidatos",exact=True)).to_be_visible()
     page.get_by_role("button",name="Analisar agora").click()
     expect(page.locator("#status")).to_contain_text("Diagnóstico indisponível")

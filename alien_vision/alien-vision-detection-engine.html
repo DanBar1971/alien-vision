@@ -25,6 +25,9 @@ function render(d){
   if(recovery?.available===true){
     const details=el("details");details.append(el("summary","Recuperação FFmpeg · "+n(recovery.total_attempts)+" tentativas"));
     details.append(el("p","Desde "+new Date(recovery.started_at*1000).toLocaleString("pt-PT")+". Não equivale a recuperação bem-sucedida."));
+    if(Number.isFinite(recovery.observation_s))details.append(el("p","Janela observada: "+n(Math.round(recovery.observation_s/60))+" min"));
+    details.append(el("p","Frequência estimada: "+n(recovery.attempts_per_hour_estimate)+" tentativas/h (desde o arranque; não é uma contagem da última hora)."));
+    if(recovery.attempts_by_pipeline)details.append(el("p","Deteção: "+n(recovery.attempts_by_pipeline.detection)+" · Gravação: "+n(recovery.attempts_by_pipeline.recording)+" · Outros: "+n(recovery.attempts_by_pipeline.other)));
     if(Object.hasOwn(recoveryReasons,recovery.last_reason))details.append(el("p","Última tentativa: "+recoveryReasons[recovery.last_reason]+" · há "+n(recovery.last_attempt_age_s)+" s"));
     const list=el("dl");for(const [k,label] of Object.entries(recoveryReasons)){list.append(el("dt",label),el("dd",n(recovery.attempts?.[k])));}
     details.append(list);card.append(details);
