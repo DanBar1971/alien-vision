@@ -227,7 +227,17 @@ def recovery_audit(sample, now):
             return {"available":False,"reason":"invalid_counters"}
     elif last is not None or row.get("last_attempt_at") is not None:
         return {"available":False,"reason":"invalid_counters"}
+    # Rates use the capture process observation window, not a fictional full hour.
+    elapsed=stamp-start
+    groups={
+        "detection":sum(attempts[k] for k in RECOVERY_REASONS[:3]),
+        "recording":sum(attempts[k] for k in RECOVERY_REASONS[3:7]),
+        "other":attempts["other_process_exit"],
+    }
     return {"available":True,"started_at":start,"sample_at":stamp,
+            "observation_s":round(elapsed,2),
+            "attempts_per_hour_estimate":round(total*3600/elapsed,2) if elapsed>=60 else None,
+            "attempts_by_pipeline":groups,
             "camera_enabled":row["camera_enabled"],"attempts":{k:attempts[k] for k in RECOVERY_REASONS},
             "total_attempts":total,"last_reason":last,
             "last_attempt_age_s":round(now-last_at,2) if last_at is not None else None,
